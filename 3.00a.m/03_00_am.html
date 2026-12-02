@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#030305" />
+  <title>凌晨三點的手機 — 03:00 AM</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="theme-0300">
+  <!-- 深夜極暗環境背景與微光層 -->
+  <div id="ambient-backdrop" aria-hidden="true"></div>
+
+  <!-- 主舞台：置中 9:16 擬真手機 + 側邊半透明控制台 -->
+  <main id="stage" class="stage">
+    <!-- 擬真智慧型手機外框 -->
+    <section id="phone-device" class="phone-device" aria-label="凌晨三點的手機模擬介面">
+      <!-- 機身物理按鍵裝飾 -->
+      <span class="hw-btn hw-mute" aria-hidden="true"></span>
+      <span class="hw-btn hw-vol-up" aria-hidden="true"></span>
+      <span class="hw-btn hw-vol-down" aria-hidden="true"></span>
+      <span class="hw-btn hw-power" aria-hidden="true"></span>
+
+      <!-- 手機螢幕容器（承載動態主題、Vignette、掃描線、Glitch 效果） -->
+      <div id="phone-screen" class="phone-screen">
+        <!-- 視覺壓迫覆蓋層（暗角、掃描線、RGB 撕裂、瞬白亮屏） -->
+        <div class="fx-vignette" aria-hidden="true"></div>
+        <div class="fx-scanlines" aria-hidden="true"></div>
+        <div class="fx-glitch-layer" aria-hidden="true"></div>
+        <div id="fx-screen-flash" class="fx-screen-flash" aria-hidden="true"></div>
+
+        <!-- 頂部推播橫幅通知容器 -->
+        <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+        <!-- =========================================================
+             常駐手機狀態列（時間、日期、動態島、時間線標籤、訊號、電量）
+             ========================================================= -->
+        <header id="status-bar" class="status-bar hidden" aria-label="手機狀態列">
+          <div class="status-left">
+            <span id="status-time" class="status-time">03:00</span>
+            <span class="status-date-wrap">
+              <span id="status-date" class="status-date">12/03</span>
+              <span id="status-date-glitch" class="status-date-glitch" aria-hidden="true">12/09</span>
+            </span>
+          </div>
+
+          <div id="dynamic-island" class="dynamic-island" aria-hidden="true">
+            <span class="island-camera"></span>
+            <span id="island-pulse" class="island-pulse"></span>
+          </div>
+
+          <div class="status-right">
+            <span id="status-timeline-badge" class="timeline-badge tl-T0" title="當前已知時間線">T0</span>
+            <span id="status-signal" class="status-signal" aria-label="訊號強度">
+              <i class="sig-bar b1"></i>
+              <i class="sig-bar b2"></i>
+              <i class="sig-bar b3"></i>
+              <i class="sig-bar b4"></i>
+            </span>
+            <span id="status-battery" class="status-battery" aria-label="電量">
+              <span id="status-battery-text" class="battery-text">84%</span>
+              <span class="battery-icon">
+                <span id="status-battery-fill" class="battery-fill" style="width: 84%;"></span>
+              </span>
+            </span>
+          </div>
+        </header>
+
+        <!-- =========================================================
+             畫面 1：標題與玩家快速初始化畫面
+             ========================================================= -->
+        <section id="screen-init" class="screen screen-init active" aria-label="遊戲初始化設定">
+          <div class="init-scroll">
+            <div class="init-hero">
+              <div class="init-signal-tag">
+                <span class="pulse-dot"></span>
+                <span id="init-attempt-badge">CONNECTION ATTEMPT #19</span>
+              </div>
+              <h1 class="init-title">凌晨三點的手機</h1>
+              <p class="init-subtitle">03:00 AM — THE OTHER TIMELINE</p>
+              <p class="init-tagline">有些消息，不該被收到。</p>
+            </div>
+
+            <form id="init-form" class="init-form" novalidate>
+              <div class="form-row">
+                <label class="form-label" for="input-player-name">姓名</label>
+                <input
+                  id="input-player-name"
+                  name="playerName"
+                  type="text"
+                  class="form-control"
+                  maxlength="12"
+                  placeholder="輸入你的名字（例如：林澄）"
+                  value="林澄"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-row">
+                  <label class="form-label" for="input-player-gender">性別</label>
+                  <select id="input-player-gender" name="gender" class="form-control">
+                    <option value="male" selected>男性</option>
+                  </select>
+                </div>
+
+                <div class="form-row">
+                  <label class="form-label" for="input-player-city">居住城市</label>
+                  <select id="input-player-city" name="city" class="form-control">
+                    <option value="香港">香港</option>
+                    <option value="台北">台北</option>
+                    <option value="首爾">首爾</option>
+                    <option value="東京">東京</option>
+                    <option value="上海">上海</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-grid-2">
+                <div class="form-row">
+                  <label class="form-label" for="input-player-job">職業</label>
+                  <select id="input-player-job" name="job" class="form-control">
+                    <option value="上班族">上班族</option>
+                    <option value="自由設計師">自由設計師</option>
+                    <option value="物業與活動企劃">物業與活動企劃</option>
+                    <option value="研究生">研究生</option>
+                  </select>
+                </div>
+
+                <div class="form-row">
+                  <label class="form-label" for="input-player-rel">初始感情狀態</label>
+                  <select id="input-player-rel" name="relationship" class="form-control">
+                    <option value="single">單身</option>
+                    <option value="ambiguous">曖昧中</option>
+                    <option value="dating">穩定交往中</option>
+                    <option value="breakup">剛分手</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <label class="form-label" for="input-view-mode">觀察模式</label>
+                <select id="input-view-mode" name="viewMode" class="form-control">
+                  <option value="cinema">電影模式 ＋ 懸疑保護（推薦）</option>
+                  <option value="first_person">第一人稱模式（純主觀視角）</option>
+                </select>
+              </div>
+
+              <div class="init-actions">
+                <button type="button" id="btn-random-init" class="btn btn-ghost">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="16 3 21 3 21 8"></polyline>
+                    <line x1="4" y1="20" x2="21" y2="3"></line>
+                    <polyline points="21 16 21 21 16 21"></polyline>
+                    <line x1="15" y1="15" x2="21" y2="21"></line>
+                    <line x1="4" y1="4" x2="9" y2="9"></line>
+                  </svg>
+                  <span>隨機生成背景</span>
+                </button>
+
+                <button type="submit" id="btn-start-game" class="btn btn-primary">
+                  <span>開始連線</span>
+                </button>
+
+                <button type="button" id="btn-continue-save" class="btn btn-secondary hidden">
+                  <span>繼續上次時間線存檔</span>
+                </button>
+              </div>
+            </form>
+
+            <p class="init-footnote">
+              建議佩戴耳機於低光環境遊玩。本遊戲不包含低廉突發驚嚇，所有異常皆發生於細節之中。
+            </p>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             畫面 2：擬真鎖屏畫面（02:59 → 03:00）
+             ========================================================= -->
+        <section id="screen-lock" class="screen screen-lock" aria-label="手機鎖定畫面">
+          <div class="lock-top">
+            <div class="lock-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+              </svg>
+            </div>
+            <div class="lock-date-group">
+              <span id="lock-date" class="lock-date">12月3日 星期四</span>
+              <span id="lock-date-alt" class="lock-date-alt hidden" aria-hidden="true">12月9日 星期三</span>
+            </div>
+            <div id="lock-clock" class="lock-clock">02:59</div>
+            <p id="lock-realtime-easter-egg" class="lock-easter-egg hidden"></p>
+          </div>
+
+          <!-- 鎖屏暗夜微光通知橫幅清單 -->
+          <div id="lock-notifications" class="lock-notifications" aria-live="polite">
+            <!-- 由 app.js 動態填入通知卡片，保留標準結構供參考 -->
+          </div>
+
+          <div class="lock-bottom">
+            <div class="lock-shortcuts" aria-hidden="true">
+              <span class="lock-circle-btn">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M9 18h6"></path>
+                  <path d="M10 22h4"></path>
+                  <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"></path>
+                </svg>
+              </span>
+              <button type="button" id="btn-unlock-phone" class="btn-unlock">
+                <span class="unlock-chevron"></span>
+                <span>點擊解鎖手機</span>
+              </button>
+              <span class="lock-circle-btn">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                  <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+              </span>
+            </div>
+          </div>
+        </section>
+
+        <!-- =========================================================
+             畫面 3：手機桌面（小工具、防呆推進列、6 大 App 圖示）
+             ========================================================= -->
+        <section id="screen-home" class="screen screen-home" aria-label="手機主畫面">
+          <div class="home-content">
+            <!-- 日期／天氣／當前階段小工具 -->
+            <div id="home-widget" class="home-widget">
+              <div class="widget-top">
+                <span id="home-day-label" class="widget-day">DAY 1 ・ 凌晨 03:00</span>
+                <span id="home-city-weather" class="widget-weather">香港 ・ 多雲 22°C</span>
+              </div>
+              <p id="home-objective-text" class="widget-objective">
+                有一則來自未知聯絡人的未讀訊息，以及一張剛存入相簿的異常照片。
+              </p>
+              <div class="widget-meta">
+                <span id="home-next-0300" class="widget-countdown">異常連線進行中</span>
+                <span id="home-mode-pill" class="widget-pill">電影模式</span>
+              </div>
+            </div>
+
+            <!-- 推進時段防呆引導列（平時依狀態啟用或鎖定） -->
+            <div id="home-action-banner" class="home-action-banner hidden">
+              <div class="action-banner-info">
+                <span class="action-banner-dot"></span>
+                <span id="home-action-label">已完成當前調查</span>
+              </div>
+              <button type="button" id="btn-advance-time" class="btn-advance">
+                進入下一時段
+              </button>
+            </div>
+
+            <!-- App 圖示網格 -->
+            <div id="home-app-grid" class="app-grid" role="list">
+              <!-- 1. 訊息 -->
+              <button type="button" class="app-icon-btn" data-app="messages" role="listitem">
+                <span class="app-tile tile-messages">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+                  </svg>
+                  <span id="badge-messages" class="app-badge hidden">0</span>
+                </span>
+                <span class="app-label">訊息</span>
+              </button>
+
+              <!-- 2. 相簿 -->
+              <button type="button" class="app-icon-btn" data-app="gallery" role="listitem">
+                <span class="app-tile tile-gallery">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <polyline points="21 15 16 10 5 21"></polyline>
+                  </svg>
+                  <span id="badge-gallery" class="app-badge hidden">0</span>
+                </span>
+                <span class="app-label">相簿</span>
+              </button>
+
+              <!-- 3. 動態與新聞 -->
+              <button type="button" class="app-icon-btn" data-app="feed" role="listitem">
+                <span class="app-tile tile-feed">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"></path>
+                    <line x1="10" y1="7" x2="18" y2="7"></line>
+                    <line x1="10" y1="11" x2="18" y2="11"></line>
+                    <line x1="10" y1="15" x2="15" y2="15"></line>
+                  </svg>
+                  <span id="badge-feed" class="app-badge hidden">0</span>
+                </span>
+                <span class="app-label">動態與新聞</span>
+              </button>
+
+              <!-- 4. 銀行與日曆 -->
+              <button type="button" class="app-icon-btn" data-app="finance" role="listitem">
+                <span class="app-tile tile-finance">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                    <line x1="2" y1="10" x2="22" y2="10"></line>
+                    <line x1="6" y1="15" x2="10" y2="15"></line>
+                  </svg>
+                  <span id="badge-finance" class="app-badge hidden">0</span>
+                </span>
+                <span class="app-label">銀行與日曆</span>
+              </button>
+
+              <!-- 5. 備忘錄 -->
+              <button type="button" class="app-icon-btn" data-app="notes" role="listitem">
+                <span class="app-tile tile-notes">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="13" y2="17"></line>
+                  </svg>
+                  <span id="badge-notes" class="app-badge hidden">0</span>
+                </span>
+                <span class="app-label">備忘錄</span>
+              </button>
+
+              <!-- 6. 隱藏 App：03:00（預設隱藏，Day 4 解鎖且帶有暗紅光暈） -->
+              <button
+                type="button"
+                id="app-icon-0300"
+                class="app-icon-btn app-icon-anomaly hidden"
+                data-app="anomaly"
+                role="listitem"
+              >
+                <span class="app-tile tile-anomaly anomaly-glow">
+                  <span class="tile-0300-text">03:00</span>
+                  <span id="badge-anomaly" class="app-badge hidden">!</span>
+                </span>
+                <span class="app-label app-label-anomaly">03:00</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 底部快捷 Dock -->
+          <nav id="home-dock" class="home-dock" aria-label="快捷應用程式列">
+            <button type="button" class="dock-btn" data-app="messages" aria-label="訊息">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path>
+              </svg>
+            </button>
+            <button type="button" class="dock-btn" data-app="gallery" aria-label="相簿">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+            </button>
+            <button type="button" class="dock-btn" data-app="feed" aria-label="動態與新聞">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="2" y1="12" x2="22" y2="12"></line>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+              </svg>
+            </button>
+            <button type="button" class="dock-btn" data-app="notes" aria-label="備忘錄">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+              </svg>
+            </button>
+          </nav>
+        </section>
+
+        <!-- =========================================================
+             畫面 4：6 大 App 內頁容器
+             ========================================================= -->
+        <section id="app-container" class="screen app-container" aria-label="應用程式視窗">
+
+          <!-- .......................................................
+               APP 1：訊息（聊天列表 ＋ 聊天室 ＋ 每日一問高壓條）
+               ....................................................... -->
+          <div id="app-messages" class="app-view" data-app-view="messages">
+            <!-- 訊息列表視圖 -->
+            <div id="msg-list-view" class="msg-subview active">
+              <div class="app-header">
+                <button type="button" class="btn-back-home" aria-label="返回桌面">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                  <span>桌面</span>
+                </button>
+                <h2 class="app-title">訊息</h2>
+                <span id="msg-total-unread" class="header-meta"></span>
+              </div>
+
+              <div class="app-scroll">
+                <div class="list-section-label">置頂異常訊號</div>
+                <div id="msg-pinned-list" class="contact-list"></div>
+
+                <div class="list-section-label">日常聯絡人</div>
+                <div id="msg-normal-list" class="contact-list"></div>
+              </div>
+            </div>
+
+            <!-- 單一聊天室視圖 -->
+            <div id="msg-chat-view" class="msg-subview">
+              <div class="app-header chat-header">
+                <button type="button" id="btn-back-msg-list" class="btn-icon-text" aria-label="返回訊息列表">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                </button>
+                <div class="chat-header-info">
+                  <div id="chat-contact-name" class="chat-contact-name">未知聯絡人</div>
+                  <div id="chat-contact-status" class="chat-contact-status">無號碼・無法封鎖</div>
+                </div>
+                <button type="button" id="btn-chat-profile" class="btn-header-action" aria-label="查看檔案">檔案</button>
+              </div>
+
+              <!-- 凌晨 03:00 專屬高壓狀態條：今日正式提問 1/1 -->
+              <div id="chat-question-bar" class="question-pressure-bar hidden">
+                <div class="qbar-left">
+                  <span class="qbar-pulse"></span>
+                  <span class="qbar-label">03:00 異常連線</span>
+                </div>
+                <div class="qbar-right">
+                  今日正式提問：<strong id="question-quota-count">1 / 1</strong>
+                </div>
+              </div>
+
+              <!-- 聊天氣泡紀錄區 -->
+              <div id="chat-messages" class="chat-messages" aria-live="polite">
+                <!-- 氣泡由 app.js 動態渲染 -->
+              </div>
+
+              <!-- 對方正在輸入中動態點點 -->
+              <div id="chat-typing-indicator" class="typing-indicator hidden" aria-live="polite">
+                <span id="typing-sender-name" class="typing-name">對方正在輸入</span>
+                <span class="typing-dots" aria-hidden="true">
+                  <i></i><i></i><i></i>
+                </span>
+              </div>
+
+              <!-- 底部互動回覆區（選項按鈕 + 擬真輸入框） -->
+              <div id="chat-reply-panel" class="chat-reply-panel">
+                <div id="chat-reply-options" class="reply-options"></div>
+                <div class="chat-input-mock">
+                  <span id="chat-input-placeholder" class="chat-input-text">請選擇回覆或提問…</span>
+                  <span class="chat-send-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                      <line x1="22" y1="2" x2="11" y2="13"></line>
+                      <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                    </svg>
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- .......................................................
+               APP 2：相簿（Canvas 預覽 ＋ 放大檢視燈箱）
+               ....................................................... -->
+          <div id="app-gallery" class="app-view" data-app-view="gallery">
+            <div class="app-header">
+              <button type="button" class="btn-back-home" aria-label="返回桌面">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>桌面</span>
+              </button>
+              <h2 class="app-title">相簿</h2>
+              <span id="gallery-count" class="header-meta">0 張</span>
+            </div>
+
+            <div class="segmented-tabs" role="tablist" aria-label="相簿分類">
+              <button type="button" class="seg-tab active" data-gallery-filter="all" role="tab">全部</button>
+              <button type="button" class="seg-tab" data-gallery-filter="normal" role="tab">日常相簿</button>
+              <button type="button" class="seg-tab" data-gallery-filter="anomaly" role="tab">異常照片</button>
+            </div>
+
+            <div class="app-scroll">
+              <div id="gallery-grid" class="gallery-grid">
+                <!-- 每張照片讀取 images/ 真實相片並疊加底片顆粒與恐怖濾鏡 -->
+              </div>
+            </div>
+
+
+          </div>
+
+          <!-- .......................................................
+               APP 3：動態與新聞（IG/X 社群動態 ＋ 城市即時新聞）
+               ....................................................... -->
+          <div id="app-feed" class="app-view" data-app-view="feed">
+            <div class="app-header">
+              <button type="button" class="btn-back-home" aria-label="返回桌面">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>桌面</span>
+              </button>
+              <h2 class="app-title">動態與新聞</h2>
+              <span id="feed-city-tag" class="header-meta">香港</span>
+            </div>
+
+            <div class="segmented-tabs" role="tablist" aria-label="動態與新聞切換">
+              <button type="button" id="feed-tab-social" class="seg-tab active" data-feed-tab="social" role="tab">社群動態</button>
+              <button type="button" id="feed-tab-news" class="seg-tab" data-feed-tab="news" role="tab">城市新聞</button>
+            </div>
+
+            <div class="app-scroll">
+              <!-- 社群動態分頁 -->
+              <div id="panel-feed-social" class="tab-panel active">
+                <div id="feed-stories" class="stories-strip" aria-label="限時動態"></div>
+                <div id="feed-social-list" class="feed-list"></div>
+              </div>
+
+              <!-- 城市新聞分頁 -->
+              <div id="panel-feed-news" class="tab-panel">
+                <div id="feed-news-list" class="news-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- .......................................................
+               APP 4：銀行與日曆雙分頁
+               ....................................................... -->
+          <div id="app-finance" class="app-view" data-app-view="finance">
+            <div class="app-header">
+              <button type="button" class="btn-back-home" aria-label="返回桌面">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>桌面</span>
+              </button>
+              <h2 class="app-title">銀行與日曆</h2>
+              <span id="finance-header-meta" class="header-meta"></span>
+            </div>
+
+            <div class="segmented-tabs" role="tablist" aria-label="銀行與日曆切換">
+              <button type="button" id="finance-tab-bank" class="seg-tab active" data-finance-tab="bank" role="tab">銀行帳戶</button>
+              <button type="button" id="finance-tab-calendar" class="seg-tab" data-finance-tab="calendar" role="tab">行事曆</button>
+            </div>
+
+            <div class="app-scroll">
+              <!-- 銀行分頁 -->
+              <div id="panel-bank" class="tab-panel active">
+                <div class="bank-card">
+                  <div class="bank-card-top">
+                    <span class="bank-name">EAST ASIA DIGITAL BANK</span>
+                    <span id="bank-currency-badge" class="bank-currency">HKD</span>
+                  </div>
+                  <div class="bank-balance-label">可用餘額</div>
+                  <div id="bank-balance" class="bank-balance">HK$ 48,620.00</div>
+                  <div class="bank-card-bottom">
+                    <span id="bank-holder-name">林澄</span>
+                    <span class="bank-acct-num">•••• 0300</span>
+                  </div>
+                </div>
+
+                <div class="list-section-label">近期交易明細</div>
+                <div id="bank-transactions" class="tx-list"></div>
+              </div>
+
+              <!-- 日曆分頁 -->
+              <div id="panel-calendar" class="tab-panel">
+                <div class="calendar-header-card">
+                  <div id="calendar-month-label" class="cal-month">2026 年 12 月</div>
+                  <div id="calendar-grid" class="cal-mini-grid"></div>
+                </div>
+
+                <div class="list-section-label">日程與提醒</div>
+                <div id="calendar-events" class="cal-event-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- .......................................................
+               APP 5：備忘錄（線索板、時間線紀錄、人物檔案）
+               ....................................................... -->
+          <div id="app-notes" class="app-view" data-app-view="notes">
+            <div class="app-header">
+              <button type="button" class="btn-back-home" aria-label="返回桌面">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>桌面</span>
+              </button>
+              <h2 class="app-title">備忘錄</h2>
+              <span id="notes-clue-count" class="header-meta">0 條線索</span>
+            </div>
+
+            <div class="segmented-tabs tabs-3" role="tablist" aria-label="備忘錄分類">
+              <button type="button" id="notes-tab-predictions" class="seg-tab active" data-notes-tab="predictions" role="tab">預言驗證</button>
+              <button type="button" id="notes-tab-timelines" class="seg-tab" data-notes-tab="timelines" role="tab">時間線</button>
+              <button type="button" id="notes-tab-profiles" class="seg-tab" data-notes-tab="profiles" role="tab">人物檔案</button>
+            </div>
+
+            <div class="app-scroll">
+              <!-- 分頁 1：預言驗證 -->
+              <div id="panel-notes-predictions" class="tab-panel active">
+                <div class="list-section-label">03:00 預言查核紀錄</div>
+                <div id="notes-predictions-list" class="notes-card-list"></div>
+
+                <div class="list-section-label">已收集真相碎片</div>
+                <div id="notes-clues-list" class="notes-card-list"></div>
+              </div>
+
+              <!-- 分頁 2：時間線分歧 -->
+              <div id="panel-notes-timelines" class="tab-panel">
+                <div class="list-section-label">時間線分歧軌跡（T0 / T1 / T2 / TX）</div>
+                <div id="notes-timelines-list" class="timeline-track"></div>
+              </div>
+
+              <!-- 分頁 3：人物檔案 -->
+              <div id="panel-notes-profiles" class="tab-panel">
+                <div class="list-section-label">已掌握人物情報</div>
+                <div id="notes-profiles-list" class="profile-card-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- .......................................................
+               APP 6：03:00 異常終端機介面（波形 Canvas ＋ 最終決斷控制台）
+               ....................................................... -->
+          <div id="app-anomaly" class="app-view app-view-terminal" data-app-view="anomaly">
+            <div class="app-header terminal-header">
+              <button type="button" class="btn-back-home" aria-label="返回桌面">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                <span>返回</span>
+              </button>
+              <h2 class="app-title terminal-title">03:00 // TERMINAL</h2>
+              <span id="term-node" class="header-meta terminal-node">SYNC: TX</span>
+            </div>
+
+            <div class="app-scroll terminal-body">
+              <!-- 核心讀數儀表 -->
+              <div class="term-metrics">
+                <div class="term-metric-box">
+                  <span class="term-metric-label">TIMELINE</span>
+                  <strong id="term-timeline" class="term-metric-val">T0</strong>
+                </div>
+                <div class="term-metric-box">
+                  <span class="term-metric-label">STABILITY</span>
+                  <strong id="term-stability" class="term-metric-val">100%</strong>
+                </div>
+                <div class="term-metric-box">
+                  <span class="term-metric-label">ANOMALY</span>
+                  <strong id="term-anomaly" class="term-metric-val val-danger">0%</strong>
+                </div>
+              </div>
+
+              <!-- 波形 Canvas 監測窗 -->
+              <div class="term-wave-card">
+                <div class="term-wave-head">
+                  <span>SIGNAL WAVEFORM // 03:00 CARRIER</span>
+                  <span id="term-wave-status" class="term-live-badge">LIVE</span>
+                </div>
+                <canvas id="anomaly-waveform-canvas" width="330" height="120"></canvas>
+              </div>
+
+              <!-- 攔截日誌終端機輸出 -->
+              <div class="term-log-card">
+                <div class="term-section-head">INTERCEPTED LOGS / TX FRAGMENTS</div>
+                <div id="term-log-output" class="term-log-output" aria-live="polite">
+                  <p class="term-line">&gt; SYSTEM_BOOT: 03:00_DAEMON [UNREMOVABLE]</p>
+                  <p class="term-line dim">&gt; WAITING FOR TIMELINE CONVERGENCE...</p>
+                </div>
+              </div>
+
+              <!-- 最終決斷控制台 -->
+              <div id="term-decision-panel" class="term-decision-panel">
+                <div class="term-section-head">TERMINAL OVERRIDE CONSOLE</div>
+                <p id="term-decision-hint" class="term-decision-hint">
+                  // OVERRIDE_LOCKED :: 等待訊號收束
+                </p>
+                <div id="term-decision-actions" class="term-decision-actions">
+                  <!-- Day 6/7 解鎖後由 app.js 動態填入決斷指令按鈕 -->
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- =========================================================
+             畫面 5：結局結算與時間線解密報告
+             ========================================================= -->
+        <section id="screen-ending" class="screen screen-ending" aria-label="結局結算畫面">
+          <div class="ending-scroll">
+            <div class="ending-badge" id="ending-code">ENDING // 01</div>
+            <h2 id="ending-title" class="ending-title">裂縫修復</h2>
+            <div id="ending-epilogue" class="ending-epilogue"></div>
+
+            <div class="ending-report-wrap">
+              <button type="button" id="btn-toggle-ending-report" class="btn btn-ghost btn-full">
+                展開【時間線解密報告】（含本局真相）
+              </button>
+              <div id="ending-report" class="ending-report hidden"></div>
+            </div>
+
+            <div class="ending-actions">
+              <button type="button" id="btn-next-loop" class="btn btn-primary btn-full">
+                開啟下一次輪迴
+              </button>
+            </div>
+          </div>
+        </section>
+
+            <!-- 相簿放大檢視燈箱 -->
+            <div id="gallery-lightbox" class="gallery-lightbox hidden" role="dialog" aria-modal="true" aria-label="照片放大檢視">
+              <div class="lightbox-header">
+                <div class="lightbox-title-wrap">
+                  <div id="lightbox-title" class="lightbox-title">IMG_0300.RAW</div>
+                  <div id="lightbox-meta" class="lightbox-meta">拍攝日期：2029-10-21 03:00</div>
+                </div>
+                <button type="button" id="btn-close-lightbox" class="btn-close-icon" aria-label="關閉預覽">✕</button>
+              </div>
+              <div class="lightbox-stage">
+                <div id="lightbox-photo-frame" class="lightbox-photo-frame">
+                  <div class="photo-stage">
+                    <img id="lightbox-img" class="lightbox-img" alt="相簿預覽照片" />
+                    <span id="lightbox-dynamic-name" class="photo-dynamic-name hidden" aria-hidden="true"></span>
+                    <div id="lightbox-fallback" class="photo-fallback-film hidden" aria-hidden="true">
+                      <div class="film-sprockets"></div>
+                      <span class="film-code">FILM_0300 // NEGATIVE</span>
+                      <span id="lightbox-fallback-file" class="film-filename"></span>
+                      <span id="lightbox-fallback-note" class="film-note">影像訊號受損・等待底片顯影</span>
+                    </div>
+                    <div class="photo-fx-grain" aria-hidden="true"></div>
+                    <div class="photo-fx-vignette" aria-hidden="true"></div>
+                    <div id="lightbox-fx-glitch" class="photo-fx-glitch" aria-hidden="true"></div>
+                    <span id="lightbox-watermark" class="photo-fx-timestamp"></span>
+                  </div>
+                </div>
+              </div>
+              <div class="lightbox-footer">
+                <p id="lightbox-caption" class="lightbox-caption"></p>
+                <div class="lightbox-actions">
+                  <button type="button" id="btn-inspect-photo" class="btn btn-danger-outline">
+                    放大檢視異常細節
+                  </button>
+                </div>
+              </div>
+            </div>
+
+        <!-- =========================================================
+             電影模式・獨立人物視角專屬過場遮罩
+             ========================================================= -->
+        <div id="cinema-overlay" class="cinema-overlay hidden" role="dialog" aria-modal="true" aria-label="電影模式獨立人物視角">
+          <div class="cinema-letterbox cinema-letterbox-top" aria-hidden="true"></div>
+          <div class="cinema-stage">
+            <div class="cinema-header">
+              <span class="cinema-tag">CINEMA MODE // 獨立人物視角</span>
+              <span id="cinema-meta" class="cinema-meta">Day 1 ・ 23:40 ・ 另一處</span>
+            </div>
+            <h3 id="cinema-character" class="cinema-character">周予安</h3>
+            <div class="cinema-subtitle-box">
+              <p id="cinema-text" class="cinema-text"></p>
+              <span class="typewriter-cursor" aria-hidden="true"></span>
+            </div>
+            <div class="cinema-footer">
+              <button type="button" id="btn-cinema-next" class="btn-cinema-next">
+                繼續 &rsaquo;
+              </button>
+            </div>
+          </div>
+          <div class="cinema-letterbox cinema-letterbox-bottom" aria-hidden="true"></div>
+        </div>
+
+        <!-- =========================================================
+             擬真手機系統彈窗（嚴禁原生 alert / confirm）
+             ========================================================= -->
+        <div id="sys-modal-overlay" class="sys-modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="sys-modal-title">
+          <div id="sys-modal-card" class="sys-modal-card">
+            <h3 id="sys-modal-title" class="sys-modal-title">系統提示</h3>
+            <p id="sys-modal-body" class="sys-modal-body"></p>
+            <div id="sys-modal-actions" class="sys-modal-actions"></div>
+          </div>
+        </div>
+
+        <!-- 底部擬真 Home Indicator -->
+        <div id="home-indicator-wrap" class="home-indicator-wrap" aria-hidden="true">
+          <span class="home-indicator"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         機身外框旁：低調半透明控制台
+         ========================================================= -->
+    <aside id="side-console" class="side-console" aria-label="遊戲系統控制台">
+      <div class="console-brand">
+        <span class="console-dot"></span>
+        <span class="console-title">03:00 SYS</span>
+      </div>
+
+      <div class="console-group">
+        <button type="button" id="btn-toggle-audio" class="console-btn" title="音效開關" aria-pressed="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <span class="console-btn-label" id="label-audio-state">音效：開</span>
+        </button>
+
+        <button type="button" id="btn-toggle-view-mode" class="console-btn" title="切換觀察模式">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span class="console-btn-label" id="label-view-mode">電影模式</span>
+        </button>
+
+        <button type="button" id="btn-export-save" class="console-btn" title="匯出 JSON 存檔">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span class="console-btn-label">匯出存檔</span>
+        </button>
+
+        <button type="button" id="btn-import-save" class="console-btn" title="匯入 JSON 存檔">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span class="console-btn-label">匯入存檔</span>
+        </button>
+        <input type="file" id="input-import-save" accept="application/json,.json" class="hidden" />
+
+        <button type="button" id="btn-restart-loop" class="console-btn console-btn-danger" title="重啟輪迴（保留跨周目次數）">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <polyline points="1 4 1 10 7 10"></polyline>
+            <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+          </svg>
+          <span class="console-btn-label">重啟輪迴</span>
+        </button>
+      </div>
+
+      <div class="console-meta">
+        <span id="console-attempt-text">ATTEMPT #19</span>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 後續階段引入資料與核心引擎（離線同資料夾載入） -->
+  <script src="storyData.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
