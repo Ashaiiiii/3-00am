@@ -767,6 +767,69 @@
         <!-- =========================================================
              擬真手機系統彈窗（嚴禁原生 alert / confirm）
              ========================================================= -->
+        <!-- =========================================================
+             Day 4 凌晨 03:00 強制真實來電介面
+             ========================================================= -->
+        <div id="incoming-call-overlay" class="incoming-call-overlay hidden" role="dialog" aria-modal="true" aria-label="凌晨三點來電">
+          <div class="call-top-meta">
+            <div class="call-pulse-ring">
+              <div class="call-avatar-glyph">?</div>
+            </div>
+            <div id="call-caller-label" class="call-caller-label">未知號碼</div>
+            <div id="call-status-text" class="call-status-text">03:00 強制來電中…</div>
+          </div>
+
+          <div id="call-subtitles" class="call-subtitles hidden" aria-live="polite"></div>
+
+          <div id="call-actions-ringing" class="call-actions-ringing">
+            <button type="button" id="btn-call-decline" class="call-circle-btn call-btn-decline" aria-label="掛斷">
+              <span class="call-btn-icon">✕</span>
+              <span class="call-btn-text">掛斷</span>
+            </button>
+            <button type="button" id="btn-call-accept" class="call-circle-btn call-btn-accept" aria-label="接聽">
+              <span class="call-btn-icon">☎</span>
+              <span class="call-btn-text">接聽</span>
+            </button>
+          </div>
+
+          <div id="call-actions-active" class="call-actions-active hidden">
+            <div class="call-wave-indicator">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <div class="call-active-hint">訊號加密中・無法手動中斷</div>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             1209 檔案庫與神秘聯絡人圖鑑
+             ========================================================= -->
+        <div id="archive-modal-overlay" class="archive-modal-overlay hidden" role="dialog" aria-modal="true" aria-label="1209 檔案庫">
+          <div class="archive-modal-card">
+            <div class="archive-modal-header">
+              <div>
+                <div class="archive-kicker">ARCHIVE // 1209</div>
+                <h3 class="archive-title">1209 檔案庫與聯絡人圖鑑</h3>
+              </div>
+              <button type="button" id="btn-close-archive" class="btn-close-icon" aria-label="關閉檔案庫">✕</button>
+            </div>
+            <div class="archive-stats-bar">
+              <div class="archive-stat-pill">
+                <span class="archive-stat-label">已解鎖結局</span>
+                <strong id="archive-endings-progress">0 / 14</strong>
+              </div>
+              <div class="archive-stat-pill">
+                <span class="archive-stat-label">1209 核心拼圖</span>
+                <strong id="archive-fragments-progress">0 / 3</strong>
+              </div>
+              <div class="archive-stat-pill">
+                <span class="archive-stat-label">跨周目輪迴</span>
+                <strong id="archive-attempt-count">#1</strong>
+              </div>
+            </div>
+            <div id="archive-modal-body" class="archive-modal-body"></div>
+          </div>
+        </div>
+
         <div id="sys-modal-overlay" class="sys-modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="sys-modal-title">
           <div id="sys-modal-card" class="sys-modal-card">
             <h3 id="sys-modal-title" class="sys-modal-title">系統提示</h3>
@@ -807,6 +870,14 @@
             <circle cx="12" cy="12" r="3"></circle>
           </svg>
           <span class="console-btn-label" id="label-view-mode">電影模式</span>
+        </button>
+
+        <button type="button" id="btn-open-archive" class="console-btn" title="檢視跨周目 1209 檔案庫與聯絡人圖鑑">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span class="console-btn-label">1209 檔案庫</span>
         </button>
 
         <button type="button" id="btn-export-save" class="console-btn" title="匯出 JSON 存檔">
