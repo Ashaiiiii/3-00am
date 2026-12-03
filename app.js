@@ -44,6 +44,7 @@
           lastEnding: parsed.lastEnding || null,
           lastStoryArc: parsed.lastStoryArc || null,
           lastIdentity: parsed.lastIdentity || null,
+          seenSubplots: Array.isArray(parsed.seenSubplots) ? parsed.seenSubplots : [],
           completedEndings: Array.isArray(parsed.completedEndings) ? parsed.completedEndings : []
         };
       }
@@ -53,6 +54,7 @@
       lastEnding: null,
       lastStoryArc: null,
       lastIdentity: null,
+      seenSubplots: [],
       completedEndings: []
     };
   }
@@ -154,180 +156,414 @@
   }
 
   /* ========================================================================
-     3. Web Audio API 程式化恐怖音效引擎（零外部音檔）
+     3. Web Audio API 程式化恐怖音效引擎（零外部音檔・file:// 與 iPad 100% 穩定發聲）
      ======================================================================== */
   const SoundEngine = {
     ctx: null,
+    masterGain: null,
     enabled: true,
-    droneOsc1: null,
-    droneOsc2: null,
-    droneGain: null,
-    droneFilter: null,
+    unlocked: false,
 
-    unlock() {
+    // 環境底噪節點（55Hz 電流低頻 + 夜靜白噪音 / 細雨聲）
+    ambientMode: "off",
+    ambientGain: null,
+    humOsc1: null,
+    humOsc2: null,
+    humFilter: null,
+    humGain: null,
+    noiseSource: null,
+    noiseFilter: null,
+    noiseGain: null,
+
+    // 心跳循環計時器
+    heartbeatTimer: null,
+    heartbeatIntensity: 0,
+
+    _ensureContext() {
       if (!this.ctx) {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
+        if (!AudioCtx) return false;
         this.ctx = new AudioCtx();
+        this.masterGain = this.ctx.createGain();
+        this.masterGain.gain.setValueAtTime(this.enabled ? 0.85 : 0.0001, this.ctx.currentTime);
+        this.masterGain.connect(this.ctx.destination);
       }
+      return true;
+    },
+
+    unlock() {
+      if (!this._ensureContext()) return;
       if (this.ctx.state === "suspended") {
         this.ctx.resume().catch(() => {});
       }
-    },
-
-    setEnabled(flag) {
-      this.enabled = Boolean(flag);
-      if (!this.enabled) {
-        this.stopDrone();
-      } else if (gameState && gameState.phase === "night") {
-        this.playDrone(gameState.anomalyLevel);
+      if (!this.unlocked) {
+        // 播放 1 sample 靜音緩衝，確保 iOS / iPadOS Safari 與 Chrome 立刻解除靜音鎖
+        try {
+          const silentBuf = this.ctx.createBuffer(1, 1, 22050);
+          const src = this.ctx.createBufferSource();
+          src.buffer = silentBuf;
+          src.connect(this.masterGain);
+          src.start(0);
+          this.unlocked = true;
+        } catch (_) {}
+      }
+      if (this.ambientMode !== "off" && this.enabled) {
+        this._applyAmbientState(this.ambientMode, gameState ? gameState.anomalyLevel : 25);
       }
     },
 
-    playDrone(anomalyLevel) {
-      if (!this.enabled) return;
-      this.unlock();
-      if (!this.ctx) return;
-
-      const now = this.ctx.currentTime;
-      const lvl = clamp(anomalyLevel || 0, 0, 100);
-      const targetGain = 0.018 + (lvl / 100) * 0.065;
-      const targetFreq1 = 46 + (lvl / 100) * 8;
-      const targetFreq2 = 52.5 + (lvl / 100) * 11.5;
-      const targetCutoff = 120 + (lvl / 100) * 260;
-
-      if (!this.droneOsc1) {
-        this.droneOsc1 = this.ctx.createOscillator();
-        this.droneOsc2 = this.ctx.createOscillator();
-        this.droneFilter = this.ctx.createBiquadFilter();
-        this.droneGain = this.ctx.createGain();
-
-        this.droneOsc1.type = "sine";
-        this.droneOsc2.type = "triangle";
-        this.droneFilter.type = "lowpass";
-
-        this.droneOsc1.frequency.setValueAtTime(targetFreq1, now);
-        this.droneOsc2.frequency.setValueAtTime(targetFreq2, now);
-        this.droneFilter.frequency.setValueAtTime(targetCutoff, now);
-        this.droneGain.gain.setValueAtTime(0.0001, now);
-
-        this.droneOsc1.connect(this.droneFilter);
-        this.droneOsc2.connect(this.droneFilter);
-        this.droneFilter.connect(this.droneGain);
-        this.droneGain.connect(this.ctx.destination);
-
-        this.droneOsc1.start(now);
-        this.droneOsc2.start(now);
-      }
-
-      this.droneOsc1.frequency.exponentialRampToValueAtTime(targetFreq1, now + 0.8);
-      this.droneOsc2.frequency.exponentialRampToValueAtTime(targetFreq2, now + 0.8);
-      this.droneFilter.frequency.exponentialRampToValueAtTime(targetCutoff, now + 0.8);
-      this.droneGain.gain.cancelScheduledValues(now);
-      this.droneGain.gain.linearRampToValueAtTime(targetGain, now + 0.9);
-    },
-
-    stopDrone() {
-      if (!this.ctx || !this.droneGain) return;
-      const now = this.ctx.currentTime;
-      this.droneGain.gain.cancelScheduledValues(now);
-      this.droneGain.gain.linearRampToValueAtTime(0.0001, now + 0.5);
-    },
-
-    play0300Chime() {
-      if (!this.enabled) return;
-      this.unlock();
-      if (!this.ctx) return;
-
-      const now = this.ctx.currentTime;
-      const notes = [1174.66, 1760.0, 1183.5];
-      notes.forEach((freq, idx) => {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = idx === 2 ? "triangle" : "sine";
-        osc.frequency.setValueAtTime(freq, now + idx * 0.06);
-
-        gain.gain.setValueAtTime(0.0001, now + idx * 0.06);
-        gain.gain.linearRampToValueAtTime(idx === 2 ? 0.035 : 0.075, now + idx * 0.06 + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 1.35);
-
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now + idx * 0.06);
-        osc.stop(now + idx * 0.06 + 1.4);
+    bindGlobalUnlock() {
+      const handler = () => {
+        this.unlock();
+        if (this.ctx && this.ctx.state === "running") {
+          ["pointerdown", "click", "touchstart", "keydown"].forEach((ev) => {
+            document.removeEventListener(ev, handler, true);
+          });
+        }
+      };
+      ["pointerdown", "click", "touchstart", "keydown"].forEach((ev) => {
+        document.addEventListener(ev, handler, true);
       });
     },
 
-    playGlitchNoise(duration = 0.22) {
-      if (!this.enabled) return;
+    setEnabled(flag, playConfirm = false) {
+      this.enabled = Boolean(flag);
       this.unlock();
-      if (!this.ctx) return;
-
-      const now = this.ctx.currentTime;
-      const bufferSize = Math.floor(this.ctx.sampleRate * duration);
-      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
-      const data = buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) {
-        data[i] = (Math.random() * 2 - 1) * (i % 7 === 0 ? 0.9 : 0.45);
+      if (this.ctx && this.masterGain) {
+        const now = this.ctx.currentTime;
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.linearRampToValueAtTime(this.enabled ? 0.85 : 0.0001, now + 0.12);
       }
-
-      const noise = this.ctx.createBufferSource();
-      noise.buffer = buffer;
-
-      const filter = this.ctx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(1400, now);
-      filter.frequency.exponentialRampToValueAtTime(320, now + duration);
-      filter.Q.value = 1.6;
-
-      const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.09, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(this.ctx.destination);
-      noise.start(now);
-      noise.stop(now + duration);
+      if (!this.enabled) {
+        this.stopHeartbeat();
+      } else {
+        if (playConfirm) this.playConfirmPing();
+        if (gameState && (gameState.phase === "night" || document.body.classList.contains("theme-corrupted"))) {
+          this.setAmbient("night0300", gameState.anomalyLevel);
+        }
+      }
     },
 
-    playTypingTick() {
-      if (!this.enabled || !this.ctx) return;
+    /* 開啟音效時的輕微確認音 */
+    playConfirmPing() {
+      if (!this.enabled || !this._ensureContext()) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(660, now);
+      osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.09, now + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+      osc.connect(g);
+      g.connect(this.masterGain);
+      osc.start(now);
+      osc.stop(now + 0.22);
+    },
+
+    /* 1. 極輕微觸控／打字按鍵聲 */
+    playTap() {
+      if (!this.enabled || !this._ensureContext()) return;
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       osc.type = "triangle";
-      osc.frequency.setValueAtTime(520 + Math.random() * 140, now);
-      gain.gain.setValueAtTime(0.018, now);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+      osc.frequency.setValueAtTime(480 + Math.random() * 110, now);
+      osc.frequency.exponentialRampToValueAtTime(220, now + 0.025);
+      gain.gain.setValueAtTime(0.025, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.masterGain);
       osc.start(now);
-      osc.stop(now + 0.04);
+      osc.stop(now + 0.035);
     },
 
-    playHeartbeat() {
-      if (!this.enabled) return;
-      this.unlock();
-      if (!this.ctx) return;
+    playTypingTick() {
+      this.playTap();
+    },
+
+    /* 2. 真實手機日常訊息提示音（柔和雙音清脆叮咚） */
+    playMsgNormal() {
+      if (!this.enabled || !this._ensureContext()) return;
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      const now = this.ctx.currentTime;
+      [
+        { freq: 659.25, t: 0, dur: 0.22, vol: 0.085 },
+        { freq: 880.0, t: 0.09, dur: 0.3, vol: 0.09 }
+      ].forEach((n) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(n.freq, now + n.t);
+        g.gain.setValueAtTime(0.0001, now + n.t);
+        g.gain.linearRampToValueAtTime(n.vol, now + n.t + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + n.t + n.dur);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now + n.t);
+        osc.stop(now + n.t + n.dur + 0.02);
+      });
+    },
+
+    /* 3. 03:00 未知聯絡人專屬提示音（陰森金屬共振 + 0.2s 電流雜訊 + 手機微震微閃） */
+    playMsgUnknown() {
+      // 同步觸發手機外框微震與螢幕微閃＋硬體震動
+      const device = $("phone-device");
+      if (device) {
+        device.classList.remove("phone-vibrate");
+        void device.offsetWidth;
+        device.classList.add("phone-vibrate");
+        setTimeout(() => device.classList.remove("phone-vibrate"), 300);
+      }
+      const flash = $("fx-screen-flash");
+      if (flash && !flash.classList.contains("active")) {
+        flash.classList.remove("flash-subtle");
+        void flash.offsetWidth;
+        flash.classList.add("flash-subtle");
+        setTimeout(() => flash.classList.remove("flash-subtle"), 380);
+      }
+      if (navigator.vibrate) {
+        try { navigator.vibrate([40, 30, 80]); } catch (_) {}
+      }
+
+      if (!this.enabled || !this._ensureContext()) return;
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      const now = this.ctx.currentTime;
+
+      // 低沉陰森金屬共振（三全音與微失諧泛音）
+      [
+        { freq: 220.0, type: "triangle", vol: 0.09, dur: 1.15 },
+        { freq: 311.13, type: "sine", vol: 0.075, dur: 1.35 },
+        { freq: 629.5, type: "sine", vol: 0.04, dur: 1.0 }
+      ].forEach((p, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = p.type;
+        osc.frequency.setValueAtTime(p.freq, now + idx * 0.03);
+        osc.frequency.exponentialRampToValueAtTime(p.freq * 0.985, now + p.dur);
+        g.gain.setValueAtTime(0.0001, now + idx * 0.03);
+        g.gain.linearRampToValueAtTime(p.vol, now + idx * 0.03 + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + p.dur);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now + idx * 0.03);
+        osc.stop(now + p.dur + 0.05);
+      });
+
+      // 0.2 秒微弱電流雜訊
+      this._burstNoise(0.2, 2200, 0.045);
+    },
+
+    play0300Chime() {
+      this.playMsgUnknown();
+    },
+
+    _burstNoise(duration, centerFreq, volume) {
+      if (!this.ctx || !this.masterGain) return;
+      const now = this.ctx.currentTime;
+      const len = Math.max(1, Math.floor(this.ctx.sampleRate * duration));
+      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        data[i] = (Math.random() * 2 - 1) * (i % 5 === 0 ? 1.0 : 0.45);
+      }
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      const filt = this.ctx.createBiquadFilter();
+      filt.type = "bandpass";
+      filt.frequency.setValueAtTime(centerFreq, now);
+      filt.frequency.exponentialRampToValueAtTime(Math.max(180, centerFreq * 0.25), now + duration);
+      filt.Q.value = 1.4;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(volume, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      src.connect(filt);
+      filt.connect(g);
+      g.connect(this.masterGain);
+      src.start(now);
+      src.stop(now + duration + 0.02);
+    },
+
+    /* 4. 數位雜訊爆音 + 低頻悶響（同步 RGB 色差抖動） */
+    playGlitch(duration = 0.24) {
+      if (!this.enabled || !this._ensureContext()) return;
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      const now = this.ctx.currentTime;
+
+      // 短促數位雜訊
+      this._burstNoise(duration, 1800, 0.11);
+
+      // 低頻悶響
+      const thud = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      thud.type = "sine";
+      thud.frequency.setValueAtTime(98, now);
+      thud.frequency.exponentialRampToValueAtTime(36, now + 0.18);
+      g.gain.setValueAtTime(0.16, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.2);
+      thud.connect(g);
+      g.connect(this.masterGain);
+      thud.start(now);
+      thud.stop(now + 0.22);
+    },
+
+    playGlitchNoise(duration = 0.22) {
+      this.playGlitch(duration);
+    },
+
+    /* 5. 低沉逼真「咚—咚」心跳聲（支援單次或依張力持續加速循環） */
+    playHeartbeat(intensity = 0.65, loop = false) {
+      if (!this.enabled || !this._ensureContext()) return;
+      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+
+      const clamped = clamp(intensity, 0.25, 1.0);
+      const triggerOnce = () => {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const volBase = 0.12 + clamped * 0.14;
+        [
+          { offset: 0, fStart: 64, fEnd: 32, vol: volBase },
+          { offset: 0.23, fStart: 54, fEnd: 28, vol: volBase * 0.72 }
+        ].forEach((b) => {
+          const osc = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(b.fStart, now + b.offset);
+          osc.frequency.exponentialRampToValueAtTime(b.fEnd, now + b.offset + 0.17);
+          g.gain.setValueAtTime(0.0001, now + b.offset);
+          g.gain.linearRampToValueAtTime(b.vol, now + b.offset + 0.022);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + b.offset + 0.22);
+          osc.connect(g);
+          g.connect(this.masterGain);
+          osc.start(now + b.offset);
+          osc.stop(now + b.offset + 0.24);
+        });
+      };
+
+      if (!loop) {
+        triggerOnce();
+        return;
+      }
+
+      this.stopHeartbeat();
+      this.heartbeatIntensity = clamped;
+      triggerOnce();
+      // 張力越高心跳越快（約 62 BPM -> 108 BPM）
+      const intervalMs = Math.round(980 - clamped * 420);
+      this.heartbeatTimer = setInterval(triggerOnce, intervalMs);
+    },
+
+    stopHeartbeat() {
+      if (this.heartbeatTimer) {
+        clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = null;
+      }
+      this.heartbeatIntensity = 0;
+    },
+
+    /* 6. 動態環境底噪（"off" | "night0300" | "rain"） */
+    _ensureAmbientNodes() {
+      if (!this.ctx || !this.masterGain) return false;
+      if (this.ambientGain) return true;
 
       const now = this.ctx.currentTime;
-      [0, 0.24].forEach((offset, idx) => {
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(idx === 0 ? 64 : 54, now + offset);
-        osc.frequency.exponentialRampToValueAtTime(32, now + offset + 0.16);
+      this.ambientGain = this.ctx.createGain();
+      this.ambientGain.gain.setValueAtTime(0.0001, now);
+      this.ambientGain.connect(this.masterGain);
 
-        gain.gain.setValueAtTime(0.001, now + offset);
-        gain.gain.linearRampToValueAtTime(idx === 0 ? 0.16 : 0.11, now + offset + 0.025);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + offset + 0.2);
+      // 55Hz 電流低頻嗡鳴
+      this.humOsc1 = this.ctx.createOscillator();
+      this.humOsc2 = this.ctx.createOscillator();
+      this.humFilter = this.ctx.createBiquadFilter();
+      this.humGain = this.ctx.createGain();
+      this.humOsc1.type = "sine";
+      this.humOsc2.type = "triangle";
+      this.humOsc1.frequency.setValueAtTime(55, now);
+      this.humOsc2.frequency.setValueAtTime(58.2, now);
+      this.humFilter.type = "lowpass";
+      this.humFilter.frequency.setValueAtTime(140, now);
+      this.humGain.gain.setValueAtTime(0.0001, now);
+      this.humOsc1.connect(this.humFilter);
+      this.humOsc2.connect(this.humFilter);
+      this.humFilter.connect(this.humGain);
+      this.humGain.connect(this.ambientGain);
+      this.humOsc1.start(now);
+      this.humOsc2.start(now);
 
-        osc.connect(gain);
-        gain.connect(this.ctx.destination);
-        osc.start(now + offset);
-        osc.stop(now + offset + 0.22);
-      });
+      // 循環噪音緩衝（用於夜靜底噪或細雨聲）
+      const bufLen = this.ctx.sampleRate * 2;
+      const noiseBuf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+      const out = noiseBuf.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < bufLen; i++) {
+        const white = Math.random() * 2 - 1;
+        out[i] = (lastOut + 0.04 * white) / 1.04;
+        lastOut = out[i];
+      }
+      this.noiseSource = this.ctx.createBufferSource();
+      this.noiseSource.buffer = noiseBuf;
+      this.noiseSource.loop = true;
+      this.noiseFilter = this.ctx.createBiquadFilter();
+      this.noiseFilter.type = "bandpass";
+      this.noiseFilter.frequency.setValueAtTime(900, now);
+      this.noiseFilter.Q.value = 0.7;
+      this.noiseGain = this.ctx.createGain();
+      this.noiseGain.gain.setValueAtTime(0.0001, now);
+      this.noiseSource.connect(this.noiseFilter);
+      this.noiseFilter.connect(this.noiseGain);
+      this.noiseGain.connect(this.ambientGain);
+      this.noiseSource.start(now);
+
+      return true;
+    },
+
+    _applyAmbientState(mode, anomalyLevel = 30) {
+      if (!this.enabled || !this._ensureContext() || !this._ensureAmbientNodes()) return;
+      const now = this.ctx.currentTime;
+      const lvl = clamp(anomalyLevel || 0, 0, 100);
+
+      this.ambientGain.gain.cancelScheduledValues(now);
+      this.humGain.gain.cancelScheduledValues(now);
+      this.noiseGain.gain.cancelScheduledValues(now);
+
+      if (mode === "off") {
+        this.ambientGain.gain.linearRampToValueAtTime(0.0001, now + 0.9);
+        this.humGain.gain.linearRampToValueAtTime(0.0001, now + 0.8);
+        this.noiseGain.gain.linearRampToValueAtTime(0.0001, now + 0.8);
+      } else if (mode === "rain") {
+        this.noiseFilter.type = "bandpass";
+        this.noiseFilter.frequency.linearRampToValueAtTime(1350, now + 0.8);
+        this.noiseFilter.Q.value = 0.45;
+        this.ambientGain.gain.linearRampToValueAtTime(1.0, now + 1.0);
+        this.humGain.gain.linearRampToValueAtTime(0.0001, now + 0.6);
+        this.noiseGain.gain.linearRampToValueAtTime(0.055, now + 1.1);
+      } else {
+        // "night0300": 極輕微 55Hz 電流嗡鳴 + 細微夜靜底噪（克制不刺耳）
+        const humTarget = 0.016 + (lvl / 100) * 0.032;
+        this.humFilter.frequency.linearRampToValueAtTime(125 + (lvl / 100) * 120, now + 0.9);
+        this.noiseFilter.type = "lowpass";
+        this.noiseFilter.frequency.linearRampToValueAtTime(650, now + 0.8);
+        this.ambientGain.gain.linearRampToValueAtTime(1.0, now + 1.0);
+        this.humGain.gain.linearRampToValueAtTime(humTarget, now + 1.1);
+        this.noiseGain.gain.linearRampToValueAtTime(0.012, now + 1.1);
+      }
+    },
+
+    setAmbient(mode, anomalyLevel = 30) {
+      this.ambientMode = mode;
+      if (!this.enabled) return;
+      if (!this.ctx || this.ctx.state !== "running") return;
+      this._applyAmbientState(mode, anomalyLevel);
+    },
+
+    playDrone(anomalyLevel) {
+      this.setAmbient("night0300", anomalyLevel);
+    },
+
+    stopDrone() {
+      this.setAmbient("off");
     }
   };
 
@@ -523,7 +759,7 @@
   /* ========================================================================
      6. 擬真手機彈窗與頂部推播橫幅（嚴禁原生 alert / confirm）
      ======================================================================== */
-  function showSysModal({ title, body, danger = false, buttons = [{ label: "確定" }] }) {
+  function showSysModal({ title, body, danger = false, vertical = false, buttons = [{ label: "確定" }] }) {
     const overlay = $("sys-modal-overlay");
     const card = $("sys-modal-card");
     $("sys-modal-title").textContent = title || "系統提示";
@@ -532,6 +768,7 @@
 
     const actionsEl = $("sys-modal-actions");
     actionsEl.innerHTML = "";
+    actionsEl.classList.toggle("actions-vertical", Boolean(vertical || buttons.length > 3));
     buttons.forEach((btn) => {
       const el = document.createElement("button");
       el.type = "button";
@@ -652,6 +889,21 @@
       dailyQuestionLeft: 1,
       viewMode: playerConfig.viewMode || "cinema",
       anomalyAppUnlocked: false,
+      anomalyStatus: "ignored",
+      trapDepth: 0,
+      evidenceLost: false,
+      fieldEvidence: false,
+      timelineDrift: false,
+      realityAnchorShield: 0,
+      nightActionHistory: [],
+      directiveHistory: [],
+      causalFalloutLog: [],
+      activeAllies: [],
+      activeRealityChips: [],
+      confessionResults: [],
+      backlashFlags: {},
+      proactiveFeedbackSent: {},
+      isolatedFailureInfo: null,
       silentMutated: false,
       flags: {
         day1NormalReplied: false,
@@ -661,20 +913,32 @@
         day3ChoiceMade: false,
         day3AnchorTriggered: false,
         day4Anchor2Triggered: false,
+        day5DualVisionSent: false,
+        day3NightActionDone: false,
+        day4NightActionDone: false,
+        t1FalloutTriggered: false,
+        t2FalloutTriggered: false,
         redHerringTriggered: false,
         discoveredMandela: false,
         day4HangoutDone: false,
         day5AnchorReplied: false,
         day5TxHijacked: false,
         day6Confessed: false,
+        day6ConfessCount: 0,
         day6Accused: false,
         day6GuessedIdentity: null,
+        day6ProbeId: null,
+        day6ProbeHit: false,
+        day6GuessedSource: null,
+        day6GuessedIntent: null,
         misjudgedInsiderAsImposter: false,
         antiRefreshTriggered: false,
         acceptedDay3Date: true
       },
       npcs: npcStates,
       usedEvents: [],
+      usedSubplots: [],
+      cinemaShownLog: [],
       activeEventCards: [],
       chats: {
         unknown: { id: "unknown", unread: 0, messages: [], pendingOptions: [], optionQueue: [] },
@@ -811,6 +1075,24 @@
         xu_jiayan: { day1: 0, day2: 0, day4: 0 }
       };
     }
+    if (!state.anomalyStatus) state.anomalyStatus = "ignored";
+    if (typeof state.trapDepth !== "number") state.trapDepth = 0;
+    if (typeof state.evidenceLost !== "boolean") state.evidenceLost = false;
+    if (typeof state.fieldEvidence !== "boolean") state.fieldEvidence = false;
+    if (typeof state.timelineDrift !== "boolean") state.timelineDrift = false;
+    if (typeof state.realityAnchorShield !== "number") state.realityAnchorShield = 0;
+    if (!Array.isArray(state.nightActionHistory)) state.nightActionHistory = [];
+    if (!Array.isArray(state.directiveHistory)) state.directiveHistory = [];
+    if (!Array.isArray(state.causalFalloutLog)) state.causalFalloutLog = [];
+    if (!Array.isArray(state.activeAllies)) state.activeAllies = [];
+    if (!Array.isArray(state.activeRealityChips)) state.activeRealityChips = [];
+    if (!Array.isArray(state.confessionResults)) state.confessionResults = [];
+    if (!state.backlashFlags || typeof state.backlashFlags !== "object") state.backlashFlags = {};
+    if (!state.proactiveFeedbackSent || typeof state.proactiveFeedbackSent !== "object") state.proactiveFeedbackSent = {};
+    if (typeof state.isolatedFailureInfo === "undefined") state.isolatedFailureInfo = null;
+    if (state.flags && typeof state.flags.day6ConfessCount !== "number") state.flags.day6ConfessCount = state.flags.day6Confessed ? 1 : 0;
+    if (!Array.isArray(state.usedSubplots)) state.usedSubplots = [];
+    if (!Array.isArray(state.cinemaShownLog)) state.cinemaShownLog = [];
     if (state.truth && !state.truth.day5StormId) {
       state.truth.day5StormId = DATA.day5SocialStormPool[0].id;
     }
@@ -952,7 +1234,7 @@
     if (appName === "feed") renderFeed();
     if (appName === "finance") renderFinance();
     if (appName === "notes") renderNotes();
-    if (appName === "anomaly") renderAnomalyTerminal();
+    if (appName === "anomaly") { SoundEngine.setAmbient("night0300", Math.max(45, gameState.anomalyLevel)); renderAnomalyTerminal(); }
 
     renderHomeBadges();
     saveGame();
@@ -1103,6 +1385,64 @@
   /* ========================================================================
      11. 電影模式・獨立人物視角遮罩（打字機質感）
      ======================================================================== */
+  /**
+   * 動態兩層電影模式排程器：
+   * - Day 1 / Day 3：從 cinemaNpcSubplots 挑選（透過 localStorage.seenSubplots 避免重複上局看過的片段）
+   * - Day 2 / Day 4 / Day 5：依序放出 cinemaIdentityShadows[本局身份] 盲區剪影（0 / 1 / 2）
+   */
+  function pickDynamicCinemaScene(dayNum) {
+    if (!gameState) return null;
+    if (!Array.isArray(gameState.usedSubplots)) gameState.usedSubplots = [];
+    if (!Array.isArray(gameState.cinemaShownLog)) gameState.cinemaShownLog = [];
+
+    const shadowDays = { 2: 0, 4: 1, 5: 2 };
+    if (Object.prototype.hasOwnProperty.call(shadowDays, dayNum)) {
+      const idx = shadowDays[dayNum];
+      const pool = DATA.cinemaIdentityShadows && DATA.cinemaIdentityShadows[gameState.truth.contactIdentity];
+      if (pool && pool[idx]) {
+        const scene = pool[idx];
+        gameState.cinemaShownLog.push({
+          day: dayNum,
+          kind: "shadow",
+          meta: fmt(scene.meta),
+          character: fmt(scene.character)
+        });
+        return scene;
+      }
+    }
+
+    const subplots = DATA.cinemaNpcSubplots || [];
+    if (subplots.length > 0) {
+      let candidates = subplots.filter(
+        (s) => !gameState.usedSubplots.includes(s.id) && !(metaState.seenSubplots || []).includes(s.id)
+      );
+      if (candidates.length === 0) {
+        candidates = subplots.filter((s) => !gameState.usedSubplots.includes(s.id));
+      }
+      if (candidates.length === 0) candidates = subplots;
+
+      const chosen = pickRandom(candidates);
+      gameState.usedSubplots.push(chosen.id);
+      if (!Array.isArray(metaState.seenSubplots)) metaState.seenSubplots = [];
+      if (!metaState.seenSubplots.includes(chosen.id)) {
+        metaState.seenSubplots.push(chosen.id);
+        if (metaState.seenSubplots.length >= subplots.length - 1) {
+          metaState.seenSubplots = [chosen.id];
+        }
+        saveMeta(metaState);
+      }
+      gameState.cinemaShownLog.push({
+        day: dayNum,
+        kind: "subplot",
+        meta: fmt(chosen.meta),
+        character: fmt(chosen.character)
+      });
+      return chosen;
+    }
+
+    return DATA.days[dayNum] ? DATA.days[dayNum].cinemaScene : null;
+  }
+
   function playCinemaScene(sceneData, onComplete) {
     if (!sceneData || gameState.viewMode !== "cinema") {
       if (typeof onComplete === "function") onComplete();
@@ -1438,7 +1778,8 @@
       syncGameClock(nextTime);
       pushMessage(chatId, { sender: senderType, text: fmt(text), time: gameState.currentTime });
       if (glitch) triggerGlitchBurst(false);
-      else SoundEngine.playTypingTick();
+      else if (chatId === "unknown") SoundEngine.playMsgUnknown();
+      else SoundEngine.playMsgNormal();
       if (currentChatId === chatId) renderChatMessages(chatId);
       saveGame();
       if (typeof callback === "function") callback();
@@ -1558,12 +1899,68 @@
     if (opt.kind === "subtle_anchor_anomaly") {
       chat.pendingOptions = [];
       renderChatOptions(chatId);
-      const replyText = opt.isProbe ? opt.anomaly.probeReply : opt.anomaly.brushReply;
-      applyEffects({ targetAnchor: true, anomalyAwareness: opt.isProbe ? 25 : 8 });
-      if (opt.isProbe) {
-        addClue(`clue_${opt.anomaly.id}`, opt.anomaly.title, opt.anomaly.clueText);
+      const anom = opt.anomaly;
+      const mode = opt.mode; // "ignored" | "shattered" | "anchor_step1"
+
+      if (mode === "ignored") {
+        // 方向 A：順口帶過／忽視（若尚未定錨或擊潰，維持 ignored）
+        if (gameState.anomalyStatus !== "anchored" && gameState.anomalyStatus !== "shattered") {
+          gameState.anomalyStatus = "ignored";
+        }
+        applyEffects({ targetAnchor: true, anomalyAwareness: 6 });
+        sendDelayedIncoming(chatId, anom.brushReply, { suspense: false }, () => {
+          advanceChatOptionQueue(chatId);
+          saveGame();
+        });
+        return;
       }
-      sendDelayedIncoming(chatId, replyText, { suspense: false }, () => {
+
+      if (mode === "shattered") {
+        // 方向 B：強行硬拆穿／逼問 → 擊潰但獲得跨時間線閃回碎片
+        if (gameState.anomalyStatus !== "anchored") {
+          gameState.anomalyStatus = "shattered";
+        }
+        applyEffects({ targetAnchor: true, trust: -25, anomalyAwareness: 28, anomalyLevel: 12 });
+        const flashback = DATA.anomalyStatusPayloads.shatteredFlashbacks[gameState.truth.contactIdentity];
+        addClue(`clue_shatter_${anom.id}`, `${DATA.npcs[chatId].name} 失控閃回碎片`, flashback);
+
+        sendDelayedIncoming(chatId, anom.shatterReply, { suspense: false, glitch: true }, () => {
+          sendDelayedIncoming(chatId, flashback, { suspense: true, glitch: true }, () => {
+            advanceChatOptionQueue(chatId);
+            saveGame();
+          });
+        });
+        return;
+      }
+
+      if (mode === "anchor_step1") {
+        // 方向 C：溫和安撫＋用現實細節確認 → 進入一回合定錨對話
+        sendDelayedIncoming(chatId, anom.anchorCheckPrompt, { suspense: false }, () => {
+          enqueueChatOptions(chatId, [{
+            id: `${anom.id}_anchor_confirm`,
+            label: anom.anchorConfirmLabel,
+            playerText: anom.anchorConfirmLabel,
+            kind: "subtle_anchor_confirm",
+            anomaly: anom
+          }], { replace: true });
+          saveGame();
+        });
+        return;
+      }
+    }
+
+    if (opt.kind === "subtle_anchor_confirm") {
+      chat.pendingOptions = [];
+      renderChatOptions(chatId);
+      gameState.anomalyStatus = "anchored";
+      applyEffects({ targetAnchor: true, trust: 15, timelineStability: 18, anomalyAwareness: 15 });
+      addClue(
+        `clue_anchored_${opt.anomaly.id}`,
+        `${DATA.npcs[chatId].name} 現實記憶已穩住`,
+        `${opt.anomaly.clueText}（經溫和核對現實細節後，對方已恢復冷靜，時間線裂縫暫緩。）`
+      );
+      sendDelayedIncoming(chatId, opt.anomaly.anchorSuccessReply, { suspense: false }, () => {
+        showToast("現實坐標穩固", `${DATA.npcs[chatId].name} 的記憶已穩定下來`, false);
         advanceChatOptionQueue(chatId);
         saveGame();
       });
@@ -1628,6 +2025,32 @@
             renderHome();
             saveGame();
           });
+        } else if ((gameState.day === 2 || gameState.day === 4) && DATA.identityDirectives && DATA.identityDirectives[gameState.truth.contactIdentity]) {
+          // Day 2 & Day 4 凌晨：追加本局聯絡人的差異化／有毒干預指令
+          const dir = DATA.identityDirectives[gameState.truth.contactIdentity][`day${gameState.day}`];
+          sendDelayedIncoming("unknown", dir.promptMessage, { suspense: false }, () => {
+            enqueueChatOptions("unknown", [
+              {
+                id: `${dir.id}_obey`,
+                label: dir.obeyOption.label,
+                playerText: dir.obeyOption.label,
+                kind: "identity_directive_choice",
+                obeyed: true,
+                directive: dir,
+                choice: dir.obeyOption
+              },
+              {
+                id: `${dir.id}_defy`,
+                label: dir.defyOption.label,
+                playerText: dir.defyOption.label,
+                kind: "identity_directive_choice",
+                obeyed: false,
+                directive: dir,
+                choice: dir.defyOption
+              }
+            ], { replace: true });
+            saveGame();
+          });
         } else {
           const disconnect = DATA.days[gameState.day].night0300.disconnectNotice;
           pushMessage("unknown", { sender: "system", text: disconnect });
@@ -1642,34 +2065,86 @@
       return;
     }
 
-    if (opt.kind === "day6_accusation") {
+    if (opt.kind === "day6_stage1_probe") {
+      const conf = DATA.day6Confrontation;
+      const realId = gameState.truth.contactIdentity;
+      const isHit = opt.probe.hitsIdentities.includes(realId);
+      gameState.flags.day6ProbeId = opt.probe.id;
+      gameState.flags.day6ProbeHit = isHit;
+
+      const reply = isHit ? opt.probe.hitResponses[realId] : opt.probe.missResponses[realId];
+      sendDelayedIncoming("unknown", reply, { suspense: true, glitch: isHit }, () => {
+        pushMessage("unknown", { sender: "system", text: conf.stage2Intro + "（先選訊號來源 3 選 1）" });
+        enqueueChatOptions("unknown", conf.sourceOptions.map((s) => ({
+          id: s.id,
+          label: s.label,
+          playerText: `「我判斷你的來源是：${s.label}。」`,
+          sourceId: s.id,
+          kind: "day6_stage2_source",
+          isFormal: true
+        })), { replace: true });
+        if (currentChatId === "unknown") renderChatMessages("unknown");
+        saveGame();
+      });
+      return;
+    }
+
+    if (opt.kind === "day6_stage2_source") {
+      const conf = DATA.day6Confrontation;
+      gameState.flags.day6GuessedSource = opt.sourceId;
+      pushMessage("unknown", { sender: "system", text: "// 階段二（盲測指認）：接著鎖定對方的真正目的（7 選 1）" });
+      enqueueChatOptions("unknown", conf.intentOptions.map((it) => ({
+        id: it.id,
+        label: it.label,
+        playerText: `「而你這七天聯繫我的真正目的，是：${it.label}。」`,
+        intentId: it.id,
+        kind: "day6_stage2_intent",
+        isFormal: true
+      })), { replace: true });
+      if (currentChatId === "unknown") renderChatMessages("unknown");
+      saveGame();
+      return;
+    }
+
+    if (opt.kind === "day6_stage2_intent") {
       gameState.dailyQuestionLeft = 0;
       gameState.flags.day6Accused = true;
+      gameState.flags.day6GuessedIntent = opt.intentId;
+
+      const conf = DATA.day6Confrontation;
       const d6n = DATA.days[6].night0300;
       const realId = gameState.truth.contactIdentity;
-      let reply = "";
+      const truthAns = conf.truthAnswerMap[realId];
+      const guessedSource = gameState.flags.day6GuessedSource;
+      const guessedIntent = opt.intentId;
+      const exactMatch = Boolean(truthAns && guessedSource === truthAns.source && guessedIntent === truthAns.intent);
 
-      gameState.flags.day6GuessedIdentity = opt.guessIdentity;
-      if (opt.guessIdentity === "none") {
-        gameState.truthSolved = false;
-        reply = d6n.refuseResponse;
-      } else if (opt.guessIdentity === realId) {
+      let reply = "";
+      if (exactMatch) {
         gameState.truthSolved = true;
         reply = d6n.correctResponses[realId];
       } else {
         gameState.truthSolved = false;
-        if (realId === "guilty_insider" && opt.guessIdentity === "imposter") {
+        if (realId === "guilty_insider" && guessedIntent === "int_overwrite_id") {
           gameState.flags.misjudgedInsiderAsImposter = true;
-          reply = "「……你真的把我當成企圖奪權的怪物了嗎？我冒著被滅口的風險把 1209 檔案掛進緩衝區，你卻連底層日誌都不肯細看。隨你吧，你若明天選擇封鎖，這一切就會徹底被抹平。」";
-        } else if (realId === "desperate_shifter" && opt.guessIdentity === "alt_lover") {
-          reply = "「……（對方停頓了許久，語氣突然變得極度溫柔哀傷）原來你還記得那種失去重要之人的痛。既然你懂我，明晚別告訴任何人，一個人去北岸舊防波堤側門等我，好嗎？」";
+          reply = "「……你真的把我當成企圖奪權覆寫的怪物了嗎？我冒著被滅口的風險把 1209 檔案掛進緩衝區，你卻連底層日誌都不肯細看。隨你吧，明天你若選擇封鎖，這一切就會徹底被抹平。」";
+        } else if (realId === "desperate_shifter" && guessedIntent === "int_pull_across") {
+          reply = "「……（對方停頓許久，語氣變得極度克制哀傷）原來你也懂失去重要之人的痛。既然如此，明晚別告訴任何人，一個人去北岸舊防波堤側門等我，好嗎？」";
         } else {
           reply = d6n.wrongResponses[realId];
         }
       }
-      addClue("clue_day6_confront", "Day 6 凌晨對質紀錄", "已於第六晚向 03:00 聯絡人提出最終立場與質疑，等待第七日收束。");
+
+      const qBar = $("chat-question-bar");
+      if (qBar) {
+        qBar.classList.add("quota-used");
+        $("question-quota-count").textContent = "0 / 1";
+      }
+
+      addClue("clue_day6_confront", "Day 6 凌晨對質紀錄", "已完成第六晚破綻質詢與雙軸盲測判斷，等待 2026/12/09 終局收束。");
 
       sendDelayedIncoming("unknown", reply, { suspense: true, glitch: true }, () => {
+        SoundEngine.stopHeartbeat();
         pushMessage("unknown", { sender: "system", text: d6n.disconnectNotice });
         gameState.canAdvance = true;
         gameState.advanceLabel = "最終對質已結束，準備迎接第七日收束";
@@ -1681,14 +2156,44 @@
       return;
     }
 
+    if (opt.kind === "identity_directive_choice") {
+      const ch = opt.choice;
+      const eff = ch.effects || {};
+      applyEffects(eff);
+
+      if (typeof eff.trapDepth === "number") gameState.trapDepth += eff.trapDepth;
+      if (typeof eff.realityAnchorShield === "number") gameState.realityAnchorShield += eff.realityAnchorShield;
+      if (eff.flags && eff.flags.imposterSabotageDone) gameState.evidenceLost = true;
+      if (gameState.truth.contactIdentity === "guilty_insider" && opt.obeyed) gameState.fieldEvidence = true;
+      if (eff.photoUnlock) unlockExtraPhoto(eff.photoUnlock);
+      if (ch.clueTitle && ch.clueText && eff.unlockClue) addClue(eff.unlockClue, ch.clueTitle, ch.clueText);
+      if (eff.timelineShift) {
+        advanceTimelineStage(`Day ${gameState.day}：聽從 03:00 干預指令改寫行程。`);
+      }
+
+      gameState.directiveHistory.push(
+        `Day ${gameState.day} 干預指令（${opt.directive.type}）：你選擇了「${opt.obeyed ? "聽從" : "違抗"}」— ${ch.resultSummary}`
+      );
+
+      sendDelayedIncoming("unknown", ch.contactReply, { suspense: false }, () => {
+        pushMessage("unknown", { sender: "system", text: ch.resultSummary });
+        pushMessage("unknown", { sender: "system", text: DATA.days[gameState.day].night0300.disconnectNotice });
+        gameState.canAdvance = true;
+        gameState.advanceLabel = `Day ${gameState.day} 凌晨通訊已結束`;
+        gameState.objectiveText = `返回桌面點擊下方推進按鈕，進入 Day ${gameState.day + 1}。`;
+        if (currentChatId === "unknown") renderChatMessages("unknown");
+        renderHome();
+        saveGame();
+      });
+      return;
+    }
+
     if (opt.kind === "day3_butterfly") {
       gameState.flags.day3ChoiceMade = true;
       applyEffects(opt.effects);
 
-      if (opt.newTimeline !== gameState.timeline) {
-        gameState.timeline = opt.newTimeline;
-        triggerGlitchBurst(false);
-        showToast("時間線偏移偵測", `當前時間線已由 T0 切換至 ${opt.newTimeline}`, true);
+      if (opt.newTimeline === "T1") {
+        advanceTimelineStage(fmt(opt.timelineLog));
       }
 
       // 傍晚事件後時間推進至 19:40，再觸發 21:15 錨點記憶異常，時序完全吻合
@@ -1717,6 +2222,7 @@
             time: "19:41"
           });
         } else if (opt.id === "arc_ferry_go") {
+          SoundEngine.setAmbient("rain");
           unlockExtraPhoto("pier_rain", {
             chatId: "xu_jiayan",
             chatCaption: "暴雨封路滯留的西岸舊碼頭現場照，已存入相簿。",
@@ -1730,6 +2236,8 @@
           showToast("備忘錄已記錄", cTitle, true);
         }
         // 晚間 21:15 觸發異常錨點訊息，同步將手機時鐘推進至 21:15
+        SoundEngine.stopHeartbeat();
+        if (gameState.truth.storyArc === "arc_ferry") SoundEngine.setAmbient("off");
         triggerDay3AnchorEvent();
         gameState.canAdvance = true;
         gameState.advanceLabel = "Day 3 白天事件已告一段落";
@@ -1754,6 +2262,10 @@
       gameState.flags.day4HangoutDone = true;
       ALL_NPC_IDS.forEach((id) => {
         gameState.chats[id].pendingOptions = gameState.chats[id].pendingOptions.filter((o) => o.kind !== "day4_hangout");
+        if (id !== chatId && gameState.npcs[id]) {
+          // 選擇赴約某人時，其他未被赴約對象會自然略感冷落，避免輕鬆刷滿全部 6 人
+          gameState.npcs[id].trust = clamp(gameState.npcs[id].trust - 3, 0, 100);
+        }
       });
       applyEffects(opt.effects);
       if (opt.clueText && opt.effects.unlockClue) {
@@ -1801,6 +2313,16 @@
       gameState.flags.day5AnchorReplied = true;
       applyEffects(opt.effects);
       sendDelayedIncoming(chatId, opt.npcReply, {}, () => {
+        // 獎勵一：若處於 anchored 狀態，Day 5 晚上主動傳來「雙重視野」獨家客觀情報
+        if (gameState.anomalyStatus === "anchored" && !gameState.flags.day5DualVisionSent) {
+          gameState.flags.day5DualVisionSent = true;
+          const dvText = DATA.anomalyStatusPayloads.anchoredDualVision[gameState.truth.contactIdentity];
+          sendDelayedIncoming(chatId, dvText, { explicitTime: "21:30" }, () => {
+            addClue("clue_dual_vision", `${DATA.npcs[chatId].name} 的雙重視野觀察`, dvText);
+            showToast("備忘錄已更新", `${DATA.npcs[chatId].name} 分享了一段清晰的異常記憶碎片`, false);
+            saveGame();
+          });
+        }
         gameState.canAdvance = true;
         gameState.advanceLabel = "異常錨點對話已處理，準備進入 Day 5 深夜 02:59";
         renderHome();
@@ -1811,34 +2333,148 @@
 
     if (opt.kind === "day6_confess") {
       gameState.flags.day6Confessed = true;
-      ALL_NPC_IDS.forEach((id) => {
-        gameState.chats[id].pendingOptions = gameState.chats[id].pendingOptions.filter((o) => o.kind !== "day6_confess");
-      });
-      const cfg = DATA.days[6].daytime.confessionOptions[chatId];
-      const passed = gameState.npcs[chatId].trust >= cfg.minTrust;
-      const replyText = passed ? cfg.successReply : cfg.failReply;
-      if (passed) {
-        gameState.npcs[chatId].trust = clamp(gameState.npcs[chatId].trust + 12, 0, 100);
-        if (chatId === "xu_jiayan" && cfg.deductionHints) {
-          addClue("clue_xu_deduction", "許嘉言底層技術紀錄", cfg.deductionHints[gameState.truth.contactIdentity]);
-        }
-      } else if (chatId === "reporter_song") {
-        gameState.socialPosts.unshift({
-          id: "post_song_bait_leak",
-          author: "宋清霧",
-          handle: "@song_press",
-          time: "剛剛",
-          body: "【獨家線索】有人聲稱連續六晚於 03:00 收到 1209 異常訊息卻不肯出示證據——究竟是惡作劇，還是三年前的當事人終於坐不住了？",
-          likes: 520,
-          comments: ["路人甲：這是在點名誰啊？", "網友：1209 又有瓜了？"],
-          anomaly: true
+      gameState.flags.day6ConfessCount = (gameState.flags.day6ConfessCount || 0) + 1;
+      // 移除目前角色的攤牌選項；最多允許重點聯絡 2 位對象，達上限後清除其餘角色攤牌選項
+      gameState.chats[chatId].pendingOptions = gameState.chats[chatId].pendingOptions.filter((o) => o.kind !== "day6_confess");
+      if (gameState.flags.day6ConfessCount >= 2) {
+        ALL_NPC_IDS.forEach((id) => {
+          gameState.chats[id].pendingOptions = gameState.chats[id].pendingOptions.filter((o) => o.kind !== "day6_confess");
         });
-        gameState.unreadBadges.feed += 1;
-        gameState.anomalyLevel = clamp(gameState.anomalyLevel + 10, 0, 100);
       }
+
+      const legacyCfg = DATA.days[6].daytime.confessionOptions[chatId];
+      const tierCfg = DATA.day6ConfessionTiers && DATA.day6ConfessionTiers.npcs[chatId];
+      const highMin = (DATA.day6ConfessionTiers && DATA.day6ConfessionTiers.thresholds.highTrustMin) || 75;
+      const midMin = (DATA.day6ConfessionTiers && DATA.day6ConfessionTiers.thresholds.midTrustMin) || 45;
+      const isAnchor = chatId === gameState.truth.anomalyNPC;
+      const isUnanchoredAnomaly = isAnchor && gameState.anomalyStatus !== "anchored";
+      const currentTrust = gameState.npcs[chatId] ? gameState.npcs[chatId].trust : 0;
+
+      let replyText = "";
+      let resultRecord = {
+        npcId: chatId,
+        npcName: DATA.npcs[chatId].name,
+        trust: currentTrust,
+        tier: "mid",
+        chipName: null,
+        backlashLabel: null
+      };
+
+      // 嚴格禁止在 Day 6 攤牌自動加好感或灌滿 trust！純粹進行信任與異常狀態驗收檢定
+      if (gameState.evidenceLost && (chatId === "xu_jiayan" || chatId === "reporter_song")) {
+        resultRecord.tier = "sabotaged";
+        resultRecord.backlashLabel = "先前遭誘導刪除關鍵日誌，對方拒絕介入";
+        replyText = chatId === "xu_jiayan"
+          ? "「你之前把我分享給你的伺服器異常日誌刪得一乾二淨，現在叫我拿什麼幫你查？沒有底層證據，我沒辦法介入。」"
+          : "「你前兩天突然把我封鎖了四十八小時，還刪了關鍵紀錄，現在才跑來找我合作？抱歉，我沒辦法信任一個會幫對方毀滅證據的人。」";
+      } else if (currentTrust >= highMin) {
+        if (isUnanchoredAnomaly) {
+          resultRecord.tier = "anomaly_blocked";
+          resultRecord.backlashLabel = "該角色為未安撫定錨之異常點，認知混亂無法交出籌碼";
+          replyText = tierCfg ? tierCfg.anomalyBlocked.reply : (
+            gameState.anomalyStatus === "shattered"
+              ? DATA.anomalyStatusPayloads.shatteredDay6Refusal
+              : DATA.anomalyStatusPayloads.ignoredDay6Refusal
+          );
+          if (tierCfg) {
+            addClue(`clue_d6_blocked_${chatId}`, tierCfg.anomalyBlocked.clueTitle, tierCfg.anomalyBlocked.clueText);
+          }
+        } else {
+          // 高信任且非失控異常點：攤牌成功，正式納入 Day 7 現實盟友與籌碼（不額外灌滿 trust）
+          resultRecord.tier = "high";
+          replyText = tierCfg ? tierCfg.highTrust.reply : legacyCfg.successReply;
+          if (!gameState.activeAllies.includes(chatId)) {
+            gameState.activeAllies.push(chatId);
+          }
+          if (tierCfg && tierCfg.chip) {
+            resultRecord.chipName = tierCfg.chip.name;
+            if (!gameState.activeRealityChips.some((c) => c.chipId === tierCfg.chip.id)) {
+              gameState.activeRealityChips.push({
+                npcId: chatId,
+                npcName: tierCfg.npcName,
+                chipId: tierCfg.chip.id,
+                chipName: tierCfg.chip.name,
+                badge: tierCfg.chip.badge
+              });
+            }
+            addClue(`clue_chip_${tierCfg.chip.id}`, tierCfg.highTrust.clueTitle, tierCfg.highTrust.clueText);
+          }
+          if (chatId === "xu_jiayan" && legacyCfg && legacyCfg.deductionHints) {
+            addClue("clue_xu_deduction", "許嘉言底層技術紀錄", legacyCfg.deductionHints[gameState.truth.contactIdentity]);
+          }
+        }
+      } else if (currentTrust >= midMin) {
+        // 中信任（45 <= trust < 75）：半信半疑、婉拒介入，不給籌碼
+        resultRecord.tier = "mid";
+        replyText = tierCfg ? tierCfg.midTrust.reply : legacyCfg.failReply;
+        if (tierCfg) {
+          addClue(`clue_d6_mid_${chatId}`, tierCfg.midTrust.clueTitle, tierCfg.midTrust.clueText);
+        }
+      } else {
+        // 低信任（trust < 45）：真實反噬劇情
+        resultRecord.tier = "low";
+        SoundEngine.playGlitch();
+        triggerGlitchBurst(true);
+        gameState.anomalyLevel = clamp(gameState.anomalyLevel + 10, 0, 100);
+        gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100);
+        replyText = tierCfg ? tierCfg.lowTrust.reply : legacyCfg.failReply;
+
+        if (tierCfg && tierCfg.lowTrust) {
+          const lt = tierCfg.lowTrust;
+          resultRecord.backlashLabel = lt.backlashLabel;
+          gameState.backlashFlags[lt.backlashFlag] = true;
+          addClue(`clue_d6_backlash_${chatId}`, lt.clueTitle, lt.clueText);
+
+          if (chatId === "reporter_song") {
+            gameState.backlashFlags.betrayedBySong = true;
+            if (lt.aftermathNews) {
+              gameState.newsItems.unshift({
+                id: "news_song_doxxing_" + Date.now(),
+                source: "城市熱點快訊",
+                time: gameState.currentTime,
+                headline: lt.aftermathNews.headline,
+                summary: lt.aftermathNews.summary,
+                anomaly: true
+              });
+              gameState.unreadBadges.news += 1;
+            }
+            if (lt.aftermathFeed) {
+              gameState.socialPosts.unshift({
+                id: "post_song_doxxing_" + Date.now(),
+                author: lt.aftermathFeed.author,
+                handle: "@song_press",
+                time: "剛剛",
+                body: lt.aftermathFeed.text,
+                likes: 864,
+                comments: ["路人：這截圖背景好像是北區某大樓……", "網友：1209 又爆大瓜了？"],
+                anomaly: true
+              });
+              gameState.unreadBadges.feed += 1;
+            }
+          } else if (chatId === "dr_gu") {
+            gameState.backlashFlags.flaggedByGu = true;
+            if (lt.aftermathNotice) {
+              pushMessage("sister_nian", { sender: "system", text: lt.aftermathNotice, time: gameState.currentTime });
+              gameState.timelineLog.push({ id: "tl_gu_flag_" + Date.now(), label: "Day 6 醫療通報", text: lt.aftermathNotice });
+            }
+          } else if (chatId === "xu_jiayan") {
+            gameState.backlashFlags.techAccessRevoked = true;
+            if (lt.aftermathNotice) {
+              gameState.terminalLogs.push("[WARN] " + lt.aftermathNotice);
+              gameState.unreadBadges.anomaly = (gameState.unreadBadges.anomaly || 0) + 1;
+            }
+          } else if (lt.aftermathNotice) {
+            pushMessage(chatId, { sender: "system", text: lt.aftermathNotice, time: gameState.currentTime });
+          }
+        }
+      }
+
+      gameState.confessionResults.push(resultRecord);
       sendDelayedIncoming(chatId, replyText, {}, () => {
         gameState.canAdvance = true;
-        gameState.advanceLabel = "白天調查完畢，進入 Day 6 凌晨 02:59 最終對質";
+        gameState.advanceLabel = gameState.flags.day6ConfessCount < 2
+          ? "已攤牌（可再聯絡 1 位對象，或進入 Day 6 凌晨 02:59 對質）"
+          : "白天調查完畢，進入 Day 6 凌晨 02:59 最終對質";
         renderHome();
         saveGame();
       });
@@ -1846,8 +2482,29 @@
     }
 
     if (opt.kind === "npc_daily") {
-      applyEffects(opt.effects);
-      sendDelayedIncoming(chatId, opt.npcReply, {}, () => {
+      // 日常閒聊單次正信任增幅上限為 +4，避免不經策略經營就輕易把 6 人全刷滿
+      const balancedEffects = opt.effects ? JSON.parse(JSON.stringify(opt.effects)) : null;
+      const isColdRelation = gameState.npcs[chatId] && DATA.trustFeedbackSystem && gameState.npcs[chatId].trust < DATA.trustFeedbackSystem.lowTrustThreshold;
+      if (balancedEffects) {
+        if (typeof balancedEffects.trust === "number" && balancedEffects.trust > 0) {
+          balancedEffects.trust = isColdRelation ? Math.min(2, balancedEffects.trust) : Math.min(4, balancedEffects.trust);
+        }
+        if (balancedEffects.npcChanges) {
+          Object.keys(balancedEffects.npcChanges).forEach((nid) => {
+            if (typeof balancedEffects.npcChanges[nid].trust === "number" && balancedEffects.npcChanges[nid].trust > 0) {
+              balancedEffects.npcChanges[nid].trust = isColdRelation
+                ? Math.min(2, balancedEffects.npcChanges[nid].trust)
+                : Math.min(4, balancedEffects.npcChanges[nid].trust);
+            }
+          });
+        }
+      }
+      applyEffects(balancedEffects);
+      let dailyReplyText = opt.npcReply;
+      if (isColdRelation && DATA.trustFeedbackSystem.lowTrustColdReplies[chatId]) {
+        dailyReplyText = pickRandom(DATA.trustFeedbackSystem.lowTrustColdReplies[chatId]);
+      }
+      sendDelayedIncoming(chatId, dailyReplyText, {}, () => {
         if (gameState.day === 1 && gameState.phase === "day") {
           gameState.canAdvance = true;
           gameState.advanceLabel = "已完成今日日常互動，可推進至 Day 2";
@@ -1862,6 +2519,214 @@
         saveGame();
       });
     }
+  }
+
+  /* ========================================================================
+     13之二、T0 → T1 → T2 動態因果守恆引擎 & 夜間單一行動配額系統
+     ======================================================================== */
+  function advanceTimelineStage(reasonText) {
+    if (!gameState) return;
+    if (gameState.timeline === "T0") {
+      gameState.timeline = "T1";
+      gameState.timelineDrift = true;
+      triggerGlitchBurst(false);
+      showToast("時間線偏移偵測", "當前時間線已由 T0 推進至 T1", true);
+      if (reasonText) {
+        gameState.timelineLog.push({ id: "tl_shift_t1_" + Date.now(), label: `Day ${gameState.day} [T0 → T1]`, text: reasonText });
+      }
+      triggerT1CausalFallout();
+    } else if (gameState.timeline === "T1") {
+      gameState.timeline = "T2";
+      gameState.timelineDrift = true;
+      triggerGlitchBurst(true);
+      showToast("嚴重因果偏移", "當前時間線已推進至 T2，現實穩定度劇烈波動", true);
+      if (reasonText) {
+        gameState.timelineLog.push({ id: "tl_shift_t2_" + Date.now(), label: `Day ${gameState.day} [T1 → T2]`, text: reasonText });
+      }
+      triggerT2CausalFallout();
+    }
+    updateThemeAndStatus();
+  }
+
+  function triggerT1CausalFallout() {
+    if (gameState.flags.t1FalloutTriggered || !DATA.causalFallout) return;
+    gameState.flags.t1FalloutTriggered = true;
+
+    const evt = pickRandom(DATA.causalFallout.t1CollateralEvents);
+    gameState.newsItems.unshift({
+      id: "news_" + evt.id,
+      source: fmt("{{newsOutlet}}"),
+      time: `Day ${gameState.day} ${gameState.currentTime}`,
+      headline: fmt(evt.newsHeadline),
+      summary: fmt(evt.newsSummary),
+      anomaly: true
+    });
+    pushMessage(evt.npcId, { sender: "incoming", text: fmt(evt.npcMessage), time: addMinutes(gameState.currentTime, 2) });
+    addClue(`clue_${evt.id}`, evt.clueTitle, evt.clueText);
+    gameState.causalFalloutLog.push(`進入 T1 後，因果守恆將厄運轉嫁至 ${DATA.npcs[evt.npcId].name}（${evt.clueTitle}）。`);
+
+    // 同步注入 T1 預言漂移紀錄
+    const drift = DATA.causalFallout.t1t2DriftLogs[0];
+    if (drift) {
+      gameState.newsItems.unshift({
+        id: "news_" + drift.id,
+        source: fmt("{{newsOutlet}}"),
+        time: `Day ${gameState.day} ${gameState.currentTime}`,
+        headline: drift.newsHeadline,
+        summary: drift.newsSummary,
+        anomaly: true
+      });
+      addClue("clue_t1_drift", drift.clueTitle, drift.clueText);
+    }
+    gameState.terminalLogs.push("[LOG] CAUSAL_SHIFT: T0 -> T1 // DRIFT_ACTIVE");
+    gameState.unreadBadges.feed += 1;
+    renderHomeBadges();
+  }
+
+  function triggerT2CausalFallout() {
+    if (gameState.flags.t2FalloutTriggered) return;
+    gameState.flags.t2FalloutTriggered = true;
+
+    gameState.timelineStability = clamp(gameState.timelineStability - 18, 0, 100);
+    gameState.anomalyLevel = clamp(gameState.anomalyLevel + 15, 0, 100);
+
+    // 強制將 idcard_orig.jpg 覆寫為 idcard_mutated.jpg，並令 childhood_photo.jpg 出現 Glitch 異常
+    gameState.photos.forEach((p) => {
+      if (p.scene === "identity_erasure") {
+        p.mutated = true;
+        p.caption = fmt(DATA.crises.identity_erasure.mutatedCaption);
+      }
+      if (p.scene === "childhood_photo") {
+        p.mutated = true;
+        if (p.unstableCaption) p.caption = fmt(p.unstableCaption);
+      }
+    });
+
+    // 觸發妹妹阿念的童年記憶錯置
+    pushMessage("sister_nian", {
+      sender: "incoming",
+      text: "「哥……我剛才翻相簿，我們小時候在舊家陽台那張合照怎麼突然糊掉了一半？而且你確定我們以前埋的是藍色彈珠嗎……我突然有點想不起來了。」",
+      time: addMinutes(gameState.currentTime, 1)
+    });
+
+    const echo = DATA.causalFallout && DATA.causalFallout.t1t2DriftLogs[1];
+    if (echo) addClue("clue_t2_echo", echo.clueTitle, echo.clueText);
+    gameState.causalFalloutLog.push("進入 T2 後現實穩定度劇降：證件照遭覆寫為變異版，且阿念的童年合照與記憶開始錯置。");
+    gameState.terminalLogs.push("[LOG] CAUSAL_SHIFT: T1 -> T2 // STABILITY_CRITICAL");
+    gameState.unreadBadges.gallery += 1;
+    renderHomeBadges();
+  }
+
+  /**
+   * Day 3 晚 / Day 4 晚：夜間單一行動配額（3 選 1 Opportunity Cost）
+   */
+  function openNightActionQuota(dayNum, onFinished) {
+    const quotaCfg = DATA.nightActionQuota && DATA.nightActionQuota[`day${dayNum}`];
+    if (!quotaCfg) {
+      if (typeof onFinished === "function") onFinished();
+      return;
+    }
+
+    const markDoneAndProceed = () => {
+      gameState.flags[`day${dayNum}NightActionDone`] = true;
+      saveGame();
+      if (typeof onFinished === "function") onFinished();
+    };
+
+    showSysModal({
+      title: quotaCfg.title,
+      body: quotaCfg.prompt,
+      vertical: true,
+      buttons: [
+        {
+          label: quotaCfg.optionA.label,
+          onClick: () => openBlindAnchorPicker(dayNum, markDoneAndProceed)
+        },
+        {
+          label: quotaCfg.optionB.label,
+          onClick: () => {
+            const optB = quotaCfg.optionB;
+            applyEffects(optB.effects);
+            if (optB.photoUnlock) {
+              unlockExtraPhoto(optB.photoUnlock, { chatId: optB.npcId, chatCaption: optB.clueTitle, time: "22:15" });
+            }
+            pushMessage(optB.npcId, { sender: "incoming", text: fmt(optB.npcReply), time: "22:16" });
+            addClue(optB.clueId, optB.clueTitle, optB.clueText);
+            gameState.nightActionHistory.push(`Day ${dayNum} 晚：深入調查（${optB.clueTitle}）。`);
+            showSysModal({
+              title: "深夜調查完成",
+              body: fmt(optB.summary),
+              buttons: [{ label: "進入深夜 02:59", onClick: markDoneAndProceed }]
+            });
+          }
+        },
+        {
+          label: quotaCfg.optionC.label,
+          onClick: () => {
+            const optC = quotaCfg.optionC;
+            applyEffects(optC.effects);
+            if (optC.effects && optC.effects.realityAnchorShield) {
+              gameState.realityAnchorShield += optC.effects.realityAnchorShield;
+            }
+            pushMessage(optC.npcId, { sender: "incoming", text: fmt(optC.npcReply), time: "22:20" });
+            gameState.nightActionHistory.push(`Day ${dayNum} 晚：維繫現實情感錨點（陪伴 ${DATA.npcs[optC.npcId].name}）。`);
+            showSysModal({
+              title: "現實錨點已穩固",
+              body: fmt(optC.summary),
+              buttons: [{ label: "進入深夜 02:59", onClick: markDoneAndProceed }]
+            });
+          }
+        }
+      ]
+    });
+  }
+
+  function openBlindAnchorPicker(dayNum, onDone) {
+    const outcomes = DATA.nightActionQuota.anchorAttemptOutcomes;
+    showSysModal({
+      title: "選擇你要親自出面安撫的對象",
+      body: "系統不會提示誰出現了真正的記憶異常。請根據這幾天的對話與跨 App 細節自行判斷：",
+      vertical: true,
+      buttons: ALL_NPC_IDS.map((npcId) => ({
+        label: `${DATA.npcs[npcId].name}（${DATA.npcs[npcId].role}）`,
+        onClick: () => {
+          const isTrueAnchor = npcId === gameState.truth.anomalyNPC;
+          syncGameClock("22:30");
+
+          if (isTrueAnchor) {
+            gameState.anomalyStatus = "anchored";
+            gameState.timelineStability = clamp(gameState.timelineStability + 18, 0, 100);
+            gameState.npcs[npcId].trust = clamp(gameState.npcs[npcId].trust + 15, 0, 100);
+            // 記憶排斥反噬：主角自身異常度 +15 + Glitch
+            gameState.anomalyLevel = clamp(gameState.anomalyLevel + 15, 0, 100);
+            triggerGlitchBurst(false);
+            const txt = fmt(outcomes.hitSuccessByNpc[npcId]);
+            pushMessage(npcId, { sender: "incoming", text: txt, time: "22:32" });
+            addClue(`clue_night_anchor_ok_${dayNum}`, `${DATA.npcs[npcId].name} 現實定錨成功`, `你於 Day ${dayNum} 晚親自穩住了 ${DATA.npcs[npcId].name} 的記憶錯亂，但自身承受了強烈的耳鳴與視覺排斥反噬。`);
+            gameState.nightActionHistory.push(`Day ${dayNum} 晚：盲選安撫 ${DATA.npcs[npcId].name} → ✔ 命中真正異常點，成功定錨並解鎖 Day 5 雙重視野。`);
+            showSysModal({
+              title: `與 ${DATA.npcs[npcId].name} 核對現實完成`,
+              body: `${txt}
+
+（離開時，你突然感到一陣短促的耳鳴與視線色差閃動。）`,
+              buttons: [{ label: "進入深夜 02:59", onClick: onDone }]
+            });
+          } else {
+            gameState.npcs[npcId].trust = clamp(gameState.npcs[npcId].trust - 15, 0, 100);
+            gameState.npcs[npcId].suspicion = clamp(gameState.npcs[npcId].suspicion + 12, 0, 100);
+            const txt = fmt(outcomes.missBacklashByNpc[npcId]);
+            pushMessage(npcId, { sender: "incoming", text: txt, time: "22:32" });
+            gameState.nightActionHistory.push(`Day ${dayNum} 晚：盲選安撫 ${DATA.npcs[npcId].name} → ✘ 誤判正常人，浪費配額且對方信任下降。`);
+            showSysModal({
+              title: `${DATA.npcs[npcId].name} 似乎覺得你疑神疑鬼`,
+              body: txt,
+              danger: true,
+              buttons: [{ label: "進入深夜 02:59", onClick: onDone }]
+            });
+          }
+        }
+      }))
+    });
   }
 
   /* ========================================================================
@@ -2486,7 +3351,7 @@
         idNow === "desperate_shifter"
           ? "【獨自前往「北岸舊防波堤側門」避風港】依照聯絡人指示躲避收束"
           : idNow === "alt_lover"
-            ? "【接受跨越時間線邀請】走入 03:00 開啟的另一側通道"
+            ? "【獨自前往「西岸舊燈塔下方訊號盲區」啟動隔離場】依照聯絡人指示避難"
             : (idNow === "imposter" || idNow === "guilty_insider")
               ? "【執行 03:00 緩衝區傳輸指令】傳送驗證碼／匯出外洩封包"
               : "【順從聯絡人最終指示】孤注一擲改寫軌跡";
@@ -2792,7 +3657,7 @@
       pushMessage("unknown", { sender: "incoming", text: tx.contactCoverup, time: "03:01" });
       const d5RawPacketByIdentity = {
         future_self: "[LOG] 殘影訊號重複率 99.4% // 來源節點：LOCAL_ECHO",
-        alt_lover: "[LOG] 封包校驗碼異常 // 來源時鐘偏差 -1095d",
+        alt_lover: "[SIG] PHASE_DRIFT: -36M // FORK_2023",
         imposter: "[LOG] REQ: IDENTITY_WRITE // TARGET: LOCAL_AUTH_RING",
         desperate_shifter: "[LOG] REQ: CAUSAL_ANCHOR_SWAP // RELAY: ST_ANN_WARD_09",
         guilty_insider: "[LOG] REQ: LOG_MIRROR_OUT // TARGET: PRESS_DROP_1209"
@@ -2806,11 +3671,17 @@
         ...dn.formalQuestions.map((q) => ({ id: q.id, label: q.label, answers: q.answers, effects: q.effects, kind: "formal_question", isFormal: true }))
       ];
     } else if (dayNum === 6) {
+      const conf = DATA.day6Confrontation;
       dn.openingMessages.forEach((m) => pushMessage("unknown", { id: m.id, sender: "incoming", text: fmt(m.text), time: "03:00" }));
-      pushMessage("unknown", { sender: "system", text: dn.systemPrompt });
-      gameState.chats.unknown.pendingOptions = dn.accusationOptions.map((a) => ({
-        id: a.id, label: a.label, guessIdentity: a.guessIdentity, kind: "day6_accusation", isFormal: true
-      }));
+      pushMessage("unknown", { sender: "system", text: conf.stage1Intro });
+      enqueueChatOptions("unknown", conf.stage1Probes.map((p) => ({
+        id: p.id,
+        label: p.label,
+        playerText: p.label,
+        probe: p,
+        kind: "day6_stage1_probe",
+        isFormal: true
+      })), { replace: true });
     } else if (dayNum === 7) {
       const finalMsg = dn.finalMessages[identityId][gameState.truthSolved ? "solved" : "unsolved"];
       pushMessage("unknown", { sender: "incoming", text: fmt(finalMsg), time: "03:00" });
@@ -2821,7 +3692,14 @@
 
     saveGame();
     startLockScreenSequence(dn.lockNotifications, "home");
-    if (dayNum === 5 || dayNum === 7) {
+    if (dayNum === 6) {
+      setTimeout(() => SoundEngine.playHeartbeat(0.72, true), 1800);
+    } else if (dayNum === 7) {
+      setTimeout(() => {
+        triggerGlitchBurst(true);
+        SoundEngine.playHeartbeat(0.92, true);
+      }, 2100);
+    } else if (dayNum === 5) {
       setTimeout(() => triggerGlitchBurst(true), 2300);
     }
   }
@@ -2835,6 +3713,8 @@
 
     const arc = DATA.storyArcs[gameState.truth.storyArc] || DATA.storyArcs.arc_bistro;
     const bf = arc.day3Butterfly;
+    if (gameState.truth.storyArc === "arc_ferry") SoundEngine.setAmbient("rain");
+    SoundEngine.playHeartbeat(0.48, true);
     gameState.objectiveText = bf.objective;
     if (bf.socialPost) gameState.socialPosts.unshift(bf.socialPost);
 
@@ -2888,19 +3768,27 @@
     pushMessage(aId, { sender: "incoming", text: fmt(anom.message), time: timeStr || gameState.currentTime });
     enqueueChatOptions(aId, [
       {
-        id: `${anom.id}_probe`,
-        label: anom.probeLabel,
-        playerText: anom.probeLabel,
-        kind: "subtle_anchor_anomaly",
-        isProbe: true,
-        anomaly: anom
-      },
-      {
         id: `${anom.id}_brush`,
         label: anom.brushLabel,
         playerText: anom.brushLabel,
         kind: "subtle_anchor_anomaly",
-        isProbe: false,
+        mode: "ignored",
+        anomaly: anom
+      },
+      {
+        id: `${anom.id}_shatter`,
+        label: anom.shatterLabel,
+        playerText: anom.shatterLabel,
+        kind: "subtle_anchor_anomaly",
+        mode: "shattered",
+        anomaly: anom
+      },
+      {
+        id: `${anom.id}_anchor`,
+        label: anom.anchorLabel,
+        playerText: anom.anchorLabel,
+        kind: "subtle_anchor_anomaly",
+        mode: "anchor_step1",
         anomaly: anom
       }
     ]);
@@ -2940,6 +3828,38 @@
     triggerSubtleAnchorAnomaly(0, "21:15");
   }
 
+  function triggerProactiveTrustFeedback(dayNum) {
+    if (!DATA.trustFeedbackSystem || !gameState) return;
+    const threshold = DATA.trustFeedbackSystem.highTrustThreshold || 72;
+    const pool = DATA.trustFeedbackSystem.proactiveHighTrustMessages || {};
+    let minuteOffset = 0;
+
+    ALL_NPC_IDS.forEach((npcId) => {
+      if (gameState.proactiveFeedbackSent[npcId]) return;
+      const npcState = gameState.npcs[npcId];
+      if (!npcState || npcState.trust < threshold) return;
+      const cfg = pool[npcId];
+      if (!cfg) return;
+      // Day 4 觸發預設在 Day 4 的高信任對象；Day 5 補發預設在 Day 5 或 Day 4 後才剛達標的對象
+      if (dayNum === 4 && cfg.triggerDay !== 4) return;
+
+      gameState.proactiveFeedbackSent[npcId] = true;
+      const msgTime = addMinutes(dayNum === 4 ? "12:15" : "11:20", minuteOffset);
+      minuteOffset += 9;
+      pushMessage(npcId, { sender: "incoming", text: fmt(cfg.text), time: msgTime });
+      if (cfg.imageKey) {
+        unlockExtraPhoto(cfg.imageKey, {
+          chatId: npcId,
+          chatCaption: "對方私下傳來的關鍵內部留檔照。",
+          time: addMinutes(msgTime, 1)
+        });
+      }
+      if (cfg.clueTitle && cfg.clueText) {
+        addClue(`clue_proactive_${npcId}`, cfg.clueTitle, cfg.clueText);
+      }
+    });
+  }
+
   function startDay4Daytime() {
     gameState.day = 4;
     gameState.phase = "day";
@@ -2950,6 +3870,7 @@
 
     const dt = DATA.days[4].daytime;
     gameState.objectiveText = dt.objective;
+    if (gameState.anomalyStatus === "ignored") { gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100); }
     gameState.terminalLogs.push(
       "[LOG] 封包校驗碼異常 // DAY_01 HASH_DIFF",
       "[LOG] 載波頻率抖動 +0.42Hz // UNVERIFIED_NODE"
@@ -2982,6 +3903,7 @@
       }], { replace: true });
     });
 
+    triggerProactiveTrustFeedback(4);
     drawDynamicEventCard();
     showScreen("screen-home");
     showToast("系統異常", "桌面出現了未知應用程式『03:00』", true);
@@ -2997,6 +3919,7 @@
 
     const dt = DATA.days[5].daytime;
     const crisis = DATA.crises[gameState.truth.day7Crisis];
+    if (gameState.anomalyStatus === "ignored") { gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100); }
     gameState.objectiveText = fmt(dt.objective);
 
     const storm = DATA.day5SocialStormPool.find((s) => s.id === gameState.truth.day5StormId) || DATA.day5SocialStormPool[0];
@@ -3047,6 +3970,7 @@
       id: r.id, label: r.text, playerText: r.text, npcReply: r.npcReply, effects: r.effects, kind: "day5_anchor_confront"
     }));
 
+    triggerProactiveTrustFeedback(5);
     drawDynamicEventCard();
     showScreen("screen-home");
     saveGame();
@@ -3062,9 +3986,10 @@
 
     const dt = DATA.days[6].daytime;
     gameState.objectiveText = dt.objective;
+    if (gameState.anomalyStatus === "ignored") { gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100); }
     const rawSigByIdentity = {
       future_self: "[LOG] ECHO_LOOP_COUNT: " + metaState.attemptCount + " // ORIGIN: SELF_RING",
-      alt_lover: "[LOG] BRANCH_DRIFT: -1095d // AUDIO_CARRIER_ACTIVE",
+      alt_lover: "[SIG] PHASE_DRIFT: -36M // FORK_2023 [BLIND_ZONE_READY]",
       imposter: "[LOG] PENDING_EXEC: REQ: IDENTITY_WRITE [AWAITING_CODE]",
       desperate_shifter: "[LOG] PENDING_EXEC: REQ: CAUSAL_ANCHOR_SWAP [NORTH_BREAKWATER]",
       guilty_insider: "[LOG] PENDING_EXEC: REQ: LOG_MIRROR_OUT [PRESS_CHANNEL_1209]"
@@ -3100,23 +4025,31 @@
     if (d === 1 && p === "night") {
       startDay1Daytime();
     } else if (d === 1 && p === "day") {
-      playCinemaScene(DATA.days[1].cinemaScene, () => startDay2Daytime());
+      playCinemaScene(pickDynamicCinemaScene(1), () => startDay2Daytime());
     } else if (d === 2 && p === "day") {
       startNight0300ForDay(2);
     } else if (d === 2 && p === "night") {
-      playCinemaScene(DATA.days[2].cinemaScene, () => startDay3Daytime());
+      playCinemaScene(pickDynamicCinemaScene(2), () => startDay3Daytime());
     } else if (d === 3 && p === "day") {
-      startNight0300ForDay(3);
+      if (!gameState.flags.day3NightActionDone) {
+        openNightActionQuota(3, () => startNight0300ForDay(3));
+      } else {
+        startNight0300ForDay(3);
+      }
     } else if (d === 3 && p === "night") {
-      playCinemaScene(DATA.days[3].cinemaScene, () => startDay4Daytime());
+      playCinemaScene(pickDynamicCinemaScene(3), () => startDay4Daytime());
     } else if (d === 4 && p === "day") {
-      startNight0300ForDay(4);
+      if (!gameState.flags.day4NightActionDone) {
+        openNightActionQuota(4, () => startNight0300ForDay(4));
+      } else {
+        startNight0300ForDay(4);
+      }
     } else if (d === 4 && p === "night") {
-      playCinemaScene(DATA.days[4].cinemaScene, () => startDay5Daytime());
+      playCinemaScene(pickDynamicCinemaScene(4), () => startDay5Daytime());
     } else if (d === 5 && p === "day") {
       startNight0300ForDay(5);
     } else if (d === 5 && p === "night") {
-      playCinemaScene(DATA.days[5].cinemaScene, () => startDay6Daytime());
+      playCinemaScene(pickDynamicCinemaScene(5), () => startDay6Daytime());
     } else if (d === 6 && p === "day") {
       startNight0300ForDay(6);
     } else if (d === 6 && p === "night") {
@@ -3147,67 +4080,148 @@
     });
   }
 
+  function buildIsolatedFailureEnding(failKey) {
+    const pool = DATA.day7IsolatedFailures || {};
+    const f = pool[failKey] || pool.generic_isolated_failure;
+    gameState.isolatedFailureInfo = {
+      id: f.id,
+      title: f.title,
+      missingHint: f.missingHint
+    };
+    return {
+      id: f.id,
+      code: f.code,
+      title: f.title,
+      epilogue: `${f.story}\n\n—— ${f.epilogueTag}`,
+      finalPhoneState: {
+        theme: "corrupted",
+        statusTime: "03:04",
+        statusTimeline: gameState.timeline || "T2",
+        batteryText: "1%",
+        hideAnomalyApp: false
+      }
+    };
+  }
+
   function evaluateEnding(decisionId) {
     const id = gameState.truth.contactIdentity;
     const solved = gameState.truthSolved;
-    const stab = gameState.timelineStability;
+    const allies = Array.isArray(gameState.activeAllies) ? gameState.activeAllies : [];
+    const hasAlly = (nid) => allies.includes(nid);
+    const backlash = gameState.backlashFlags || {};
+
+    // 重置本局孤立敗北標記
+    gameState.isolatedFailureInfo = null;
+
+    // 若異常點人物已成功定錨（anchored），提供 +15 穩定度加成，情感錨點防護每點 +5；若遭低信任反噬則額外扣減穩定度
+    const backlashPenalty = (backlash.betrayedBySong ? 8 : 0) + (backlash.flaggedByGu ? 8 : 0);
+    const shieldBonus = (gameState.anomalyStatus === "anchored" ? 15 : 0) + (gameState.realityAnchorShield || 0) * 5;
+    const stab = clamp(gameState.timelineStability + shieldBonus - backlashPenalty, 0, 100);
     const anom = gameState.anomalyLevel;
     const lin = gameState.npcs.lin_zhixia;
-    const song = gameState.npcs.reporter_song;
-    const xu = gameState.npcs.xu_jiayan;
-    const anyHighTrust = Object.values(gameState.npcs).some((n) => n.trust >= 75);
+    const hasForgetShield = hasAlly("sister_nian") || gameState.anomalyStatus === "anchored";
+    const xuTechValid = hasAlly("xu_jiayan") && !gameState.evidenceLost && !backlash.techAccessRevoked;
 
     const byId = (eid) => DATA.endings.find((e) => e.id === eid);
 
-    // 1. 吹哨者真結局・破曉曝光（guilty_insider 且信任／執行外洩，並與宋清霧或許嘉言聯手）
-    if (id === "guilty_insider" && (decisionId === "execute_protocol" || decisionId === "accept_override") && (solved || song.trust >= 65 || xu.trust >= 65)) {
-      return byId("ending_whistleblower");
+    // 1. 吹哨者路線（guilty_insider）：硬核核對宋清霧（全城輿論鏡像）或 許嘉言+冒險鐵證
+    if (id === "guilty_insider" && (decisionId === "execute_protocol" || decisionId === "accept_override")) {
+      if (solved && (hasAlly("reporter_song") || (xuTechValid && gameState.fieldEvidence))) {
+        return byId("ending_whistleblower");
+      }
+      // 猜中或嘗試曝光但缺乏關鍵媒體／技術現實籌碼 → 30 秒內 404 抹消敗北
+      return buildIsolatedFailureEnding("whistleblower_no_media_or_tech");
     }
-    // 2. 誤判盟友結局・被抹平的雜訊（把 guilty_insider 誤判為 imposter 或強行封鎖）
+
+    // 2. 誤判盟友結局（guilty_insider 遭強行封鎖或誤判為 imposter）
     if (id === "guilty_insider" && (decisionId === "cut_connection" || gameState.flags.misjudgedInsiderAsImposter)) {
       return byId("ending_silenced_ally");
     }
-    // 3. 替死鬼結局・命運置換（未拆穿 desperate_shifter 且走入北岸防波堤避風港）
-    if (id === "desperate_shifter" && !solved && decisionId === "accept_override") {
-      return byId("ending_scapegoat");
+
+    // 3. 取代者路線（imposter）：對抗奪權必須有許嘉言（未毀日誌）或周予安（物理破局）
+    if (id === "imposter") {
+      if (!solved && decisionId === "accept_override") {
+        return byId("ending_4_imposter");
+      }
+      if (decisionId === "execute_protocol") {
+        if (!solved || (!xuTechValid && !hasAlly("zhou_yuan"))) {
+          return buildIsolatedFailureEnding("imposter_no_tech_or_extraction");
+        }
+      }
     }
-    // 4. 灰暗存活結局・沉默的籌碼（拆穿 desperate_shifter 或拒絕踏入避風港選擇自保）
-    if (id === "desperate_shifter" && (solved || decisionId === "execute_protocol" || decisionId === "cut_connection")) {
-      return byId("ending_guilt_survivor");
+
+    // 4. 命運轉嫁者路線（desperate_shifter）：需顧沉或周予安協助安全脫身
+    if (id === "desperate_shifter") {
+      if (!solved && (decisionId === "accept_override" || gameState.trapDepth >= 3)) {
+        return byId("ending_scapegoat");
+      }
+      if (decisionId === "execute_protocol" || decisionId === "cut_connection") {
+        if (hasAlly("dr_gu") || hasAlly("zhou_yuan")) {
+          if (solved && hasAlly("lin_zhixia") && lin.trust >= 75 && lin.affection >= 80 && decisionId === "execute_protocol") {
+            return byId("ending_2_sweet_reality");
+          }
+          return byId("ending_guilt_survivor");
+        }
+        if (allies.length === 0 || gameState.trapDepth >= 2) {
+          return buildIsolatedFailureEnding("shifter_no_medical_or_extraction");
+        }
+        return byId("ending_guilt_survivor");
+      }
     }
-    // 5. 隱藏二周目真結局・跳出第十九次輪迴
-    if (metaState.attemptCount >= 20 && solved && stab >= 60 && anyHighTrust && decisionId === "execute_protocol") {
+
+    // 5. 總原則：若玩家完全忽視所有人際關係（activeAllies.length === 0），即使 Day 6 盲測全對，執行任何危機阻止協定都功虧一簣
+    if (decisionId === "execute_protocol" && allies.length === 0) {
+      if (id === "alt_lover") return buildIsolatedFailureEnding("alt_lover_no_anchor");
+      if (id === "future_self") return buildIsolatedFailureEnding("future_self_no_anchor_or_tech");
+      return buildIsolatedFailureEnding("generic_isolated_failure");
+    }
+
+    // 6. 另世愛人路線（alt_lover）：若嘗試正面拒絕/執行協定，必須有林知夏或阿念定錨拉住現世
+    if (id === "alt_lover" && decisionId === "execute_protocol" && !hasAlly("lin_zhixia") && !hasAlly("sister_nian")) {
+      return buildIsolatedFailureEnding("alt_lover_no_anchor");
+    }
+
+    // 7. 抵抗 T2 / 低穩定度苦澀代價：若無阿念（血緣定錨）或未成功安撫異常點，T2 或穩定度過低將無法抵銷現實遺忘代價
+    if (decisionId === "execute_protocol" && (gameState.timeline === "T2" || stab < 45) && !hasForgetShield) {
+      return byId("ending_7_bitter");
+    }
+
+    // 8. 隱藏二周目真結局・跳出第十九次輪迴（需至少 1 名現實盟友）
+    if (metaState.attemptCount >= 20 && solved && stab >= 55 && allies.length >= 1 && decisionId === "execute_protocol") {
       return byId("ending_1_break_loop");
     }
-    // 6. 真結局・雙向奔赴的日常
-    if (solved && lin.affection >= 80 && lin.trust >= 75 && decisionId === "execute_protocol") {
+
+    // 9. 戀愛真結局・雙向奔赴的日常（必須 truthSolved 且 activeAllies 包含林知夏且高信任/高好感）
+    if (solved && hasAlly("lin_zhixia") && lin.trust >= 75 && lin.affection >= 80 && decisionId === "execute_protocol") {
       return byId("ending_2_sweet_reality");
     }
-    // 7. 真結局・裂縫修復
-    if (solved && stab >= 50 && decisionId === "execute_protocol") {
+
+    // 10. 真結局・裂縫修復（需 truthSolved 且至少 1 名現實盟友與足夠穩定度）
+    if (solved && stab >= 50 && allies.length >= 1 && decisionId === "execute_protocol") {
       return byId("ending_3_crack_fixed");
     }
-    // 8. 恐怖結局・空白的替代品
-    if (id === "imposter" && !solved && decisionId === "accept_override") {
-      return byId("ending_4_imposter");
-    }
-    // 9. 執念結局・跨越時間線
+
+    // 11. 執念結局・跨越時間線
     if (id === "alt_lover" && gameState.trustContact >= 75 && decisionId === "accept_override") {
       return byId("ending_5_alt_lover");
     }
-    // 10. 懸疑結局・下一個 03:00
+
+    // 12. 懸疑結局・下一個 03:00
     if (decisionId === "send_back_signal" || (!solved && anom >= 80 && decisionId !== "cut_connection")) {
       return byId("ending_6_next0300");
     }
-    // 11. 苦澀結局・無可挽回的代價
-    if (decisionId === "execute_protocol" && stab < 40) {
+
+    // 13. 苦澀結局・無可挽回的代價
+    if (decisionId === "execute_protocol" && stab < 45) {
       return byId("ending_7_bitter");
     }
-    // 12. 現實結局・拒接來電
+
+    // 14. 現實結局・拒接來電
     if (decisionId === "cut_connection") {
       return byId("ending_8_reality");
     }
-    return stab < 40 ? byId("ending_7_bitter") : byId("ending_6_next0300");
+
+    return stab < 45 ? byId("ending_7_bitter") : byId("ending_6_next0300");
   }
 
   function presentEnding(ending, decisionId) {
@@ -3222,13 +4236,16 @@
 
     const thisAttempt = metaState.attemptCount;
     metaState.lastEnding = ending.id;
-    if (!metaState.completedEndings.includes(ending.id)) {
+    const isOfficialEnding = DATA.endings.some((e) => e.id === ending.id);
+    if (isOfficialEnding && !metaState.completedEndings.includes(ending.id)) {
       metaState.completedEndings.push(ending.id);
     }
     metaState.attemptCount = thisAttempt + 1;
     saveMeta(metaState);
     localStorage.removeItem(LS_SAVE_KEY);
 
+    SoundEngine.stopHeartbeat();
+    SoundEngine.setAmbient("off");
     syncGameClock(ending.finalPhoneState.statusTime, { force: true });
     updateThemeAndStatus();
     $("status-battery-text").textContent = ending.finalPhoneState.batteryText;
@@ -3237,9 +4254,13 @@
     $("ending-code").textContent = ending.code;
     $("ending-title").textContent = ending.title;
 
-    const epilogueText = ending.epilogue
+    let epilogueText = ending.epilogue
       .replace(/\{\{attemptCount\}\}/g, String(thisAttempt))
       .replace(/\{\{attemptCountPlus1\}\}/g, String(thisAttempt + 1));
+    const survivalEndings = ["ending_whistleblower", "ending_1_break_loop", "ending_2_sweet_reality", "ending_3_crack_fixed", "ending_guilt_survivor"];
+    if (gameState.anomalyStatus === "anchored" && survivalEndings.includes(ending.id)) {
+      epilogueText += DATA.anomalyStatusPayloads.anchoredEndingBonusParagraph;
+    }
     $("ending-epilogue").textContent = fmt(epilogueText);
 
     const identityObj = DATA.contactIdentities[gameState.truth.contactIdentity];
@@ -3247,11 +4268,27 @@
     const crisisObj = DATA.crises[gameState.truth.day7Crisis];
     const predObj = DATA.predictions[gameState.truth.testPrediction];
 
-    const guessedId = gameState.flags.day6GuessedIdentity;
-    const guessName = guessedId && DATA.contactIdentities[guessedId] ? DATA.contactIdentities[guessedId].name : "未指認";
-    const trapAnalysis = gameState.truthSolved
-      ? `你在第六晚成功看穿偽裝，準確指認對方為「${identityObj.name}」。`
-      : `你在第六晚將對方指認為「${guessName}」，落入了「${identityObj.name}」的偽裝混淆。`;
+    const conf = DATA.day6Confrontation;
+    const truthAns = conf.truthAnswerMap[gameState.truth.contactIdentity];
+    const srcGuessObj = conf.sourceOptions.find((s) => s.id === gameState.flags.day6GuessedSource);
+    const intGuessObj = conf.intentOptions.find((i) => i.id === gameState.flags.day6GuessedIntent);
+    const srcTrueObj = conf.sourceOptions.find((s) => s.id === truthAns.source);
+    const intTrueObj = conf.intentOptions.find((i) => i.id === truthAns.intent);
+
+    const srcOk = gameState.flags.day6GuessedSource === truthAns.source;
+    const intOk = gameState.flags.day6GuessedIntent === truthAns.intent;
+    const trapAnalysis = [
+      `  - 來源盲測：你選了「${srcGuessObj ? srcGuessObj.label : "未選"}」（${srcOk ? "✔ 正確" : "✘ 正解：" + srcTrueObj.label}）`,
+      `  - 目的盲測：你選了「${intGuessObj ? intGuessObj.label : "未選"}」（${intOk ? "✔ 正確" : "✘ 正解：" + intTrueObj.label}）`,
+      `  - 綜合判定：${gameState.truthSolved ? "完全識破偽裝！" : "未能同時命中雙軸真相，落入對方的心理混淆。"}`
+    ].join("\n");
+
+    const shadowLogs = (gameState.cinemaShownLog || []).map((c) => {
+      const note = c.kind === "shadow"
+        ? `（該盲區剪影實為「${identityObj.name}」在暗處的真實行動）`
+        : "（六人暗流支線）";
+      return `  - Day ${c.day}｜${c.character}｜${c.meta} ${note}`;
+    }).join("\n") || "  - （本局關閉了電影模式）";
 
     const unlockedFragCount = Math.min(INCIDENT_1209_FRAGMENTS.length, Math.max(1, metaState.completedEndings.length));
     const unlockedFragments = INCIDENT_1209_FRAGMENTS.slice(0, unlockedFragCount).join("\n");
@@ -3259,15 +4296,50 @@
     $("ending-report").textContent = [
       `【本局 World Seed 真相解密】`,
       `・03:00 聯絡人真實身份：${identityObj.name}（${identityObj.code}）`,
-      `・異常錨點人物：${anchorObj.name}`,
+      `・本局異常點人物：${anchorObj.name}｜你的處理結果：${
+        gameState.anomalyStatus === "anchored"
+          ? "成功安撫定錨（獲得雙重視野與現實護盾）"
+          : gameState.anomalyStatus === "shattered"
+            ? "強行拆穿擊潰（獲得跨時間線閃回碎片但失去支援）"
+            : "未處理放置（記憶遭覆寫失效）"
+      }`,
       `・第七日終局危機：${crisisObj.name}（${crisisObj.code}）`,
       `・本局主線事件鏈：${(DATA.storyArcs[gameState.truth.storyArc] || DATA.storyArcs.arc_bistro).title}`,
       `・測試預言事件：${predObj.title}（${identityObj.predictionAccurate ? "精準命中" : "偏移偏差"}）`,
-      `・推理復盤：${trapAnalysis}`,
       `・最終數值：時間線 ${gameState.timeline} ｜ 穩定度 ${gameState.timelineStability}% ｜ 異常度 ${gameState.anomalyLevel}%`,
+      ``,
+      `【Day 6 雙軸盲測復盤】`,
+      trapAnalysis,
       ``,
       `【核心解析】`,
       identityObj.reportSummary,
+      ``,
+      `【Day 7 現實盟友與籌碼檢視】`,
+      ...(gameState.activeRealityChips.length
+        ? gameState.activeRealityChips.map((c) => `  - ✔ ${c.npcName}｜交付籌碼「${c.chipName}」（${c.badge}）`)
+        : ["  - ✘ 本局未取得任何現實盟友籌碼（Day 7 陷入孤立無援狀態）"]),
+      ...(gameState.confessionResults.length
+        ? gameState.confessionResults.map((r) => {
+            if (r.tier === "high") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：成功說服並解鎖「${r.chipName || "現實支援"}」`;
+            if (r.tier === "mid") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：信任度不足（未達 75），對方半信半疑未介入`;
+            if (r.tier === "anomaly_blocked") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：受阻 — ${r.backlashLabel}`;
+            if (r.tier === "sabotaged") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：失敗 — ${r.backlashLabel}`;
+            return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：觸發低信任反噬 — ${r.backlashLabel || "關係徹底破裂"}`;
+          })
+        : ["  - （Day 6 未向任何 NPC 攤牌求助）"]),
+      ...(gameState.isolatedFailureInfo
+        ? [`  - ⚠ 功虧一簣原因：${gameState.isolatedFailureInfo.missingHint}`]
+        : []),
+      `  - 六位角色最終信任度：${ALL_NPC_IDS.map((nid) => `${DATA.npcs[nid].name} ${gameState.npcs[nid].trust}`).join(" ｜ ")}`,
+      ``,
+      `【高階博弈復盤（有毒指令・夜間安撫・因果代價）】`,
+      ...(gameState.directiveHistory.length ? gameState.directiveHistory.map((x) => "  - " + x) : ["  - （未觸發額外干預指令）"]),
+      ...(gameState.nightActionHistory.length ? gameState.nightActionHistory.map((x) => "  - " + x) : ["  - （未執行夜間單一配額行動）"]),
+      ...(gameState.causalFalloutLog.length ? gameState.causalFalloutLog.map((x) => "  - " + x) : ["  - （本局未觸發 T1/T2 因果代價轉嫁）"]),
+      `  - 隱藏結算：陷阱深度 trapDepth=${gameState.trapDepth} ｜ 證據遭誘導銷毀=${gameState.evidenceLost ? "是" : "否"} ｜ 冒險取證鐵證=${gameState.fieldEvidence ? "是" : "否"} ｜ 預言漂移=${gameState.timelineDrift ? "已開啟" : "未觸發"}`,
+      ``,
+      `【本局電影視角剪影解密】`,
+      shadowLogs,
       ``,
       `【跨周目解鎖：1209 靜默事故檔案庫（${unlockedFragCount} / ${INCIDENT_1209_FRAGMENTS.length}）】`,
       unlockedFragments,
@@ -3506,7 +4578,7 @@
     $("btn-toggle-audio").addEventListener("click", () => {
       SoundEngine.unlock();
       const next = !SoundEngine.enabled;
-      SoundEngine.setEnabled(next);
+      SoundEngine.setEnabled(next, next);
       $("label-audio-state").textContent = next ? "音效：開" : "音效：關";
       $("btn-toggle-audio").setAttribute("aria-pressed", String(next));
     });
@@ -3625,7 +4697,8 @@
   }
 
   function resetToInitScreen() {
-    SoundEngine.stopDrone();
+    SoundEngine.stopHeartbeat();
+    SoundEngine.setAmbient("off");
     gameState = null;
     currentChatId = null;
     document.body.className = "theme-0300";
@@ -3638,6 +4711,7 @@
   }
 
   function init() {
+    SoundEngine.bindGlobalUnlock();
     bindUIEvents();
     $("init-attempt-badge").textContent = `CONNECTION ATTEMPT #${metaState.attemptCount}`;
     $("console-attempt-text").textContent = `ATTEMPT #${metaState.attemptCount}`;

@@ -1726,7 +1726,7 @@ body.theme-day .screen-home {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-height: 215px;
+  max-height: 235px;
   overflow-y: auto;
 }
 
@@ -3314,4 +3314,52 @@ body.theme-day .screen-home {
 
 .feed-photo-btn .photo-stage {
   max-height: 240px;
+}
+
+/* ==========================================================================
+   恐怖體感震動與微閃動畫（搭配 SoundEngine）
+   ========================================================================== */
+.phone-device.phone-vibrate {
+  animation: phoneMicroVibrate 0.26s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.fx-screen-flash.flash-subtle {
+  background: radial-gradient(circle at 50% 35%, rgba(232, 237, 245, 0.24), rgba(185, 28, 28, 0.14) 70%, transparent 100%);
+  animation: screenSubtlePulse 0.34s ease-out forwards;
+}
+
+@keyframes phoneMicroVibrate {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  18% { transform: translate3d(-2.5px, 1px, 0) rotate(-0.3deg); }
+  36% { transform: translate3d(2.5px, -1px, 0) rotate(0.3deg); }
+  54% { transform: translate3d(-2px, 0.5px, 0) rotate(-0.2deg); }
+  72% { transform: translate3d(1.5px, -0.5px, 0) rotate(0.15deg); }
+}
+
+@keyframes screenSubtlePulse {
+  0% { opacity: 0.9; }
+  100% { opacity: 0; }
+}
+
+/* 垂直堆疊系統彈窗按鈕（用於夜間單一行動配額與 6 位 NPC 盲選安撫清單） */
+.sys-modal-actions.actions-vertical {
+  flex-direction: column;
+  max-height: 290px;
+  overflow-y: auto;
+}
+
+.sys-modal-actions.actions-vertical .sys-modal-btn {
+  flex: none;
+  height: auto;
+  min-height: 42px;
+  padding: 10px 14px;
+  border-right: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.sys-modal-actions.actions-vertical .sys-modal-btn:last-child {
+  border-bottom: none;
 }
