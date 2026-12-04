@@ -639,6 +639,395 @@ window.STORY_DATA = {
         }
       }
     }
+    ,
+
+    /* ---------- 新增劇本 5：居家滲透型（Day 2 晚爆發｜完全不用出門） ---------- */
+    arc_midnight_parcel: {
+      id: "arc_midnight_parcel",
+      title: "門外無名牛皮紙包裹（居家滲透型）",
+      archetype: "home_intrusion",
+      burstDay: 2,
+      day1Hook: {
+        npcId: "sister_nian",
+        inviteMessage: "「哥，你家那棟大樓最近是不是換了新保安？我剛聽朋友說前幾天有人半夜在樓梯間看到沒登記的外人。」",
+        calendarEvent: {
+          day: 2,
+          time: "22:30",
+          title: "管理處提醒：晚間大堂門禁例行檢修",
+          location: "住處大堂",
+          anomaly: false
+        },
+        socialPost: {
+          id: "post_arc_parcel_d1",
+          author: "北區住戶互助群",
+          handle: "@north_residents",
+          time: "40 分鐘前",
+          body: "最近晚上收快遞要留意一下，有住戶反映門口出現沒貼快遞單的牛皮紙袋，保安查監控居然剛好斷訊兩分鐘……",
+          likes: 34,
+          comments: ["鄰居：太毛了吧，是惡作劇嗎？"],
+          anomaly: false
+        }
+      },
+      day2NightWarning: {
+        warningMessage: "「別開防盜鏈以外的門——今晚你家門口出現了一個寫著你親筆字跡的無名牛皮紙包裹。聽我的：立刻戴上手套拆開，把裡面的舊磁條卡剪斷銷毀，千萬別交給物業或報警。」",
+        q1Label: "追問：你怎麼知道我家門口有包裹？裡面到底是什麼？",
+        q1Answers: {
+          future_self: "「因為原軌跡裡你把它原封不動交給了管理處，結果保安室的掃描機當場觸發 1209 殘留頻率，你在警署被扣留到天亮。」",
+          alt_lover: "「裡面裝著三年前不該被翻出來的舊物證。聽話，趁現在沒人看見，照我說的處理掉。」",
+          imposter: "「那張磁條卡連著你原本的門禁與裝置驗證備份。只要你親手銷毀它，就不會再有人追蹤到你。」",
+          desperate_shifter: "「我也是剛收到異常提示。那東西留在門口會引來麻煩，信我一次，照做就對了。」",
+          guilty_insider: "「那是當年北區機房外洩出來的實體備份卡，已經被盯上了。如果落進不對的人手裡，我們都會被滅口。」"
+        }
+      },
+      day3Butterfly: {
+        objective: "家門口出現寫著自己筆跡的無名牛皮紙包裹——決定要照 03:00 指令主動拆毀、完全不碰丟棄，還是帶給許嘉言查驗。",
+        hostNpcId: "xu_jiayan",
+        secondaryNpcId: "zhou_yuan",
+        hostMessage: "「{{playerName}}，你剛說家門口出現一個寫著你自己筆跡、卻沒貼快遞單的牛皮紙包裹？先別亂碰裡面的磁條或晶片，拿來給我掃描一下比較安全！」",
+        secondaryMessage: "「靠，半夜家門口放沒寄件人的包裹也太陰間了吧？要不直接叫大堂保安調監控報警處理？」",
+        socialPost: {
+          id: "post_arc_parcel_d3",
+          author: "大堂保安值班通報",
+          handle: "@building_sec",
+          time: "剛剛",
+          body: "本廈昨晚 22:40 至 22:45 走廊監控因瞬間電壓波動遺失畫面，請住戶留意門窗安全。",
+          likes: 18,
+          comments: ["住戶：怎麼又是這五分鐘斷訊？"],
+          anomaly: true
+        },
+        options: [
+          {
+            id: "arc_parcel_obey",
+            label: "【照 03:00 指令行動】戴手套拆開包裹並銷毀裡面的物件（主動操作）",
+            playerText: "「我剛照自己的判斷把包裹拆開處理掉了，裡面只是一張奇怪的廢卡，沒事了。」",
+            npcReply: "「……你直接把物證銷毀了？如果那張卡跟 1209 機房有關，我們可能錯過了最直接的線索。」",
+            followDirective: true,
+            timelineShift: "T1",
+            effects: { trustContact: 12, timelineStability: -8, anomalyLevel: 10, npc: "xu_jiayan", trust: -8 }
+          },
+          {
+            id: "arc_parcel_defy",
+            label: "【違抗指令／反其道而行】原封不動抱去交給管理處與許嘉言追查",
+            playerText: "「我沒照那條訊息做——我把包裹原封不動保留下來，現在帶去核查來源。」",
+            npcReply: "「幹得好，別輕信半夜的匿名指令。我馬上幫你檢驗這份牛皮紙袋上的墨水與磁條紀錄。」",
+            followDirective: false,
+            timelineShift: "T0",
+            effects: { trustContact: -12, timelineStability: 6, anomalyLevel: 6, npc: "xu_jiayan", trust: 10 }
+          }
+        ]
+      },
+      day3NightOpening: {
+        T1: {
+          future_self: "「你拆開並處理掉它了。很好，至少今晚不會有警車停在你樓下。」",
+          alt_lover: "「乖，把那些多餘的雜訊清乾淨了。接下來這幾天，照我說的做就夠了。」",
+          imposter: "「……漂亮。那份原始憑證備份一消失，這邊的門就徹底向我敞開了。」",
+          desperate_shifter: "「謝謝你照做。少了一道不必要的查核，對你我都好。」",
+          guilty_insider: "「幸好你銷毀得夠快，他們剛才已經派人來查這棟樓的包裹流向了。」"
+        },
+        T0: {
+          future_self: "「你居然還是把包裹交出去了……好吧，準備承受接下來連鎖反應的代價。」",
+          alt_lover: "「你為什麼總是不聽勸？讓外人插手只會把我們拖進更混亂的局面。」",
+          imposter: "「……呵，戒心還挺重。沒關係，距離 12 月 9 日還有時間。」",
+          desperate_shifter: "「你把東西交給外人查了？……算了，這只會讓事情變得更棘手。」",
+          guilty_insider: "「你沒銷毀它？如果讓許嘉言讀出裡面的 1209 編號，倒也未必全是壞事……」"
+        }
+      }
+    },
+
+    /* ---------- 新增劇本 6：數碼金融危機型（Day 2–3 爆發｜銀行與日曆雙異常） ---------- */
+    arc_bank_freeze: {
+      id: "arc_bank_freeze",
+      title: "N-1209 三萬元異常入帳（數碼金融危機型）",
+      archetype: "digital_finance",
+      burstDay: 3,
+      crossAppInjection: {
+        bankTx: {
+          id: "tx_n1209_mystery",
+          merchant: "不明轉帳入帳 [REF: N-1209]",
+          time: "03:00",
+          amount: "+HK$ 30,000",
+          anomaly: true
+        },
+        calendarEvent: {
+          day: 3,
+          time: "23:00",
+          title: "陌生酒店預訂確認：北岸海景大酒店 1209 號房（已預付）",
+          location: "北岸海景大酒店",
+          anomaly: true
+        }
+      },
+      day1Hook: {
+        npcId: "zhou_yuan",
+        inviteMessage: "「對了兄弟，你最近網銀有沒有收到什麼莫名其妙的簡訊驗證碼？我昨天莫名收到一封境外登入提醒，嚇得我趕緊改密碼。」",
+        calendarEvent: {
+          day: 2,
+          time: "15:00",
+          title: "銀行信用卡帳單結算日",
+          location: "線上銀行",
+          anomaly: false
+        },
+        socialPost: {
+          id: "post_arc_bank_d1",
+          author: "財經速報",
+          handle: "@fin_alert_hk",
+          time: "1 小時前",
+          body: "【資安提醒】近期出現多起來源標註『N-1209』之異常測試入帳，警方呼籲市民切勿私下轉出不明款項，以免觸發洗錢凍結。",
+          likes: 112,
+          comments: ["網友：天上掉下來的三萬塊誰敢動啊？"],
+          anomaly: false
+        }
+      },
+      day2NightWarning: {
+        warningMessage: "「明天上午你的銀行 App 會憑空入帳一筆標註『N-1209』的 $30,000，日曆也會多出一間你從未訂過的酒店紀錄。聽清楚：千萬別報警，也別讓銀行凍結戶口——立刻把這筆錢原封不動轉去指定中轉戶口，否則天黑前你會被當成嫌疑人帶走。」",
+        q1Label: "追問：這筆 N-1209 的 $30,000 是誰轉的？為什麼不准報警？",
+        q1Answers: {
+          future_self: "「那是三年前 1209 封口費流水的殘留測試款，一旦報警凍結，銀行反洗錢系統會直接鎖死你整部手機和所有聯絡管道到明天凌晨。」",
+          alt_lover: "「那是這座城市給你設下的局。別去跟警察和銀行糾纏，把錢轉走就能立刻脫身。」",
+          imposter: "「只要你親手完成那筆異常轉帳，系統就會自動把你的金融與身分驗證綁定移交給安全節點，沒人查得到你。」",
+          desperate_shifter: "「我需要那筆通道確認碼保持開啟。聽話，把錢轉出，別去碰警署。」",
+          guilty_insider: "「那筆 N-1209 款項是當年掩蓋 1209 的黑金洗錢帳戶流出的鐵證！千萬別聽別的雜音銷毀它，立刻留存紀錄！」"
+        }
+      },
+      day3Butterfly: {
+        objective: "銀行突現來源『N-1209』的 $30,000 異常入帳，日曆也憑空多出陌生酒店預訂——決定要依指令私下轉出款項，或立刻通報銀行報案凍結。",
+        hostNpcId: "reporter_song",
+        secondaryNpcId: "xu_jiayan",
+        hostMessage: "「{{playerName}}！我剛查到一批標註『N-1209』的黑金異常流水，竟然有一筆 $30,000 在凌晨三點打進了你的戶口！你千萬別私下轉出去，一轉就會被當成洗錢共犯！」",
+        secondaryMessage: "「我這邊也看到你的日曆憑空同步了一間『北岸海景大酒店 1209 房』預訂，登入裝置序號跟你這支手機完全一樣……你確定沒被盜號？」",
+        socialPost: {
+          id: "post_arc_bank_d3",
+          author: "城市突發快訊",
+          handle: "@city_flash_news",
+          time: "15 分鐘前",
+          body: "多名市民反映今晨帳戶出現來源標註『N-1209』之異常大額入帳，警方反詐騙中心已介入調查。",
+          likes: 438,
+          comments: ["網友：N-1209？又是三年前那個代號？"],
+          anomaly: true
+        },
+        options: [
+          {
+            id: "arc_bank_obey",
+            label: "【照 03:00 指令行動】不報警，立刻將 $30,000 轉出至指定中轉戶口",
+            playerText: "「我沒報警，剛才已經先把那筆 N-1209 的 $30,000 轉出清空了。」",
+            npcReply: "「你竟然真的轉出去了？！那條黑金流水的源頭追蹤碼剛剛瞬間斷線了，你到底在聽誰的？」",
+            followDirective: true,
+            timelineShift: "T1",
+            effects: { trustContact: 12, timelineStability: -10, anomalyLevel: 12, npc: "reporter_song", trust: -10 }
+          },
+          {
+            id: "arc_bank_defy",
+            label: "【違抗指令／主動報案】立刻截圖留證並向銀行申請凍結該筆 N-1209 款項",
+            playerText: "「我拒絕私下轉帳，已經把 N-1209 流水截圖留證並通報銀行凍結這筆異常款項。」",
+            npcReply: "「明智的決定！這筆錢跟三年前 1209 的掩蓋經費絕對脫不了關係，截圖千萬收好！」",
+            followDirective: false,
+            timelineShift: "T0",
+            effects: { trustContact: -10, timelineStability: 6, anomalyLevel: 6, npc: "reporter_song", trust: 10 }
+          }
+        ]
+      },
+      day3NightOpening: {
+        T1: {
+          future_self: "「錢轉出去了。暫時躲過了今晚的風控鎖機，但後面的波動會更大。」",
+          alt_lover: "「這樣才對。別讓無關的警察和記者把你纏住。」",
+          imposter: "「……幹得好。金融與裝置授權鏈已經鬆動，比我預計的還順利。」",
+          desperate_shifter: "「很好，通道沒被凍結。離 12 月 9 日又近了一步。」",
+          guilty_insider: "「你居然把 N-1209 的黑金流水轉走了？那是能直接釘死當年幕後黑手的鐵證啊……」"
+        },
+        T0: {
+          future_self: "「你選擇了通報凍結……準備應付銀行與警方的連環問話吧。」",
+          alt_lover: "「你總是寧可相信陌生人也不肯信我。現在整條線都被你攪亂了。」",
+          imposter: "「……真麻煩，居然主動申請凍結。看來得換個方式撬開你的防備。」",
+          desperate_shifter: "「你居然報案凍結了……別後悔，時間已經不多了。」",
+          guilty_insider: "「漂亮！你沒有被嚇住去轉移黑錢，這份凍結回執就是 1209 案最硬的證據！」"
+        }
+      }
+    },
+
+    /* ---------- 新增劇本 7：失憶空白兩小時型（Day 3 下午爆發｜主動引誘折返醫院） ---------- */
+    arc_blackout_2h: {
+      id: "arc_blackout_2h",
+      title: "空白的兩小時與醫院訪客證（失憶引誘型）",
+      archetype: "blackout_lure",
+      burstDay: 3,
+      day1Hook: {
+        npcId: "dr_gu",
+        inviteMessage: "「{{playerName}}，這幾天如果覺得記憶偶爾斷片、或者突然記不起剛剛去過哪裡，別硬撐，記得跟我說一聲。」",
+        calendarEvent: {
+          day: 3,
+          time: "14:00",
+          title: "（空白時段 — 14:00 至 16:00 無行程紀錄）",
+          location: "未知",
+          anomaly: false
+        },
+        socialPost: {
+          id: "post_arc_blackout_d1",
+          author: "聖安醫院醫護匿名版",
+          handle: "@stann_med",
+          time: "2 小時前",
+          body: "最近夜班走廊 B1 儲物區燈光老是閃，今天下午還看到有人拿著過期訪客證匆匆跑出去……",
+          likes: 47,
+          comments: ["護理師：該不會又是 1209 那區吧？"],
+          anomaly: false
+        }
+      },
+      day2NightWarning: {
+        warningMessage: "「明天下午你會憑空失去兩小時的記憶，醒來時口袋裡會多出一張聖安醫院訪客證。聽我說：千萬別告訴顧沉實情，並且今晚天黑前**務必獨自折返聖安醫院 B1 儲物櫃 09 號**，把你遺落在裡面的東西親手拿回來。」",
+        q1Label: "追問：我這兩小時在聖安醫院到底做了什麼？儲物櫃裡是什麼？",
+        q1Answers: {
+          future_self: "「你在短暫失神時把最關鍵的 1209 時間校準紀錄鎖進了 B1 儲物櫃。如果不拿回來，明天它就會被院方當廢品清掉。」",
+          alt_lover: "「那是你潛意識裡替我們留下的東西。別讓顧沉插手，一個人去 B1 把它拿回來。」",
+          imposter: "「儲物櫃裡有你剛才忘記帶走的證件備份與門禁紀錄。今晚獨自去 B1 拿回來，對你最安全。」",
+          desperate_shifter: "「那裡面放著能救命的關鍵檔案。別跟顧沉說，天黑前一個人去 B1 09 號櫃取出來。」",
+          guilty_insider: "「那是三年前 1209 急診室流出的原始紙本複印件！顧沉身邊有院方眼線，一定要趁清理前取回。」"
+        }
+      },
+      day3Butterfly: {
+        objective: "回神時已過了兩小時，口袋莫名多出一張聖安醫院訪客證——決定要依 03:00 指令獨自折返 B1 儲物櫃並隱瞞顧沉，或直接向顧沉坦白查明真相。",
+        hostNpcId: "dr_gu",
+        secondaryNpcId: "lin_zhixia",
+        hostMessage: "「{{playerName}}？你剛才臉色蒼白地從聖安醫院急診走廊倉皇跑出去，我叫了你三聲你都沒回頭！你現在人在哪裡，剛剛這兩小時到底發生了什麼事？」",
+        secondaryMessage: "「{{playerName}}，我下午三點打了兩通電話給你都顯示無法接通，你還好嗎？別一個人亂跑喔。」",
+        socialPost: {
+          id: "post_arc_blackout_d3",
+          author: "聖安醫院內部公告",
+          handle: "@stann_notice",
+          time: "30 分鐘前",
+          body: "本院 B1 舊儲物區今晚 20:00 起進行電路封閉檢修，非值班人員切勿獨自進入。",
+          likes: 21,
+          comments: ["員工：B1 門禁卡機好像壞了，進去容易被反鎖。"],
+          anomaly: true
+        },
+        options: [
+          {
+            id: "arc_blackout_obey",
+            label: "【照 03:00 指令行動】對顧沉隱瞞實情，天黑前獨自折返聖安醫院 B1 儲物櫃",
+            playerText: "「沒事顧醫師，剛才是我認錯人走錯樓層了，不用擔心。」（你收起訪客證，獨自折返聖安醫院 B1。）",
+            npcReply: "「……你的語氣不對勁。如果你真的有事瞞著我，千萬別一個人去 B1 舊儲物區。」",
+            followDirective: true,
+            timelineShift: "T1",
+            effects: { trustContact: 12, timelineStability: -10, anomalyLevel: 14, npc: "dr_gu", trust: -10 }
+          },
+          {
+            id: "arc_blackout_defy",
+            label: "【違抗指令／拒絕獨自赴險】不去 B1 儲物櫃，直接把訪客證拍給顧沉求助核查",
+            playerText: "「顧醫師，我完全不記得過去這兩小時發生了什麼，口袋卻多了這張訪客證——我不會獨自去 B1，你能幫我調急診走廊紀錄嗎？」",
+            npcReply: "「幸好你沒有一個人折返 B1！你待在原地別動，我立刻幫你核對剛才這兩小時的急診進出紀錄。」",
+            followDirective: false,
+            timelineShift: "T0",
+            effects: { trustContact: -12, timelineStability: 8, anomalyLevel: 6, npc: "dr_gu", trust: 12 }
+          }
+        ]
+      },
+      day3NightOpening: {
+        T1: {
+          future_self: "「你從 B1 帶出來了。雖然記憶缺口擴大了一點，但至少東西還握在你手裡。」",
+          alt_lover: "「你果然還是聽了我的話一個人去拿回來了。這樣就沒人能干擾我們。」",
+          imposter: "「……B1 沒有監控死角，你剛才在儲物櫃前留下的指紋與語音，真是幫了大忙。」",
+          desperate_shifter: "「很好，你去過 B1 了……座標頻率已經對上了一半。」",
+          guilty_insider: "「你把 1209 的影本從 B1 拿出來了！太好了，院方明早就會徹底銷毀那一區。」"
+        },
+        T0: {
+          future_self: "「你沒去拿儲物櫃裡的東西……明早它就會被徹底清掉，我們少了一張底牌。」",
+          alt_lover: "「你寧願把這件事告訴那個醫生也不肯信我……你真讓我傷心。」",
+          imposter: "「……居然沒上鉤跑回 B1？看來你比我想像中更難騙。」",
+          desperate_shifter: "「你向顧沉攤牌了？……麻煩了，醫院那邊一定會盯緊你。」",
+          guilty_insider: "「你沒去 B1 取件反而找了顧沉……希望他還記得三年前的良心。」"
+        }
+      }
+    },
+
+    /* ---------- 新增劇本 8：匿名群組輿論引爆型（Day 4 爆發｜暗號測試 vs 反咬指控） ---------- */
+    arc_group_hunt: {
+      id: "arc_group_hunt",
+      title: "匿名群組 1209 點名獵巫（輿論引爆型）",
+      archetype: "social_witchhunt",
+      burstDay: 4,
+      day1Hook: {
+        npcId: "lin_zhixia",
+        inviteMessage: "「{{playerName}}，今天手機一直跳出奇怪的匿名群組邀請連結，我直接刪掉了，你也別亂點喔。」",
+        calendarEvent: {
+          day: 4,
+          time: "13:00",
+          title: "社群匿名爆料熱搜預警",
+          location: "動態牆 / 匿名群組",
+          anomaly: false
+        },
+        socialPost: {
+          id: "post_arc_hunt_d1",
+          author: "吃瓜匿名牆",
+          handle: "@anon_city_wall",
+          time: "25 分鐘前",
+          body: "聽說這週有人準備把三年前 1209 靜默案的內部名單直接丟上群組，點名好幾個當年的知情者……",
+          likes: 205,
+          comments: ["網友：真的假的？卡一個吃瓜！"],
+          anomaly: false
+        }
+      },
+      day2NightWarning: {
+        warningMessage: "「明天動態牆與匿名群組會有人貼出半塗黑的 1209 紀錄，公開點名你和身邊兩位朋友。聽我的指令：立刻在公開動態裡**主動發出一句特定暗號『#1209-ZERO-CHECK』**釣出幕後發帖者，或者直接公開點名反咬宋清霧自導自演！」",
+        q1Label: "追問：在公開動態發暗號不會立刻暴露我的身分嗎？",
+        q1Answers: {
+          future_self: "「如果不主動發這句暗號覆蓋熱搜，不到兩小時你的真實住址就會被匿名帳號肉搜曝光。」",
+          alt_lover: "「趁這個機會把那些愛管閒事的朋友徹底推開。只要他們跟你翻臉，就不會被 1209 波及。」",
+          imposter: "「發送『#1209-ZERO-CHECK』能讓系統自動鎖定匿名發帖者的 IP，順便把你從名單裡洗白。」",
+          desperate_shifter: "「照我說的把視線轉移到記者身上，這幾天你必須保持孤身一人。」",
+          guilty_insider: "「發送『#1209-ZERO-CHECK』是當年北區內部的緊急驗證碼，能逼幕後刪帖水軍暫停行動！」"
+        }
+      },
+      day3Butterfly: {
+        objective: "匿名帳號貼出半塗黑的 1209 紀錄並點名你與兩位夥伴——決定要照 03:00 指令發送暗號／反咬朋友，或選擇冷靜沉默並私下聯手查證。",
+        hostNpcId: "reporter_song",
+        secondaryNpcId: "lin_zhixia",
+        hostMessage: "「{{playerName}}！匿名牆剛爆出一張半塗黑的 1209 紀錄，直接把你、我還有許嘉言的名字都掛上去了！千萬別在公開動態回任何奇怪的暗號，那是釣魚定位陷阱！」",
+        secondaryMessage: "「{{playerName}}，動態牆上那個點名你的匿名帳號是怎麼回事？！我好擔心你，千萬別衝動跟網友對罵！」",
+        socialPost: {
+          id: "post_arc_hunt_d3",
+          author: "ARCHIVE_LEAK_1209",
+          handle: "@zero_leak_1209",
+          time: "3 分鐘前",
+          body: "【1209 靜默事故未公開名單（半塗黑）】涉事終端持有者：{{playerName}}、關聯節點：許██、宋██。三年前消失的 180 秒，誰還在裝睡？",
+          likes: 942,
+          comments: ["網友 A：臥槽這名字好眼熟！", "網友 B：真有人在查 1209？"],
+          anomaly: true
+        },
+        options: [
+          {
+            id: "arc_hunt_obey",
+            label: "【照 03:00 指令行動】在公開動態發出暗號『#1209-ZERO-CHECK』並反咬宋清霧炒作",
+            playerText: "「我決定先發制人——剛剛直接在公開動態發了『#1209-ZERO-CHECK』，把矛頭引開了。」",
+            npcReply: "「你竟然當眾發了釣魚暗號還反咬我炒作？！你知不知道你剛剛直接把自己的即時定位送給幕後黑手了？！」",
+            followDirective: true,
+            timelineShift: "T1",
+            effects: { trustContact: 12, timelineStability: -10, anomalyLevel: 14, npc: "reporter_song", trust: -15 }
+          },
+          {
+            id: "arc_hunt_defy",
+            label: "【違抗指令／冷靜拆招】拒發暗號也不反咬朋友，私下與宋清霧核對匿名帳號來源",
+            playerText: "「我不打算跳進那個暗號陷阱，也不會反咬你。我們私下查清這個匿名帳號是誰在操控。」",
+            npcReply: "「太好了，你沒被帶節奏！我剛比對了發帖時間戳，這帳號根本是為了離間我們而開的。」",
+            followDirective: false,
+            timelineShift: "T0",
+            effects: { trustContact: -12, timelineStability: 8, anomalyLevel: 6, npc: "reporter_song", trust: 12 }
+          }
+        ]
+      },
+      day3NightOpening: {
+        T1: {
+          future_self: "「熱搜暫時被壓下去了，但你和身邊人的裂痕也徹底拉開了。」",
+          alt_lover: "「做得好。少了那些人的打擾，接下來就只剩我們兩個了。」",
+          imposter: "「……『#1209-ZERO-CHECK』驗證回傳成功。你的即時定位與社群孤立進度都達標了。」",
+          desperate_shifter: "「輿論已經徹底亂了，沒人會再留意你 12 月 9 日的行蹤。」",
+          guilty_insider: "「緊急驗證碼生效了，對面的刪帖機器人暫時停手了——只是代價比我預想的還大。」"
+        },
+        T0: {
+          future_self: "「你沒發那個暗號……接下來匿名水軍會把你的聯絡方式翻出來，自己小心。」",
+          alt_lover: "「你居然選擇護著那個外人記者，而不是聽我的話……」",
+          imposter: "「……居然沒發暗號自投羅網？好吧，算你反應快。」",
+          desperate_shifter: "「你不肯照做？那後面的麻煩你只能自己扛了。」",
+          guilty_insider: "「你選擇聯手私查而不是硬碰硬？也許這樣反而能保住隊友的信任。」"
+        }
+      }
+    }
   },
 
   /* ========================================================================
@@ -3548,114 +3937,113 @@ window.STORY_DATA = {
     identities: {
       future_self: [
         {
-          slip: "「……拜託了，這已經是我看著你倒下的第 {{attemptCount}} 次了，別再重演同樣的錯。」",
-          coverUp: "「訊號干擾，剛剛那行亂碼不用管。」"
+          slip: "「……別去，三年前 1209 我明明已經——」",
+          coverUp: "「沒事，剛剛訊號串線了。」"
         },
         {
-          slip: "「左手腕內側那道小時候燙傷的疤……算了，你現在還不會信。」",
-          coverUp: "「沒事，按錯發送了。」"
+          slip: "「時間快來不及了，如果那天凌晨沒有——」",
+          coverUp: "「亂碼，不用理會。」"
         }
       ],
       alt_lover: [
         {
-          slip: "「……{{playerName}}，別像三年前那場大雨一樣，又把我一個人留在原地。」",
-          coverUp: "「抱歉，剛才把備忘錄草稿誤貼過來了。」"
+          slip: "「你現在旁邊是不是還有人在看——」",
+          coverUp: "「抱歉，傳錯視窗了。」"
         },
         {
-          slip: "「你以前總說老街那家宵夜攤的湯太鹹，可我現在連它的招牌都找不到了。」",
-          coverUp: "「傳錯視窗了，請忽略。」"
+          slip: "「……別去，三年前 1209 我明明已經——」",
+          coverUp: "「沒事，按錯發送了。」"
         }
       ],
       imposter: [
         {
-          slip: "「本機生物憑證鏡像 46%……再撐兩天，我就能徹底取代這邊的空缺。」",
-          coverUp: "「系統測試字串外洩，不用理會。」"
+          slip: "「……再撐兩天，只要 1209 那個缺口一開——」",
+          coverUp: "「訊號干擾，剛剛那行無效。」"
         },
         {
-          slip: "「真羨慕你身邊還有人會擔心你——很快，那些聯絡人就會是我的了。」",
-          coverUp: "「剛才訊號串線了。」"
+          slip: "「你現在旁邊是不是還有人在看——」",
+          coverUp: "「系統誤發，請忽略。」"
         }
       ],
       desperate_shifter: [
         {
-          slip: "「對不起，真的對不起……但阿樂不能死，醫生說他撐不過這個禮拜了。」",
-          coverUp: "「……抱歉，剛剛發錯人了。別問。」"
+          slip: "「對不起……我真的查遍所有辦法了，如果這次不——」",
+          coverUp: "「……抱歉，剛剛發錯人了。」"
         },
         {
-          slip: "「只要 12 月 9 日凌晨有人替他站上舊防波堤，這一切就能換回來……」",
-          coverUp: "「訊號異常，剛剛那則訊息無效。」"
+          slip: "「……別去，三年前 1209 我明明已經——」",
+          coverUp: "「沒事，訊號異常。」"
         }
       ],
       guilty_insider: [
         {
-          slip: "「三年前 1209 那份保密協議我也簽了字……這三年我每天凌晨三點都在做惡夢。」",
-          coverUp: "「沒事，不用記下這句，專心看我給你的時間點。」"
+          slip: "「那份舊紀錄我藏了三年，如果天亮前還沒——」",
+          coverUp: "「誤觸語音轉文字，忽略就好。」"
         },
         {
-          slip: "「就算他們查到是我把北區舊檔案洩出來的，只要天亮前能見報就夠了。」",
-          coverUp: "「剛才不小心誤觸語音轉文字，忽略就好。」"
+          slip: "「你現在旁邊是不是還有人在看——」",
+          coverUp: "「剛才訊號跳線了。」"
         }
       ]
     },
     anomalyNpc: [
       {
-        slip: "「等等……我剛剛突然閃過一個念頭，怎麼覺得你去年冬天就已經不在這座城市了？」",
-        coverUp: "「哈哈哈我在打什麼鬼東西，剛熬夜腦袋當機，別理我！」"
+        slip: "「等等，剛才那一秒我怎麼覺得這間屋子——」",
+        coverUp: "「沒事，剛打錯字，別在意。」"
       },
       {
-        slip: "「奇怪，手機相簿裡我們那張合照的日期怎麼一直跳成 2023/12/09……」",
-        coverUp: "「喔沒事，是我看錯手機時間了。」"
+        slip: "「奇怪，我手機上的日期怎麼突然跳回——」",
+        coverUp: "「喔沒事，我看花眼了。」"
       }
     ]
   },
 
   day4ForcedCall: {
     future_self: {
-      callerLabel: "本機號碼",
+      callerLabel: "未知號碼",
       subtitles: [
-        "「……滋滋……別掛斷……聽我把這幾秒說完……」",
-        "「……這支手機的時鐘不是在向前走，是在倒數 12 月 9 日……」",
-        "「……記住，千萬別一個人撐到最後，你身邊必須有人拉住你……嘟——」"
+        "「[滋滋]……別信……[電流聲]……他們都在騙你……」",
+        "「……1209 的時鐘……[雜訊切斷]……千萬別一個人……」",
+        "「……滋……只剩三天……[長音中斷]……嘟——」"
       ],
-      hangupQuestion: "「為什麼掛我電話？你連自己的聲音都不敢聽了嗎？」"
+      hangupQuestion: "「為什麼掛我電話？」"
     },
     alt_lover: {
       callerLabel: "未知號碼",
       subtitles: [
-        "「……外面又在下雨了……這裡的街道跟三年前一樣安靜……」",
-        "「……我只是想再聽一次你接起電話時的呼吸聲，哪怕只有九秒……」",
-        "「……不要再靠近那些不屬於我們的人了，好不好……嘟——」"
+        "「[滋滋]……外面在下雨嗎……[雜訊切斷]……聽不清……」",
+        "「……三年前那晚……[電流聲]……別讓他們靠近你……」",
+        "「……滋滋……只剩這幾秒……[雜訊]……嘟——」"
       ],
-      hangupQuestion: "「為什麼掛我電話？我等了三年，你連九秒都不肯給我嗎？」"
+      hangupQuestion: "「為什麼掛我電話？」"
     },
     imposter: {
-      callerLabel: "本機號碼",
-      subtitles: [
-        "「……喂？……哈哈，聽筒裡的回音，跟你平常說話的聲紋幾乎完全一致呢……」",
-        "「……別緊張，我正在幫你預習明天該怎麼跟你的朋友們打招呼……」",
-        "「……繼續照我說的做，很快你就可以好好休息了……嘟——」"
-      ],
-      hangupQuestion: "「為什麼掛我電話？放心，你很快就會習慣這個聲音的。」"
-    },
-    desperate_shifter: {
       callerLabel: "未知號碼",
       subtitles: [
-        "「……滴滴……（微弱的心電監護儀聲與壓抑的啜泣）……」",
-        "「……對不起……我真的查遍所有辦法了，這是唯一能讓這場病停下來的機會……」",
-        "「……不要去問醫院的人，照我給你的座標走，求你了……嘟——」"
+        "「[滋滋]……（刻意壓低的哽咽哭腔）……別離開我……[雜訊]……」",
+        "「……求你……[電流切斷]……別再讓 1209 帶走你了……」",
+        "「……我一直在等……[雜訊覆蓋]……嘟——」"
       ],
-      hangupQuestion: "「為什麼掛我電話？別害怕，我沒有惡意，只是需要你配合一下。」"
+      hangupQuestion: "「為什麼掛我電話？你連這幾秒都不肯聽我說嗎？」"
+    },
+    desperate_shifter: {
+      callerLabel: "本機號碼",
+      subtitles: [
+        "「[滋滋]……（冰冷設備低頻電流聲）……節點偏移 0.4……[雜訊]……」",
+        "「……底層校驗中……[數據爆音]……別碰那份舊紀錄……」",
+        "「……座標同步倒數……[電流切斷]……嘟——」"
+      ],
+      hangupQuestion: "「為什麼掛我電話？」"
     },
     guilty_insider: {
       callerLabel: "未知號碼",
       subtitles: [
-        "「……嘶嘶……（急促翻動紙張與伺服器風扇聲）……聽著，他們開始掃描北區節點了……」",
-        "「……三年前 1209 那晚死的根本不只一個人，所有紀錄都被壓在舊檔案室裡……」",
-        "「……找一個你信得過的人把資料鏡像出去，我撐不了多久了……嘟——」"
+        "「[滋滋]……（急促呼吸與電流聲）……別信身邊那些……[雜訊]……」",
+        "「……1209 的東西快壓不住了……[電流切斷]……快點……」",
+        "「……滋滋……天亮前……[訊號遺失]……嘟——」"
       ],
-      hangupQuestion: "「為什麼掛我電話？時間不多了，我冒著被追蹤的風險才撥通這通語音！」"
-    }
-    ,
+      hangupQuestion: "「為什麼掛我電話？」"
+    },
     origin_00: {
       callerLabel: "ORIGIN_00 // 零點",
       subtitles: [
@@ -3959,6 +4347,210 @@ window.STORY_DATA = {
         label: "【獨自接替零點鎖定】由自己永留 03:00 成為新的守鐘人，換取現實世界所有人平安走進 12 月 10 日"
       }
     ]
+  }
+  ,
+
+  /* ==================== 高難度混淆網：高仿真假異常（人類烏龍）與裂縫竊聽反噬 (2.4) ==================== */
+  decoyBlunderPool: [
+    {
+      id: "decoy_calendar_mixup",
+      blunderMsg: "「欸，我們上次週二晚上一起去吃的那家拉麵店，你記得店名嗎？我剛想訂位一直搜不到。」",
+      probeLabel: "「等等，我這週二晚上根本沒跟你吃拉麵吧？你是不是記錯了？」",
+      probeReply: "「……啊？！靠，我剛翻了一下行事曆，那是上上週二跟另一個朋友去的，我這幾天累到日期全混在一起了，抱歉抱歉哈哈！」",
+      brushLabel: "「我也一時想不起來，晚點再查吧。」",
+      brushReply: "「行，那我等會再慢慢翻紀錄。」"
+    },
+    {
+      id: "decoy_old_photo_slip",
+      blunderMsg: "「剛在巷口拍到夕陽超美！順便跟你說一聲，昨天你借我的那把藍色雨傘我放你信箱了喔。」",
+      probeLabel: "「等一下，外面今天陰天哪來的夕陽？而且我也沒借你藍色雨傘啊？」",
+      probeReply: "「欸等等……我看一下相簿日期，靠這張是我去年秋天拍的圖我點錯了！而且雨傘是上次聚會另一位朋友的，我整個腦袋打結，真不好意思！」",
+      brushLabel: "「喔好，謝啦，我晚點去拿。」",
+      brushReply: "「嗯嗯，不會！」"
+    },
+    {
+      id: "decoy_wrong_person_story",
+      blunderMsg: "「對了，你前天不是說你把北區那家老咖啡館的會員卡弄丟了嗎？我剛幫你問老闆，他說沒撿到。」",
+      probeLabel: "「我前天沒去過北區老咖啡館，也沒辦過會員卡……你確定是我說的？」",
+      probeReply: "「咦？我翻一下聊天紀錄……天啊，是同事在群組講的，頭像顏色跟你太像了我直接記成你了！哈哈笑死，害你一頭霧水。」",
+      brushLabel: "「沒事，掉了就算了，謝謝你幫我問。」",
+      brushReply: "「小事啦，下次記得收好。」"
+    },
+    {
+      id: "decoy_midnight_typo",
+      blunderMsg: "「寶貝你今晚別太晚睡喔，記得關陽台窗戶——」",
+      probeLabel: "「……你剛剛叫我什麼？是不是傳錯人了？」",
+      probeReply: "「臥槽！！對不起對不起，剛剛半夢半醒輸入法自動聯想還點錯對話框，我原本是要回我表妹／家裡群組的，太社死了當沒看到！！」",
+      brushLabel: "「嗯，你也早點休息。」",
+      brushReply: "「好、好的，晚安！」"
+    },
+    {
+      id: "decoy_cafe_name_swap",
+      blunderMsg: "「我剛經過你以前最常去的那家『藍鯨書店』，發現它居然貼出頂讓公告了，好可惜。」",
+      probeLabel: "「『藍鯨書店』？我從來沒去過這家店吧，你記錯人了？」",
+      probeReply: "「啊對對對！你想去的是『白鯨咖啡』不是藍鯨書店，我路過看到兩個字差不多就自動腦補成同一家了，真服了我自己的記性。」",
+      brushLabel: "「真的假的，現在實體店都很難撐。」",
+      brushReply: "「是啊，改天有空再一起去逛逛別家。」"
+    },
+    {
+      id: "decoy_wrong_meeting_day",
+      blunderMsg: "「明天星期六早上九點我們約好的那個資料交接，我已經先幫你印好兩份了。」",
+      probeLabel: "「明天明明不是星期六，我們也沒約早上九點交接啊？」",
+      probeReply: "「……等等我看一下手機月曆。天哪我加班加到連今天星期幾都搞錯了！抱歉抱歉，我把下週的排程看成明天了！」",
+      brushLabel: "「好，辛苦你了，明天再看。」",
+      brushReply: "「嗯，沒問題！」"
+    }
+  ],
+
+  anomalyRealProbeReplies: [
+    "「……不對。我腦海裡這段記憶清晰得可怕，連當時空氣的味道跟你的表情我都記得清清楚楚，我不可能記錯。」",
+    "「別敷衍我……我剛才自己也嚇了一跳，可這段畫面就像刻在我腦子裡一樣真實，為什麼你一點印象都沒有？」"
+  ],
+
+  riftEavesdropEchoes: {
+    imposter: "「……呵呵，謝謝你昨晚為了安撫身邊的人，親口說出那麼多只有你才知道的私密細節。透過裂縫聽完之後，我連你說話的小習慣都學得更像了。」",
+    desperate_shifter: "「……昨晚的裂縫比我想像中開得更大。聽到你昨晚提起的那些日常行程，我更確定 12 月 9 日該怎麼把你帶到正確的位置了。」",
+    alt_lover: "「……昨晚你在裂縫另一頭安撫別人的聲音，我全都聽見了。沒關係，既然你還記得這麼多細節，那等 12 月 9 日到了，我會幫你把不屬於我們的雜音全都清掉。」"
+  }
+  ,
+
+  /* ==================== 8 套劇本 × 3 種隱藏指令本質矩陣 & 盲目違抗重罰庫 (2.5) ==================== */
+  arcDirectiveMatrix: {
+    // 指令本質標籤（絕不對玩家明示）：
+    // - "truth_rescue" : 真實救命／取證指令（聽從可避開災禍或取證；盲目違抗觸發即時重罰＋時間線震盪）
+    // - "active_bait"  : 主動誘餌陷阱（敵對身份主動叫你做某事／去某地；聽從中計 trapDepth+1 或 evidenceLost，拒絕保身）
+    // - "reverse_trap" : 反話心理陷阱（敵對身份刻意用可疑口吻叫你「別做某事」，誘導疑心玩家逆反踩雷！）
+    arc_bistro: {
+      burstDay: 3,
+      natureByIdentity: {
+        future_self: "truth_rescue",
+        guilty_insider: "truth_rescue",
+        alt_lover: "reverse_trap",
+        imposter: "reverse_trap",
+        desperate_shifter: "active_bait"
+      },
+      penaltyKey: "er_minor_injury"
+    },
+    arc_archive: {
+      burstDay: 3,
+      natureByIdentity: {
+        future_self: "truth_rescue",
+        guilty_insider: "truth_rescue",
+        imposter: "reverse_trap",
+        desperate_shifter: "reverse_trap",
+        alt_lover: "active_bait"
+      },
+      penaltyKey: "police_detained"
+    },
+    arc_ferry: {
+      burstDay: 3,
+      natureByIdentity: {
+        future_self: "truth_rescue",
+        guilty_insider: "truth_rescue",
+        desperate_shifter: "active_bait",
+        alt_lover: "reverse_trap",
+        imposter: "reverse_trap"
+      },
+      penaltyKey: "er_minor_injury"
+    },
+    arc_party: {
+      burstDay: 3,
+      natureByIdentity: {
+        future_self: "truth_rescue",
+        guilty_insider: "truth_rescue",
+        imposter: "reverse_trap",
+        alt_lover: "active_bait",
+        desperate_shifter: "reverse_trap"
+      },
+      penaltyKey: "ally_collateral_hit"
+    },
+    arc_midnight_parcel: {
+      burstDay: 2,
+      natureByIdentity: {
+        future_self: "truth_rescue",
+        guilty_insider: "truth_rescue",
+        imposter: "active_bait",
+        desperate_shifter: "reverse_trap",
+        alt_lover: "reverse_trap"
+      },
+      penaltyKey: "police_detained"
+    },
+    arc_bank_freeze: {
+      burstDay: 3,
+      natureByIdentity: {
+        future_self: "truth_rescue",
+        guilty_insider: "reverse_trap",
+        imposter: "active_bait",
+        desperate_shifter: "active_bait",
+        alt_lover: "reverse_trap"
+      },
+      penaltyKey: "phone_security_lock"
+    },
+    arc_blackout_2h: {
+      burstDay: 3,
+      natureByIdentity: {
+        future_self: "truth_rescue",
+        guilty_insider: "truth_rescue",
+        imposter: "active_bait",
+        desperate_shifter: "active_bait",
+        alt_lover: "active_bait"
+      },
+      penaltyKey: "er_minor_injury"
+    },
+    arc_group_hunt: {
+      burstDay: 4,
+      natureByIdentity: {
+        future_self: "truth_rescue",
+        guilty_insider: "truth_rescue",
+        imposter: "active_bait",
+        desperate_shifter: "active_bait",
+        alt_lover: "reverse_trap"
+      },
+      penaltyKey: "phone_security_lock"
+    }
+  },
+
+  blindDefiancePenalties: {
+    police_detained: {
+      id: "police_detained",
+      title: "突發扣查：滯留警署與保安室至凌晨",
+      modalBody: "你出於防備刻意違抗了 03:00 的警告，卻正好撞進現場突發的盤查與失控意外。\n\n管理處保安與警員將你連同現場物品一併帶回警署做筆錄，手機被要求關機暫時收管直到深夜 23:50 才獲准離開。\n\n【即時後果】你徹底錯失了今晚原本能自由查案或安撫盟友的夜間行動時間，且現實時間線產生劇烈震盪。",
+      stabilityDelta: -14,
+      anomalyDelta: 10,
+      forfeitNightQuota: true,
+      clueTitle: "【盲目違抗重罰】遭警署扣查錯失夜間行動",
+      clueText: "違抗該次指令後直接撞上真實災禍，你在警署／保安室被扣留做筆錄至凌晨，被迫放棄當晚的自由行動配額。"
+    },
+    er_minor_injury: {
+      id: "er_minor_injury",
+      title: "突發災禍：負傷送往聖安醫院急症室包紮",
+      modalBody: "你認定對方只是在耍花招而刻意反其道而行，結果當場遇上玻璃爆裂／高空墜物與人群推擠，閃避不及手臂割傷並輕微腦震盪。\n\n救護車將你送往聖安醫院急症室清創包紮並留院觀察到深夜，等你走出醫院時街頭早已空無一人。\n\n【即時後果】你因傷錯失了今晚寶貴的自由行動時間，時間線穩定度大幅下滑。",
+      stabilityDelta: -16,
+      anomalyDelta: 12,
+      forfeitNightQuota: true,
+      clueTitle: "【盲目違抗重罰】負傷送急症室錯失夜間行動",
+      clueText: "逆反踩雷導致你在現場受輕傷送往聖安醫院包紮至深夜，直接損失當晚的自由行動配額。"
+    },
+    phone_security_lock: {
+      id: "phone_security_lock",
+      title: "風控鎖機：手機通訊與金融模組遭強制凍結",
+      modalBody: "你的逆反操作瞬間觸發銀行反洗錢風控與電信異常安全協議——螢幕彈出紅色鎖定警告，通訊與外部連線模組被強制鎖死整整四個小時！\n\n直到接近凌晨三點鎖定才自動解除，你眼睜睜看著整個夜晚流逝，連一通聯絡盟友的電話都打不出去。\n\n【即時後果】手機暫時鎖定使你完全錯失今晚的夜間行動配額，並引發時間線震盪。",
+      stabilityDelta: -14,
+      anomalyDelta: 14,
+      forfeitNightQuota: true,
+      clueTitle: "【盲目違抗重罰】手機遭風控鎖定錯失夜間配額",
+      clueText: "違抗或踩中反話陷阱觸發強制風控鎖機，手機失去外部聯絡功能數小時，導致今晚無法執行任何夜間行動。"
+    },
+    ally_collateral_hit: {
+      id: "ally_collateral_hit",
+      title: "連鎖波及：身邊朋友遭牽連而整晚善後",
+      modalBody: "你刻意無視警告照原樣推進，結果突發混亂不僅波及現場，還連累身旁的朋友差點受傷並遺失重要物品。\n\n整個晚上你都在幫對方善後、跑醫院與反覆道歉，精疲力竭回到家時時鐘已經逼近凌晨兩點半。\n\n【即時後果】你錯失了今晚所有自由調查與拉攏盟友的時間，時間線也因強行碰撞出現劇烈震盪。",
+      stabilityDelta: -15,
+      anomalyDelta: 10,
+      forfeitNightQuota: true,
+      clueTitle: "【盲目違抗重罰】連累朋友整晚善後",
+      clueText: "盲目反抗導致現實意外波及身邊夥伴，整個夜晚耗費在善後處理上，錯失當晚的夜間單一行動配額。"
+    }
   }
 
 };
