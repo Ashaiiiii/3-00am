@@ -47,12 +47,18 @@
     };
   }
 
+  function isOfficialEndingId(eid) {
+    return Boolean(eid && Array.isArray(DATA.endings) && DATA.endings.some((e) => e.id === eid));
+  }
+
   function refreshOriginUnlockFlag(meta) {
     if (!meta) return;
     const codex = meta.contactCodex || {};
     const fullCount = ALL_IDENTITY_IDS.filter((id) => codex[id] === "full").length;
-    const endingCount = Array.isArray(meta.unlockedEndings) ? meta.unlockedEndings.length : 0;
-    if ((fullCount >= 3 || endingCount >= 4) && !meta.originRouteCompleted) {
+    const officialList = Array.isArray(meta.completedEndings)
+      ? meta.completedEndings.filter(isOfficialEndingId)
+      : [];
+    if ((fullCount >= 3 || officialList.length >= 4) && !meta.originRouteCompleted) {
       meta.originRouteReady = true;
     }
   }
@@ -62,11 +68,12 @@
       const raw = localStorage.getItem(LS_META_KEY) || localStorage.getItem(LEGACY_META_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        const unlocked = Array.isArray(parsed.unlockedEndings)
-          ? parsed.unlockedEndings
-          : (Array.isArray(parsed.completedEndings) ? parsed.completedEndings : []);
+        const rawCompleted = Array.isArray(parsed.completedEndings) ? parsed.completedEndings : [];
+        const rawUnlocked = Array.isArray(parsed.unlockedEndings) ? parsed.unlockedEndings : [];
+        const allSeen = Array.from(new Set([...rawCompleted, ...rawUnlocked]));
+        const officialCompleted = Array.from(new Set(allSeen.filter(isOfficialEndingId)));
         const codex = { ...createDefaultCodex(), ...(parsed.contactCodex || {}) };
-        return {
+        const meta = {
           attemptCount: typeof parsed.attemptCount === "number" ? parsed.attemptCount : DATA.meta.baseAttemptCount,
           lastEnding: parsed.lastEndingId || parsed.lastEnding || null,
           lastEndingId: parsed.lastEndingId || parsed.lastEnding || null,
@@ -75,13 +82,28 @@
           lastIdentity: parsed.lastIdentity || null,
           seenIdentities: Array.isArray(parsed.seenIdentities) ? parsed.seenIdentities : [],
           seenSubplots: Array.isArray(parsed.seenSubplots) ? parsed.seenSubplots : [],
-          completedEndings: unlocked.slice(),
-          unlockedEndings: unlocked.slice(),
+          completedEndings: officialCompleted,
+          unlockedEndings: allSeen,
           contactCodex: codex,
           originRouteReady: Boolean(parsed.originRouteReady),
           originRouteCompleted: Boolean(parsed.originRouteCompleted),
-          forceOriginNextRun: Boolean(parsed.forceOriginNextRun)
+          forceOriginNextRun: Boolean(parsed.forceOriginNextRun),
+          day6RetryCount: typeof parsed.day6RetryCount === "number" ? parsed.day6RetryCount : 0,
+          day6RetryMap: (parsed.day6RetryMap && typeof parsed.day6RetryMap === "object") ? parsed.day6RetryMap : {},
+          day6FailedSeeds: (parsed.day6FailedSeeds && typeof parsed.day6FailedSeeds === "object") ? parsed.day6FailedSeeds : {},
+          discoveredShards: Array.isArray(parsed.discoveredShards) ? parsed.discoveredShards : [],
+          unlockedStoryLocks: {
+            lockA: Boolean(parsed.unlockedStoryLocks && parsed.unlockedStoryLocks.lockA),
+            lockB: Boolean(parsed.unlockedStoryLocks && parsed.unlockedStoryLocks.lockB)
+          },
+          revelationMode: Boolean(parsed.revelationMode),
+          discoveredSins: (parsed.discoveredSins && typeof parsed.discoveredSins === "object") ? parsed.discoveredSins : {},
+          flowchartNodes: (parsed.flowchartNodes && typeof parsed.flowchartNodes === "object") ? parsed.flowchartNodes : {},
+          flowchartSnapshots: Array.isArray(parsed.flowchartSnapshots) ? parsed.flowchartSnapshots.slice(-20) : []
         };
+        if (meta.originRouteCompleted) meta.originRouteReady = false;
+        refreshOriginUnlockFlag(meta);
+        return meta;
       }
     } catch (_) {}
     return {
@@ -98,14 +120,34 @@
       contactCodex: createDefaultCodex(),
       originRouteReady: false,
       originRouteCompleted: false,
-      forceOriginNextRun: false
+      forceOriginNextRun: false,
+      day6RetryCount: 0,
+      day6RetryMap: {},
+      day6FailedSeeds: {},
+      discoveredShards: [],
+      unlockedStoryLocks: { lockA: false, lockB: false },
+      revelationMode: false,
+      discoveredSins: {},
+      flowchartNodes: {},
+      flowchartSnapshots: []
     };
   }
 
   function saveMeta(meta) {
-    try {
-      localStorage.setItem(LS_META_KEY, JSON.stringify(meta));
-    } catch (_) {}
+    if (!meta) return;
+    for (let attempt = 0; attempt < 25; attempt++) {
+      try {
+        localStorage.setItem(LS_META_KEY, JSON.stringify(meta));
+        return;
+      } catch (err) {
+        const isQuota = err && (err.name === "QuotaExceededError" || err.code === 22 || err.code === 1014);
+        if (isQuota && Array.isArray(meta.flowchartSnapshots) && meta.flowchartSnapshots.length > 0) {
+          meta.flowchartSnapshots.shift();
+          continue;
+        }
+        return;
+      }
+    }
   }
 
   let metaState = loadMeta();
@@ -118,11 +160,32 @@
   let cinemaCallback = null;
   let activeRetractTimers = [];
   let activeCallTimers = [];
+  let activeGhostDraftTimers = [];
+  let activeTemporalTimers = [];
+  let activeCollapseTimers = [];
+  let activeRevelationTimers = [];
+  let originRitualInterval = null;
+  let activeArchiveTab = "codex";
   let isIncomingCallActive = false;
 
   function clearAllRetractTimers() {
     activeRetractTimers.forEach((t) => clearTimeout(t));
     activeRetractTimers = [];
+    // 若閃現秘話已顯示但尚未撤回就切換視窗，立刻補完成撤回，避免洩露永久停留在對話裡
+    if (gameState && gameState.chats) {
+      let mutated = false;
+      Object.values(gameState.chats).forEach((chat) => {
+        (chat.messages || []).forEach((m) => {
+          if (m.flashSecret && !m.retracted) {
+            m.text = "對方已撤回一則訊息";
+            m.flashSecret = false;
+            m.retracted = true;
+            mutated = true;
+          }
+        });
+      });
+      if (mutated) saveGame();
+    }
   }
 
   function clearAllCallTimers() {
@@ -253,11 +316,21 @@
       return true;
     },
 
+    _resumeIfNeeded() {
+      if (!this.ctx) return Promise.resolve(false);
+      if (this.ctx.state === "running") return Promise.resolve(true);
+      try {
+        return this.ctx.resume()
+          .then(() => Boolean(this.ctx && this.ctx.state === "running"))
+          .catch(() => false);
+      } catch (_) {
+        return Promise.resolve(false);
+      }
+    },
+
     unlock() {
       if (!this._ensureContext()) return;
-      if (this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
-      }
+      const resumePromise = this._resumeIfNeeded();
       if (!this.unlocked) {
         // 播放 1 sample 靜音緩衝，確保 iOS / iPadOS Safari 與 Chrome 立刻解除靜音鎖
         try {
@@ -270,21 +343,36 @@
         } catch (_) {}
       }
       if (this.ambientMode !== "off" && this.enabled) {
-        this._applyAmbientState(this.ambientMode, gameState ? gameState.anomalyLevel : 25);
+        if (this.ctx.state === "running") {
+          this._applyAmbientState(this.ambientMode, gameState ? gameState.anomalyLevel : 25);
+        } else {
+          resumePromise.then((ok) => {
+            if (ok && this.ambientMode !== "off" && this.enabled) {
+              this._applyAmbientState(this.ambientMode, gameState ? gameState.anomalyLevel : 25);
+            }
+          });
+        }
       }
     },
 
     bindGlobalUnlock() {
+      // 輕量常駐恢復監聽：避免 iOS Safari 切換分頁或鎖屏後進入 "interrupted" 無法恢復
       const handler = () => {
-        this.unlock();
-        if (this.ctx && this.ctx.state === "running") {
-          ["pointerdown", "click", "touchstart", "keydown"].forEach((ev) => {
-            document.removeEventListener(ev, handler, true);
-          });
+        if (!this.ctx || this.ctx.state !== "running" || !this.unlocked) {
+          this.unlock();
         }
       };
       ["pointerdown", "click", "touchstart", "keydown"].forEach((ev) => {
-        document.addEventListener(ev, handler, true);
+        document.addEventListener(ev, handler, { capture: true, passive: true });
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden && this.enabled && this.ctx && this.ctx.state !== "running") {
+          this._resumeIfNeeded().then((ok) => {
+            if (ok && this.ambientMode !== "off" && this.enabled) {
+              this._applyAmbientState(this.ambientMode, gameState ? gameState.anomalyLevel : 25);
+            }
+          });
+        }
       });
     },
 
@@ -315,8 +403,10 @@
     playRingtone() {
       this.stopRingtone();
       if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
       const burst = () => {
         if (!this.enabled || !this.ctx) return;
+        this._resumeIfNeeded();
         const now = this.ctx.currentTime;
         [0, 0.24].forEach((offset) => {
           const osc1 = this.ctx.createOscillator();
@@ -355,6 +445,7 @@
     playCallStatic() {
       this.stopCallStatic();
       if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
       try {
         const bufferSize = this.ctx.sampleRate * 2;
         const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
@@ -390,6 +481,7 @@
     /* 開啟音效時的輕微確認音 */
     playConfirmPing() {
       if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const g = this.ctx.createGain();
@@ -408,7 +500,7 @@
     /* 1. 極輕微觸控／打字按鍵聲 */
     playTap() {
       if (!this.enabled || !this._ensureContext()) return;
-      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      this._resumeIfNeeded();
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -430,7 +522,7 @@
     /* 2. 真實手機日常訊息提示音（柔和雙音清脆叮咚） */
     playMsgNormal() {
       if (!this.enabled || !this._ensureContext()) return;
-      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      this._resumeIfNeeded();
       const now = this.ctx.currentTime;
       [
         { freq: 659.25, t: 0, dur: 0.22, vol: 0.085 },
@@ -472,7 +564,7 @@
       }
 
       if (!this.enabled || !this._ensureContext()) return;
-      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      this._resumeIfNeeded();
       const now = this.ctx.currentTime;
 
       // 低沉陰森金屬共振（三全音與微失諧泛音）
@@ -532,7 +624,7 @@
     /* 4. 數位雜訊爆音 + 低頻悶響（同步 RGB 色差抖動） */
     playGlitch(duration = 0.24) {
       if (!this.enabled || !this._ensureContext()) return;
-      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      this._resumeIfNeeded();
       const now = this.ctx.currentTime;
 
       // 短促數位雜訊
@@ -559,7 +651,7 @@
     /* 5. 低沉逼真「咚—咚」心跳聲（支援單次或依張力持續加速循環） */
     playHeartbeat(intensity = 0.65, loop = false) {
       if (!this.enabled || !this._ensureContext()) return;
-      if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
+      this._resumeIfNeeded();
 
       const clamped = clamp(intensity, 0.25, 1.0);
       const triggerOnce = () => {
@@ -696,8 +788,15 @@
 
     setAmbient(mode, anomalyLevel = 30) {
       this.ambientMode = mode;
-      if (!this.enabled) return;
-      if (!this.ctx || this.ctx.state !== "running") return;
+      if (!this.enabled || !this.ctx) return;
+      if (this.ctx.state !== "running") {
+        this._resumeIfNeeded().then((ok) => {
+          if (ok && this.enabled && this.ambientMode === mode) {
+            this._applyAmbientState(mode, anomalyLevel);
+          }
+        });
+        return;
+      }
       this._applyAmbientState(mode, anomalyLevel);
     },
 
@@ -707,6 +806,52 @@
 
     stopDrone() {
       this.setAmbient("off");
+    },
+
+    /* 紅色故事鎖碎裂清脆聲（高頻玻璃噪音＋錯落晶體泛音） */
+    playGlassShatter() {
+      if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
+      const now = this.ctx.currentTime;
+      this._burstNoise(0.22, 3400, 0.14);
+      const freqs = [2420, 3160, 3890, 2940, 4420];
+      freqs.forEach((f, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const t0 = now + idx * 0.024;
+        osc.type = idx % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(f, t0);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.72, t0 + 0.34);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.075 / (1 + idx * 0.15), t0 + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.36);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + 0.38);
+      });
+    },
+
+    /* 03:01 真結局：破曉溫暖大九和弦（C4-E4-G4-B4-D5 漸次明亮共鳴） */
+    playDawnChord() {
+      if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
+      const now = this.ctx.currentTime;
+      const notes = [261.63, 329.63, 392.0, 493.88, 587.33];
+      notes.forEach((freq, idx) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        const t0 = now + idx * 0.11;
+        osc.type = idx % 2 === 0 ? "sine" : "triangle";
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(0.068 / (1 + idx * 0.12), t0 + 0.28);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.4);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(t0);
+        osc.stop(t0 + 2.45);
+      });
     }
   };
 
@@ -714,6 +859,61 @@
      4. 真實相片路徑解析器 + 恐怖濾鏡疊加（棄用幾何火柴人 Canvas）
      ======================================================================== */
   const PhotoAssets = {
+    ALL_PRELOAD_NAMES: [
+      "daily_coffee",
+      "childhood_photo",
+      "sleeping_photo",
+      "idcard_orig",
+      "idcard_mutated",
+      "death_cert",
+      "wedding_orig",
+      "wedding_mutated",
+      "subway_orig",
+      "subway_mutated",
+      "hospital_corridor",
+      "archive_1209",
+      "elevator_dark",
+      "pier_rain",
+      "stalker_street"
+    ],
+    _preloadedStarted: false,
+
+    preloadAll() {
+      if (this._preloadedStarted) return;
+      this._preloadedStarted = true;
+      const queue = this.ALL_PRELOAD_NAMES.slice();
+      let activeCount = 0;
+      const maxConcurrent = 2;
+
+      const pump = () => {
+        while (activeCount < maxConcurrent && queue.length > 0) {
+          const name = queue.shift();
+          activeCount += 1;
+          let img = new Image();
+          img.decoding = "async";
+          const cleanup = () => {
+            if (img) {
+              img.onload = null;
+              img.onerror = null;
+              img = null;
+            }
+            activeCount -= 1;
+            pump();
+          };
+          img.onload = cleanup;
+          img.onerror = cleanup;
+          img.src = `images/${name}.jpg`;
+        }
+      };
+
+      const start = () => pump();
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(start, { timeout: 1500 });
+      } else {
+        setTimeout(start, 600);
+      }
+    },
+
     getBaseName(photo) {
       if (!photo) return "daily_coffee";
       const mutated = Boolean(photo.mutated);
@@ -1091,6 +1291,14 @@
       skipNightActionReason: "",
       arcDirectiveAuditLog: [],
       silentMutated: false,
+      seedId: `seed_${Date.now()}_${truth.contactIdentity}_${truth.storyArc}`,
+      tamperedNotes: {},
+      usedTemporalCodes: [],
+      originRitual: null,
+      revelationMode: Boolean(playerConfig.revelationMode && canUseRevelationMode()),
+      revelationShownKeys: {},
+      storyLockTriggered: {},
+      activeStoryLock: null,
       flags: {
         day1NormalReplied: false,
         day1PhotoAdded: false,
@@ -1127,7 +1335,12 @@
         day6GuessedIntent: null,
         misjudgedInsiderAsImposter: false,
         antiRefreshTriggered: false,
-        acceptedDay3Date: true
+        acceptedDay3Date: true,
+        ghostDraftShown: false,
+        arcObeyedDirective: null,
+        temporalCodeAdvantage: false,
+        temporalFullCodeUsed: false,
+        slCaughtSent: false
       },
       npcs: npcStates,
       usedEvents: [],
@@ -1233,6 +1446,7 @@
       state.currentTime = latest;
     }
     if (state.player) state.player.gender = "male";
+    if (!state.flags || typeof state.flags !== "object") state.flags = {};
     if (!state.npcs) state.npcs = {};
     ALL_NPC_IDS.forEach((id) => {
       if (!state.npcs[id]) state.npcs[id] = { ...DATA.npcs[id].initialStats };
@@ -1244,31 +1458,55 @@
       }
       if (!Array.isArray(state.chats[id].optionQueue)) state.chats[id].optionQueue = [];
     });
-    if (state.truth && state.truth.npcDailySelection) {
+    if (state.chats.collapse_room && !Array.isArray(state.chats.collapse_room.optionQueue)) {
+      state.chats.collapse_room.optionQueue = [];
+    }
+    if (state.truth) {
+      if (!state.truth.storyArc || !DATA.storyArcs[state.truth.storyArc]) {
+        state.truth.storyArc = "arc_bistro";
+      }
+      if (!state.truth.npcDailySelection || typeof state.truth.npcDailySelection !== "object") {
+        state.truth.npcDailySelection = {};
+      }
       ALL_NPC_IDS.forEach((id) => {
         if (!state.truth.npcDailySelection[id]) {
           state.truth.npcDailySelection[id] = { day1: 0, day2: 0, day4: 0 };
         }
       });
+      if (!Array.isArray(state.truth.anchorAnomalies)) {
+        const shuf = DATA.anchorAnomalyPool.map((a) => a.id).sort(() => Math.random() - 0.5);
+        state.truth.anchorAnomalies = [shuf[0], shuf[1]];
+      }
+      const nonAnchors = ALL_NPC_IDS.filter((id) => id !== state.truth.anomalyNPC);
+      if (!Array.isArray(state.truth.decoyNPCs) || state.truth.decoyNPCs.length === 0) {
+        state.truth.decoyNPCs = nonAnchors.slice(0, 2);
+      }
+      if (!Array.isArray(state.truth.decoyBlunderIds) || state.truth.decoyBlunderIds.length === 0) {
+        state.truth.decoyBlunderIds = (DATA.decoyBlunderPool || []).map((b) => b.id).slice(0, 2);
+      }
+      if (state.truth.retractSlipDay !== 3 && state.truth.retractSlipDay !== 4) {
+        state.truth.retractSlipDay = 3;
+      }
+      if (!state.truth.redHerring) {
+        state.truth.redHerring = { npcId: nonAnchors[0] || "zhou_yuan", herringId: DATA.redHerringPool[0].id, day: 2 };
+      }
+      if (!state.truth.day5StormId) {
+        state.truth.day5StormId = DATA.day5SocialStormPool[0].id;
+      }
     }
-    if (state.truth && !Array.isArray(state.truth.anchorAnomalies)) {
-      const shuf = DATA.anchorAnomalyPool.map((a) => a.id).sort(() => Math.random() - 0.5);
-      state.truth.anchorAnomalies = [shuf[0], shuf[1]];
+    if (!state.unreadBadges || typeof state.unreadBadges !== "object") {
+      state.unreadBadges = {};
     }
-    if (state.truth && !state.truth.redHerring) {
-      const nonA = ["lin_zhixia", "zhou_yuan", "xu_jiayan"].filter((id) => id !== state.truth.anomalyNPC);
-      state.truth.redHerring = { npcId: nonA[0], herringId: DATA.redHerringPool[0].id, day: 2 };
+    if (typeof state.unreadBadges.news === "number") {
+      state.unreadBadges.feed = (state.unreadBadges.feed || 0) + (state.unreadBadges.news || 0);
+      delete state.unreadBadges.news;
     }
-    if (state.truth && !state.truth.storyArc) {
-      state.truth.storyArc = "arc_bistro";
-    }
-    if (state.truth && !state.truth.npcDailySelection) {
-      state.truth.npcDailySelection = {
-        lin_zhixia: { day1: 0, day2: 0, day4: 0 },
-        zhou_yuan: { day1: 0, day2: 0, day4: 0 },
-        xu_jiayan: { day1: 0, day2: 0, day4: 0 }
-      };
-    }
+    ["messages", "gallery", "feed", "finance", "notes", "anomaly"].forEach((k) => {
+      if (typeof state.unreadBadges[k] !== "number" || Number.isNaN(state.unreadBadges[k])) {
+        state.unreadBadges[k] = 0;
+      }
+    });
+    if (typeof state.silentMutated !== "boolean") state.silentMutated = false;
     if (!state.anomalyStatus) state.anomalyStatus = "ignored";
     if (typeof state.trapDepth !== "number") state.trapDepth = 0;
     if (typeof state.evidenceLost !== "boolean") state.evidenceLost = false;
@@ -1291,16 +1529,29 @@
     if (typeof state.skipNextNightAction !== "boolean") state.skipNextNightAction = false;
     if (typeof state.skipNightActionReason !== "string") state.skipNightActionReason = "";
     if (!Array.isArray(state.arcDirectiveAuditLog)) state.arcDirectiveAuditLog = [];
-    if (state.flags && typeof state.flags.day4CallDone !== "boolean") state.flags.day4CallDone = false;
+    if (typeof state.flags.day4CallDone !== "boolean") state.flags.day4CallDone = false;
     if (typeof state.truthPartiallySolved !== "boolean") state.truthPartiallySolved = false;
-    if (state.flags && typeof state.flags.day5NightActionDone !== "boolean") state.flags.day5NightActionDone = false;
-    if (state.flags && !Array.isArray(state.flags.day1ActiveNpcs)) state.flags.day1ActiveNpcs = ALL_NPC_IDS.slice();
-    if (state.flags && typeof state.flags.day6ConfessCount !== "number") state.flags.day6ConfessCount = state.flags.day6Confessed ? 1 : 0;
+    if (typeof state.flags.day5NightActionDone !== "boolean") state.flags.day5NightActionDone = false;
+    if (!Array.isArray(state.flags.day1ActiveNpcs)) state.flags.day1ActiveNpcs = ALL_NPC_IDS.slice();
+    if (!Array.isArray(state.flags.day2ActiveNpcs)) state.flags.day2ActiveNpcs = ALL_NPC_IDS.slice();
+    if (typeof state.flags.day6ConfessCount !== "number") state.flags.day6ConfessCount = state.flags.day6Confessed ? 1 : 0;
+    if (typeof state.seedId !== "string") {
+      state.seedId = `seed_${state.truth ? state.truth.contactIdentity : "run"}_${state.truth ? state.truth.storyArc : "arc"}`;
+    }
+    if (!state.tamperedNotes || typeof state.tamperedNotes !== "object") state.tamperedNotes = {};
+    if (!Array.isArray(state.usedTemporalCodes)) state.usedTemporalCodes = [];
+    if (typeof state.originRitual === "undefined") state.originRitual = null;
+    if (typeof state.revelationMode !== "boolean") state.revelationMode = false;
+    if (!state.revelationShownKeys || typeof state.revelationShownKeys !== "object") state.revelationShownKeys = {};
+    if (!state.storyLockTriggered || typeof state.storyLockTriggered !== "object") state.storyLockTriggered = {};
+    if (typeof state.activeStoryLock === "undefined") state.activeStoryLock = null;
+    if (typeof state.flags.ghostDraftShown !== "boolean") state.flags.ghostDraftShown = false;
+    if (typeof state.flags.arcObeyedDirective === "undefined") state.flags.arcObeyedDirective = null;
+    if (typeof state.flags.temporalCodeAdvantage !== "boolean") state.flags.temporalCodeAdvantage = false;
+    if (typeof state.flags.temporalFullCodeUsed !== "boolean") state.flags.temporalFullCodeUsed = false;
+    if (typeof state.flags.slCaughtSent !== "boolean") state.flags.slCaughtSent = false;
     if (!Array.isArray(state.usedSubplots)) state.usedSubplots = [];
     if (!Array.isArray(state.cinemaShownLog)) state.cinemaShownLog = [];
-    if (state.truth && !state.truth.day5StormId) {
-      state.truth.day5StormId = DATA.day5SocialStormPool[0].id;
-    }
     if (Array.isArray(state.photos)) {
       state.photos.forEach((p) => {
         delete p.loadFailed;
@@ -1359,6 +1610,28 @@
     if (!Array.isArray(s.activeAllies)) s.activeAllies = [];
     if (!Array.isArray(s.activeRealityChips)) s.activeRealityChips = [];
     if (!Array.isArray(s.awakenedAllies)) s.awakenedAllies = [];
+    if (!s.seedId) s.seedId = `seed_${s.truth ? s.truth.contactIdentity : "run"}_${s.truth ? s.truth.storyArc : "arc"}`;
+    if (!s.tamperedNotes || typeof s.tamperedNotes !== "object") s.tamperedNotes = {};
+    if (!Array.isArray(s.usedTemporalCodes)) s.usedTemporalCodes = [];
+    if (!s.revelationShownKeys || typeof s.revelationShownKeys !== "object") s.revelationShownKeys = {};
+    if (!s.storyLockTriggered || typeof s.storyLockTriggered !== "object") s.storyLockTriggered = {};
+    if (typeof s.revelationMode !== "boolean") s.revelationMode = false;
+
+    if (s.isOriginRoute && s.day === 6 && s.phase === "night" && (!s.chats || !s.chats.collapse_room)) {
+      if (!s.chats) s.chats = {};
+      s.chats.collapse_room = {
+        id: "collapse_room",
+        unread: 1,
+        messages: [],
+        pendingOptions: [],
+        optionQueue: [],
+        stage: "ready",
+        cascadeIndex: 0
+      };
+    }
+    if (s.isOriginRoute && s.day === 7 && s.phase !== "ending" && !s.originRitual) {
+      s.originRitual = { secondsLeft: 30, step1Name: false, step2Photo: false, step3Code: false, step3ArchitectConfirm: false };
+    }
 
     return s;
   }
@@ -1446,13 +1719,12 @@
       btn.classList.toggle("app-locked", shouldDim);
     });
 
-    // 03:00 App 圖示防呆：已解鎖或 day >= 2 或處於 03:00 階段即永久顯示（僅破曉結局隱藏）
+    // 03:00 App 圖示防呆：已解鎖或 day >= 2 永久顯示（Day 1 凌晨尚未安裝，破曉結局隱藏）
     const show0300Icon = gameState.phase === "ending"
       ? Boolean(gameState.anomalyAppUnlocked)
-      : Boolean(gameState.anomalyAppUnlocked || gameState.app0300Unlocked || gameState.day >= 2 || isNightPhase(gameState));
+      : Boolean(gameState.anomalyAppUnlocked || gameState.app0300Unlocked || gameState.day >= 2);
     if (show0300Icon && gameState.phase !== "ending") {
       gameState.anomalyAppUnlocked = true;
-    gameState.app0300Unlocked = true;
       gameState.app0300Unlocked = true;
     }
     $("app-icon-0300").classList.toggle("hidden", !show0300Icon);
@@ -1465,14 +1737,17 @@
     }
 
     // 側邊控制台標籤同步
-    $("console-attempt-text").textContent = `ATTEMPT #${metaState.attemptCount}`;
+    $("console-attempt-text").textContent = gameState.isOriginRoute
+      ? "ATTEMPT #00 // OVERRIDE"
+      : `ATTEMPT #${metaState.attemptCount}`;
     $("label-view-mode").textContent = gameState.viewMode === "cinema" ? "電影模式" : "第一人稱";
     $("home-mode-pill").textContent = gameState.viewMode === "cinema" ? "電影模式" : "第一人稱";
   }
 
   function showScreen(screenId) {
-    if (screenId !== "app-messages") {
+    if (screenId !== "app-container") {
       clearAllRetractTimers();
+      clearAllPhaseTimers({ keepRitual: true });
     }
     document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
     const target = $(screenId);
@@ -1484,6 +1759,7 @@
     if (screenId === "screen-home") {
       renderHome();
     }
+    syncOriginRitualBar();
   }
 
   function openApp(appName) {
@@ -1818,6 +2094,8 @@
   }
 
   function renderMessagesList() {
+    clearAllRetractTimers();
+    clearAllPhaseTimers({ keepRitual: true });
     $("msg-list-view").classList.add("active");
     $("msg-chat-view").classList.remove("active");
     currentChatId = null;
@@ -1829,6 +2107,28 @@
 
     const totalUnread = Object.values(gameState.chats).reduce((s, c) => s + (c.unread || 0), 0);
     $("msg-total-unread").textContent = totalUnread > 0 ? `${totalUnread} 則未讀` : "";
+
+    if (gameState.isOriginRoute && gameState.chats.collapse_room) {
+      const cChat = gameState.chats.collapse_room;
+      const cLast = cChat.messages[cChat.messages.length - 1];
+      const crCfg = DATA.originCollapseRoom || {};
+      const cItem = document.createElement("button");
+      cItem.type = "button";
+      cItem.className = "contact-item contact-collapse";
+      cItem.innerHTML = `
+        <span class="contact-avatar">00</span>
+        <span class="contact-body">
+          <span class="contact-top">
+            <span class="contact-name">${crCfg.roomTitle || "[03:00_COLLAPSE_ROOM]"}</span>
+            <span class="contact-time">${cLast ? cLast.time : "03:00"}</span>
+          </span>
+          <span class="contact-preview">${cLast ? cLast.text : "所有頻道正在強行坍縮匯流・點擊進入"}</span>
+        </span>
+        ${cChat.unread > 0 ? `<span class="contact-unread">${cChat.unread}</span>` : ""}
+      `;
+      cItem.addEventListener("click", () => openChatRoom("collapse_room"));
+      pinnedBox.appendChild(cItem);
+    }
 
     // 置頂未知聯絡人
     const uChat = gameState.chats.unknown;
@@ -1957,8 +2257,76 @@
     activeRetractTimers.push(t1);
   }
 
+  function triggerCollapseRoomCascade() {
+    if (!gameState || !gameState.chats || !gameState.chats.collapse_room) return;
+    const chat = gameState.chats.collapse_room;
+    const list = (DATA.originCollapseRoom && DATA.originCollapseRoom.messages) || [];
+    if (!list.length) return;
+    if (chat.stage === "done") return;
+
+    chat.stage = "streaming";
+    let idx = typeof chat.cascadeIndex === "number" ? chat.cascadeIndex : 0;
+
+    const enqueueEndChoices = () => {
+      chat.stage = "done";
+      const ns6 = DATA.originRoute && DATA.originRoute.nightScripts && DATA.originRoute.nightScripts[6];
+      if (ns6 && ns6.deepChoices && chat.pendingOptions.length === 0) {
+        enqueueChatOptions("collapse_room", ns6.deepChoices.map((c) => ({
+          id: c.id,
+          label: c.label,
+          playerText: c.label,
+          replyText: c.reply,
+          kind: "origin_d6_deep",
+          isFormal: true
+        })), { replace: true });
+      }
+      saveGame();
+    };
+
+    if (idx >= list.length) {
+      enqueueEndChoices();
+      return;
+    }
+
+    const pushStep = () => {
+      if (!gameState || currentChatId !== "collapse_room") return;
+      const item = list[idx];
+      if (!item) {
+        enqueueEndChoices();
+        return;
+      }
+      chat.messages.push({
+        id: "cr_" + idx,
+        sender: item.tone === "sys" ? "system" : "incoming",
+        speakerId: item.speakerId,
+        speakerName: item.speakerName,
+        speakerTag: item.speakerTag,
+        tone: item.tone,
+        text: fmt(item.text),
+        time: "03:00"
+      });
+      chat.cascadeIndex = idx + 1;
+      idx += 1;
+      if (item.tone === "origin" || item.tone === "shadow") SoundEngine.playMsgUnknown();
+      else SoundEngine.playMsgNormal();
+      renderChatMessages("collapse_room");
+      saveGame();
+
+      if (idx >= list.length) {
+        enqueueEndChoices();
+      } else {
+        const t = setTimeout(pushStep, 900);
+        activeCollapseTimers.push(t);
+      }
+    };
+
+    const tStart = setTimeout(pushStep, idx === 0 ? 450 : 600);
+    activeCollapseTimers.push(tStart);
+  }
+
   function openChatRoom(chatId) {
     clearAllRetractTimers();
+    clearAllPhaseTimers({ keepRitual: true });
     SoundEngine.playTypingTick();
     currentChatId = chatId;
     const chat = gameState.chats[chatId];
@@ -1970,10 +2338,16 @@
     $("msg-chat-view").classList.add("active");
 
     const isUnknown = chatId === "unknown";
-    $("chat-contact-name").textContent = isUnknown ? "未知聯絡人（無號碼）" : DATA.npcs[chatId].name;
-    $("chat-contact-status").textContent = isUnknown
-      ? (gameState.phase === "night" ? "03:00 連線中・無法封鎖" : "離線・無法查詢來源")
-      : (DATA.npcs[chatId].role);
+    const isCollapse = chatId === "collapse_room";
+    const crCfg = DATA.originCollapseRoom || {};
+    $("chat-contact-name").textContent = isCollapse
+      ? (crCfg.roomTitle || "[03:00_COLLAPSE_ROOM]")
+      : (isUnknown ? "未知聯絡人（無號碼）" : DATA.npcs[chatId].name);
+    $("chat-contact-status").textContent = isCollapse
+      ? (crCfg.roomSubtitle || "多線訊號坍塌連線・不可退出")
+      : (isUnknown
+        ? (isNightPhase(gameState) ? "03:00 連線中・無法封鎖" : "離線・無法查詢來源")
+        : DATA.npcs[chatId].role);
 
     const qBar = $("chat-question-bar");
     if (isUnknown && gameState.phase === "night" && gameState.day <= 6) {
@@ -1985,7 +2359,14 @@
     }
 
     $("btn-chat-profile").onclick = () => {
-      if (isUnknown) {
+      if (isCollapse) {
+        showSysModal({
+          title: crCfg.roomTitle || "[03:00_COLLAPSE_ROOM]",
+          body: "ORIGIN_00・沈序強制合併的跨時間線崩壞討論串。\n所有 03:00 殘影頻道與六位現實聯絡人正在同一空間直面三年前 03:00–03:18 的真相。",
+          danger: true,
+          buttons: [{ label: "關閉" }]
+        });
+      } else if (isUnknown) {
         showSysModal({
           title: "未知聯絡人",
           body: "無電信商註冊號碼、無法封鎖、無法刪除對話紀錄。\n系統僅標記：來源時間軸不明。",
@@ -2005,6 +2386,13 @@
     renderChatMessages(chatId);
     renderChatOptions(chatId);
     maybeTriggerRetractSlip(chatId);
+
+    if (isCollapse) {
+      triggerCollapseRoomCascade();
+    } else if (!isUnknown) {
+      maybePlayGhostDraft(chatId);
+      maybePlayRevelationDraft(chatId);
+    }
 
     if (isUnknown && gameState.silentMutated && !gameState.flags.discoveredMandela) {
       const box = $("chat-messages");
@@ -2033,7 +2421,7 @@
     box.innerHTML = "";
     chat.messages.forEach((m) => {
       const row = document.createElement("div");
-      row.className = `msg-row ${m.sender}`;
+      row.className = `msg-row ${m.sender}` + (m.speakerName ? " collapse-item" : "");
       if (m.photoId) {
         const photo = gameState.photos.find((p) => p.id === m.photoId);
         if (photo) {
@@ -2064,9 +2452,31 @@
           row.appendChild(cardBtn);
         }
       } else {
+        if (m.speakerName) {
+          const spHead = document.createElement("div");
+          spHead.className = `msg-speaker-head tone-${m.tone || "ally"}`;
+          const spName = document.createElement("span");
+          spName.textContent = m.speakerName;
+          spHead.appendChild(spName);
+          if (m.speakerTag) {
+            const spTag = document.createElement("span");
+            spTag.className = "msg-speaker-tag";
+            spTag.textContent = m.speakerTag;
+            spHead.appendChild(spTag);
+          }
+          row.appendChild(spHead);
+        }
         const bubbleCls = "msg-bubble" + (m.recalled ? " msg-recalled" : "") + (m.altered ? " msg-altered" : "") + (m.flashSecret ? " flash-secret" : "") + (m.retracted ? " retracted-msg" : "");
-        row.innerHTML = `<div class="${bubbleCls}"></div>`;
-        row.querySelector(".msg-bubble").textContent = m.text;
+        const bubbleEl = document.createElement("div");
+        bubbleEl.className = bubbleCls;
+        bubbleEl.textContent = m.text;
+        row.appendChild(bubbleEl);
+        if (m.revelationShadow) {
+          const revEl = document.createElement("div");
+          revEl.className = "msg-revelation-shadow";
+          revEl.textContent = m.revelationShadow;
+          row.appendChild(revEl);
+        }
       }
 
       if (m.sender === "incoming" || m.sender === "outgoing") {
@@ -2142,7 +2552,7 @@
       syncGameClock(nextTime);
       pushMessage(chatId, { sender: senderType, text: fmt(text), time: gameState.currentTime });
       if (glitch) triggerGlitchBurst(false);
-      else if (chatId === "unknown") SoundEngine.playMsgUnknown();
+      else if (chatId === "unknown" || chatId === "collapse_room") SoundEngine.playMsgUnknown();
       else SoundEngine.playMsgNormal();
       if (currentChatId === chatId) renderChatMessages(chatId);
       saveGame();
@@ -2154,7 +2564,9 @@
       return;
     }
 
-    $("typing-sender-name").textContent = chatId === "unknown" ? "未知聯絡人正在輸入" : `${DATA.npcs[chatId].name} 正在輸入`;
+    $("typing-sender-name").textContent = chatId === "collapse_room"
+      ? "ORIGIN_00・沈序 正在輸入"
+      : (chatId === "unknown" ? "未知聯絡人正在輸入" : `${DATA.npcs[chatId].name} 正在輸入`);
     indicator.classList.remove("hidden");
 
     if (suspense) {
@@ -2202,6 +2614,9 @@
     if (eff.flags) {
       Object.assign(gameState.flags, eff.flags);
     }
+    if (gameState.anomalyLevel >= 65) {
+      maybeSilentTamperNote();
+    }
     updateThemeAndStatus();
   }
 
@@ -2243,6 +2658,7 @@
   }
 
   function handleChatOptionClick(chatId, opt) {
+    clearAllPhaseTimers({ keepRitual: true });
     SoundEngine.playTypingTick();
     const chat = gameState.chats[chatId];
 
@@ -2441,7 +2857,7 @@
     if (opt.kind === "day6_stage1_probe") {
       const conf = DATA.day6Confrontation;
       const realId = gameState.truth.contactIdentity;
-      const isHit = opt.probe.hitsIdentities.includes(realId);
+      const isHit = opt.probe.hitsIdentities.includes(realId) || Boolean(gameState.flags && gameState.flags.temporalFullCodeUsed);
       gameState.flags.day6ProbeId = opt.probe.id;
       gameState.flags.day6ProbeHit = isHit;
 
@@ -2464,9 +2880,25 @@
 
     if (opt.kind === "day6_stage2_source") {
       const conf = DATA.day6Confrontation;
+      const realId = gameState.truth.contactIdentity;
+      const truthAns = conf.truthAnswerMap && conf.truthAnswerMap[realId];
       gameState.flags.day6GuessedSource = opt.sourceId;
-      pushMessage("unknown", { sender: "system", text: "// 階段二（盲測指認）：接著鎖定對方的真正目的（7 選 1）" });
-      enqueueChatOptions("unknown", conf.intentOptions.map((it) => ({
+      let intentList = conf.intentOptions.slice();
+      if (gameState.flags && gameState.flags.temporalCodeAdvantage && truthAns) {
+        const pruneLimit = gameState.flags.temporalFullCodeUsed ? 3 : 2;
+        let pruned = 0;
+        intentList = intentList.filter((it) => {
+          if (it.id === truthAns.intent) return true;
+          if (realId === "guilty_insider" && it.id === "int_overwrite_id") return true;
+          if (pruned < pruneLimit) {
+            pruned += 1;
+            return false;
+          }
+          return true;
+        });
+      }
+      pushMessage("unknown", { sender: "system", text: `// 階段二（盲測指認）：接著鎖定對方的真正目的（${intentList.length} 選 1）` });
+      enqueueChatOptions("unknown", intentList.map((it) => ({
         id: it.id,
         label: it.label,
         playerText: `「而你這七天聯繫我的真正目的，是：${it.label}。」`,
@@ -2507,14 +2939,14 @@
         qBar.classList.add("quota-used");
         $("question-quota-count").textContent = "0 / 1";
       }
-      sendDelayedIncoming("unknown", opt.replyText, { suspense: true }, () => {
+      sendDelayedIncoming(chatId, opt.replyText, { suspense: true }, () => {
         SoundEngine.stopHeartbeat();
-        pushMessage("unknown", { sender: "system", text: DATA.originRoute.nightScripts[6].disconnectNotice });
-        addClue("clue_origin_d6_talk", "Day 6 零點最終對談", "零號守鐘人已徹底敞開緩衝通道。2026/12/09 03:00，在終端機決定是否與覺醒盟友內外同步拆解協議。");
+        pushMessage(chatId, { sender: "system", text: DATA.originRoute.nightScripts[6].disconnectNotice });
+        addClue("clue_origin_d6_talk", "Day 6 零點最終對談", "零號守鐘人沈序已徹底敞開緩衝通道。2026/12/09 03:00，備妥沈序真名、GATE-09 座標與全碼 470918 內外同步拆解協議。");
         gameState.canAdvance = true;
         gameState.advanceLabel = "最終對談完畢，迎接 2026/12/09 03:00 零點收束";
         gameState.objectiveText = "返回桌面，進入 Day 7 零點終局。";
-        if (currentChatId === "unknown") renderChatMessages("unknown");
+        if (currentChatId === chatId) renderChatMessages(chatId);
         renderHome();
         saveGame();
       });
@@ -2579,6 +3011,11 @@
       } else {
         gameState.truthSolved = false;
         gameState.truthPartiallySolved = false;
+        if (!metaState.day6FailedSeeds || typeof metaState.day6FailedSeeds !== "object") metaState.day6FailedSeeds = {};
+        if (gameState.seedId) {
+          metaState.day6FailedSeeds[gameState.seedId] = (metaState.day6FailedSeeds[gameState.seedId] || 0) + 1;
+          saveMeta(metaState);
+        }
         if (realId === "guilty_insider" && guessedIntent === "int_overwrite_id") {
           gameState.flags.misjudgedInsiderAsImposter = true;
           reply = "「……你真的把我當成企圖奪權覆寫的怪物了嗎？我冒著被滅口的風險把 1209 檔案掛進緩衝區，你卻連底層日誌都不肯細看。隨你吧，明天你若選擇封鎖，這一切就會徹底被抹平。」";
@@ -2652,6 +3089,7 @@
       const matrixCfg = (DATA.arcDirectiveMatrix && DATA.arcDirectiveMatrix[arcId]) || null;
       const directiveNature = (matrixCfg && matrixCfg.natureByIdentity && matrixCfg.natureByIdentity[idNow]) || "truth_rescue";
       const obeyedContact = typeof opt.followDirective === "boolean" ? opt.followDirective : (opt.newTimeline === "T1");
+      gameState.flags.arcObeyedDirective = obeyedContact;
       const hostId = opt.hostNpcId || chatId;
       const secId = opt.secondaryNpcId || "xu_jiayan";
 
@@ -2703,6 +3141,7 @@
       syncGameClock(gameState.day === 2 ? "21:35" : "19:38");
       const tlSummary = opt.timelineLog || `${arcObj.title} 抉擇完成（當前時間線 ${gameState.timeline}）`;
       gameState.timelineLog.push({ id: `tl_d${gameState.day}`, label: `Day ${gameState.day} [${gameState.timeline}]`, text: fmt(tlSummary) });
+      recordFlowchartNode("tl_" + gameState.timeline);
       if (opt.newsHeadline) {
         gameState.newsItems.unshift({
           id: "news_d3_gas",
@@ -2715,9 +3154,18 @@
       }
 
       sendDelayedIncoming(hostId, opt.hostReply || opt.linReply || opt.npcReply, { explicitTime: gameState.day === 2 ? "21:36" : "19:39" }, () => {
-        syncGameClock("19:40");
+        const afterTime = gameState.day === 2 ? "21:38" : "19:40";
+        syncGameClock(afterTime);
         if (opt.secondaryReply || opt.xuReply) {
-          pushMessage(secId, { sender: "incoming", text: fmt(opt.secondaryReply || opt.xuReply), time: "19:40" });
+          pushMessage(secId, { sender: "incoming", text: fmt(opt.secondaryReply || opt.xuReply), time: afterTime });
+        }
+        const deferSocialArcs = ["arc_bistro", "arc_archive", "arc_ferry", "arc_party"];
+        if (deferSocialArcs.includes(arcId) && arcObj.day3Butterfly && arcObj.day3Butterfly.socialPost) {
+          const sp = arcObj.day3Butterfly.socialPost;
+          if (!gameState.socialPosts.some((p) => p.id === sp.id)) {
+            gameState.socialPosts.unshift({ ...sp, body: fmt(sp.body) });
+            gameState.unreadBadges.feed = (gameState.unreadBadges.feed || 0) + 1;
+          }
         }
         if (opt.id === "arc_archive_enter") {
           unlockExtraPhoto("elevator_dark", {
@@ -2734,18 +3182,30 @@
           });
         }
         if (opt.clueText || opt.strangerNote) {
-          const cTitle = opt.clueTitle || "Day 3 現場紀錄";
+          const cTitle = opt.clueTitle || `Day ${gameState.day} 現場紀錄`;
           const cText = opt.clueText || opt.strangerNote;
           addClue("clue_d3_arc_event", cTitle, cText);
           showToast("備忘錄已記錄", cTitle, true);
         }
-        // 晚間 21:15 觸發異常錨點訊息，同步將手機時鐘推進至 21:15
+        // Day 3 晚間 21:15 觸發異常錨點訊息；Day 2 與 Day 4 不提前觸發或重複觸發
         SoundEngine.stopHeartbeat();
         if (gameState.truth.storyArc === "arc_ferry") SoundEngine.setAmbient("off");
-        triggerDay3AnchorEvent();
-        gameState.canAdvance = true;
-        gameState.advanceLabel = "Day 3 白天事件已告一段落";
-        gameState.objectiveText = "剛才似乎有朋友傳來了新訊息。查閱完畢後可進入深夜 02:59。";
+        if (gameState.day === 3) {
+          triggerDay3AnchorEvent();
+        }
+        if (gameState.day === 4 && !gameState.flags.day4HangoutDone) {
+          gameState.canAdvance = false;
+          gameState.advanceLabel = "請先回覆任一位朋友的見面邀約";
+          gameState.objectiveText = "輿論危機已處置完畢；今日還有一場線下見面尚未選擇，請打開『訊息』聯絡朋友。";
+        } else {
+          gameState.canAdvance = true;
+          gameState.advanceLabel = gameState.day === 2
+            ? "Day 2 突發包裹與預言查證已處理，可進入深夜 02:59"
+            : `Day ${gameState.day} 白天事件已告一段落`;
+          gameState.objectiveText = gameState.day === 2
+            ? "包裹異常處置完成。查閱訊息與備忘錄後可進入深夜 02:59。"
+            : "剛才似乎有朋友傳來了新訊息。查閱完畢後可進入深夜 02:59。";
+        }
         renderHome();
         saveGame();
       });
@@ -2770,10 +3230,11 @@
           // 選擇赴約某人時，其他未被赴約對象會自然略感冷落，避免輕鬆刷滿全部 6 人
           gameState.npcs[id].trust = clamp(gameState.npcs[id].trust - 3, 0, 100);
         }
+        advanceChatOptionQueue(id);
       });
       applyEffects(opt.effects);
       if (opt.clueText && opt.effects.unlockClue) {
-        addClue(opt.effects.unlockClue, "許嘉言的底層調查", opt.clueText);
+        addClue(opt.effects.unlockClue, opt.clueTitle || `${DATA.npcs[chatId].name} 的深度見面紀錄`, opt.clueText);
       }
       syncGameClock("17:20");
       pushMessage(chatId, { sender: "system", text: fmt(opt.summary), time: "17:20" });
@@ -2805,8 +3266,14 @@
           gameState.flags.day4Anchor2Triggered = true;
           triggerSubtleAnchorAnomaly(1, "19:45");
         }
-        gameState.canAdvance = true;
-        gameState.advanceLabel = "今日見面已完成，可進入深夜 02:59";
+        if (getArcBurstDay(gameState.truth.storyArc) === 4 && !gameState.flags.day3ChoiceMade) {
+          gameState.canAdvance = false;
+          gameState.advanceLabel = "請先處理宋清霧的社群輿論危機";
+          gameState.objectiveText = "見面已完成，但宋清霧傳來的社群點名危機尚未處置，請前往回覆。";
+        } else {
+          gameState.canAdvance = true;
+          gameState.advanceLabel = "今日見面已完成，可進入深夜 02:59";
+        }
         renderHome();
         saveGame();
       }, delay + 100);
@@ -2828,7 +3295,7 @@
           });
         }
         gameState.canAdvance = true;
-        gameState.advanceLabel = "異常錨點對話已處理，準備進入 Day 5 深夜 02:59";
+        gameState.advanceLabel = "今日對話已處理，準備進入 Day 5 深夜 02:59";
         renderHome();
         saveGame();
       });
@@ -2940,7 +3407,6 @@
                 summary: lt.aftermathNews.summary,
                 anomaly: true
               });
-              gameState.unreadBadges.news += 1;
             }
             if (lt.aftermathFeed) {
               gameState.socialPosts.unshift({
@@ -3005,6 +3471,24 @@
         }
       }
       applyEffects(balancedEffects);
+      if (opt.effects && opt.effects.unlockClue) {
+        const clueMap = {
+          clue_gu_1209_slip: {
+            title: "顧沉對 2023/12/09 舊病歷的迴避",
+            text: "顧沉提到記者宋清霧在打聽 2023 年 12 月 9 日的聖安醫院舊病歷，追問時他只含糊稱那是『早就結案封存的突發急診意外』並迅速轉開話題。"
+          },
+          clue_song_1209_site: {
+            title: "1209 事故起點：北岸舊防波堤側門",
+            text: "宋清霧透露三年前 2023/12/09 凌晨三點被壓下來的意外中，救護車是從北岸舊防波堤側門開往聖安醫院的。"
+          }
+        };
+        const mapped = clueMap[opt.effects.unlockClue];
+        addClue(
+          opt.effects.unlockClue,
+          opt.clueTitle || (mapped && mapped.title) || `${DATA.npcs[chatId].name} 的異常線索`,
+          opt.clueText || (mapped && mapped.text) || opt.npcReply
+        );
+      }
       let dailyReplyText = opt.npcReply;
       if (isColdRelation && DATA.trustFeedbackSystem.lowTrustColdReplies[chatId]) {
         dailyReplyText = pickRandom(DATA.trustFeedbackSystem.lowTrustColdReplies[chatId]);
@@ -3016,8 +3500,14 @@
           renderHome();
         }
         if (gameState.day === 2 && gameState.phase === "day") {
-          gameState.canAdvance = true;
-          gameState.advanceLabel = "預言查證與日常已處理，可進入 Day 2 深夜 02:59";
+          const arcD2Id = gameState.truth && gameState.truth.storyArc;
+          if (getArcBurstDay(arcD2Id) === 2 && !gameState.flags.day3ChoiceMade) {
+            gameState.canAdvance = false;
+            gameState.objectiveText = "許嘉言傳來了走廊深夜包裹急件，請先查看並決定處置方式。";
+          } else {
+            gameState.canAdvance = true;
+            gameState.advanceLabel = "預言查證與日常已處理，可進入 Day 2 深夜 02:59";
+          }
           renderHome();
         }
         advanceChatOptionQueue(chatId);
@@ -3050,6 +3540,7 @@
       }
       triggerT2CausalFallout();
     }
+    recordFlowchartNode("tl_" + gameState.timeline);
     updateThemeAndStatus();
   }
 
@@ -3582,7 +4073,12 @@
     const frame = $("lightbox-photo-frame");
     frame.classList.toggle("is-anomaly", isAnomaly);
     frame.classList.toggle("is-mutated", isMutated);
-    frame.classList.remove("glitch-inspect");
+    frame.classList.remove("glitch-inspect", "ritual-clear");
+
+    const footerEl = document.querySelector(".lightbox-footer");
+    if (footerEl) {
+      footerEl.querySelectorAll(".ritual-coord-banner").forEach((el) => el.remove());
+    }
 
     const nameEl = $("lightbox-dynamic-name");
     const nameCls = PhotoAssets.getDynamicNameClass(photo);
@@ -3606,6 +4102,44 @@
       inspectBtn.textContent = photo.eventCardId ? "檢視異常事件細節" : "放大檢視異常細節";
     } else {
       inspectBtn.classList.add("hidden");
+    }
+
+    if (
+      gameState.isOriginRoute &&
+      gameState.day === 7 &&
+      gameState.originRitual &&
+      (photo.scene === "archive_1209" || photo.scene === "pier_rain")
+    ) {
+      frame.classList.add("ritual-clear");
+      if (footerEl) {
+        const banner = document.createElement("div");
+        banner.className = "ritual-coord-banner";
+        const r = gameState.originRitual;
+        const txt = document.createElement("div");
+        txt.style.marginBottom = "6px";
+        txt.textContent = "【雜訊已清除】物理同步座標：北岸舊防波堤 GATE-09 × 聖安醫院 00 號床";
+        const btn2 = document.createElement("button");
+        btn2.type = "button";
+        btn2.className = r.step2Photo ? "btn btn-secondary" : "btn btn-primary";
+        btn2.style.height = "auto";
+        btn2.style.padding = "6px 10px";
+        btn2.style.fontSize = "11.5px";
+        btn2.textContent = r.step2Photo ? "✔ 已鎖定 GATE-09 物理座標" : "【儀式 2/3：確認鎖定物理座標 GATE-09】";
+        btn2.disabled = Boolean(r.step2Photo);
+        btn2.addEventListener("click", () => {
+          r.step2Photo = true;
+          SoundEngine.playConfirmPing();
+          syncOriginRitualBar();
+          saveGame();
+          btn2.className = "btn btn-secondary";
+          btn2.textContent = "✔ 已鎖定 GATE-09 物理座標";
+          btn2.disabled = true;
+          showToast("儀式 2/3 完成", "GATE-09 座標已鎖定！請打開『03:00』終端機輸入全碼 470918 與架構師真名。", false);
+        });
+        banner.appendChild(txt);
+        banner.appendChild(btn2);
+        footerEl.prepend(banner);
+      }
     }
 
     $("gallery-lightbox").classList.remove("hidden");
@@ -3791,17 +4325,60 @@
       clueBox.innerHTML = `<div class="note-card"><div class="note-body">尚未收集到核心異常碎片。仔細檢查相簿、新聞與舊訊息。</div></div>`;
     } else {
       gameState.clues.forEach((c) => {
+        const isTampered = Boolean(gameState.tamperedNotes && gameState.tamperedNotes[c.id]);
         const card = document.createElement("div");
-        card.className = "note-card";
+        card.className = "note-card" + (isTampered ? " note-tampered" : "");
         card.innerHTML = `
           <div class="note-card-head">
             <span class="note-title">${c.title}</span>
             <span class="status-pill status-pending">Day ${c.day}</span>
           </div>
           <div class="note-body">${c.text}</div>
+          ${isTampered ? '<div class="note-tamper-tag">// 紀錄時間戳重影 ・ 03:00</div>' : ""}
         `;
         clueBox.appendChild(card);
       });
+    }
+
+    if (gameState.isOriginRoute && gameState.day === 7 && gameState.originRitual) {
+      const r = gameState.originRitual;
+      const tamperedList = gameState.tamperedNotes ? Object.values(gameState.tamperedNotes) : [];
+      const restoreHtml = tamperedList.length
+        ? `<div style="margin-top:6px; font-size:11.5px; color:#cbd5e1;">已還原舊紀錄：${tamperedList.map((t) => `「${t.origTitle}」→ ${t.origText}`).join("；")}</div>`
+        : "";
+      const ritCard = document.createElement("div");
+      ritCard.className = "note-card ritual-note-card";
+      ritCard.innerHTML = `
+        <div class="note-card-head">
+          <span class="note-title">【儀式 1/3】被抹除的原初架構師真名</span>
+          <span class="status-pill ${r.step1Name ? "status-verified" : "status-pending"}">${r.step1Name ? "已鎖定" : "待確認"}</span>
+        </div>
+        <div class="note-body">
+          三年前主動留守 03:00 緩衝夾縫、並於多輪失敗結局後方寫下短評的零號守鐘人真名為：<strong>沈序（ORIGIN_00）</strong>。
+          ${restoreHtml}
+        </div>
+      `;
+      const btnWrap = document.createElement("div");
+      btnWrap.style.marginTop = "8px";
+      const btn1 = document.createElement("button");
+      btn1.type = "button";
+      btn1.className = r.step1Name ? "btn btn-secondary" : "btn btn-primary";
+      btn1.style.height = "auto";
+      btn1.style.padding = "7px 12px";
+      btn1.style.fontSize = "12px";
+      btn1.textContent = r.step1Name ? "✔ 已鎖定架構師真名：沈序" : "【確認鎖定原初架構師真名：沈序】";
+      btn1.disabled = Boolean(r.step1Name);
+      btn1.addEventListener("click", () => {
+        r.step1Name = true;
+        SoundEngine.playConfirmPing();
+        syncOriginRitualBar();
+        saveGame();
+        renderNotes();
+        showToast("儀式 1/3 完成", "已鎖定真名「沈序」。接下來請前往『相簿』檢視 1209 檔案照並鎖定 GATE-09。", false);
+      });
+      btnWrap.appendChild(btn1);
+      ritCard.appendChild(btnWrap);
+      clueBox.prepend(ritCard);
     }
 
     const dualInst = gameState.activeEventCards.find((e) => e.id === "evt_dual_birth" && !e.resolved);
@@ -3890,6 +4467,201 @@
     });
     logBox.scrollTop = logBox.scrollHeight;
 
+    const hasLockedStoryLock = Boolean(
+      gameState.activeStoryLock &&
+      !(gameState.storyLockTriggered && gameState.storyLockTriggered[gameState.activeStoryLock] === "unlocked")
+    );
+    const showCodeGate = (gameState.isOriginRoute && gameState.day === 7) ||
+      (!gameState.isOriginRoute && gameState.day >= 4 && gameState.day <= 6) ||
+      hasLockedStoryLock;
+    const codeGateEl = $("term-code-gate");
+    const codeFbEl = $("term-code-feedback");
+    if (codeGateEl) codeGateEl.classList.toggle("hidden", !showCodeGate);
+    if (codeFbEl && !codeFbEl.classList.contains("is-freeze")) {
+      if (gameState.isOriginRoute && gameState.day === 7 && gameState.originRitual) {
+        if (gameState.originRitual.step3Code) {
+          codeFbEl.className = "term-code-feedback is-ok";
+          codeFbEl.textContent = "[ACCEPTED] 跨周目總密鑰 470918 已同步寫入。";
+        } else {
+          codeFbEl.className = "term-code-feedback";
+          codeFbEl.textContent = "請輸入跨時間線 6 位數總密鑰（來自過往結局殘碼）。";
+        }
+      } else if (Array.isArray(gameState.usedTemporalCodes) && gameState.usedTemporalCodes.length) {
+        codeFbEl.className = "term-code-feedback is-ok";
+        codeFbEl.textContent = `[SYNCED] 已輸入校驗碼：${gameState.usedTemporalCodes.join("、")}`;
+      } else if (!codeFbEl.textContent) {
+        codeFbEl.className = "term-code-feedback";
+        codeFbEl.textContent = "若你在其他輪迴見過殘留驗證碼／碎片代碼，可於此提前校驗。";
+      }
+    }
+
+    const lockSlot = $("term-story-lock-slot");
+    if (lockSlot) {
+      lockSlot.innerHTML = "";
+      lockSlot.classList.add("hidden");
+      if (gameState.activeStoryLock && DATA.storyLocks && DATA.storyLocks[gameState.activeStoryLock]) {
+        const lockId = gameState.activeStoryLock;
+        const lock = DATA.storyLocks[lockId];
+        const isUnlocked = Boolean(
+          (metaState.unlockedStoryLocks && metaState.unlockedStoryLocks[lockId]) ||
+          (gameState.storyLockTriggered && gameState.storyLockTriggered[lockId] === "unlocked")
+        );
+        lockSlot.classList.remove("hidden");
+        const card = document.createElement("div");
+        card.className = "story-lock-card" + (isUnlocked ? " is-unlocked" : "");
+        card.dataset.storyLock = lockId;
+
+        const badge = document.createElement("div");
+        badge.className = "story-lock-badge";
+        badge.textContent = isUnlocked
+          ? `🔓 ${lock.title} // 已破除`
+          : `🔒 STORY LOCK // ${lock.title}`;
+        const desc = document.createElement("p");
+        desc.className = "story-lock-desc";
+        desc.textContent = isUnlocked ? lock.unlockClueText : lock.requirementText;
+        card.appendChild(badge);
+        card.appendChild(desc);
+
+        if (!isUnlocked) {
+          const row = document.createElement("div");
+          row.className = "term-code-row";
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.className = "story-lock-input";
+          inp.maxLength = 12;
+          inp.placeholder = "輸入跨線金鑰…";
+          const subBtn = document.createElement("button");
+          subBtn.type = "button";
+          subBtn.className = "btn-lock-submit";
+          subBtn.textContent = "碎鎖解碼";
+          subBtn.addEventListener("click", () => attemptUnlockStoryLock(lockId, inp.value));
+          inp.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              attemptUnlockStoryLock(lockId, inp.value);
+            }
+          });
+          row.appendChild(inp);
+          row.appendChild(subBtn);
+          card.appendChild(row);
+
+          const hasAutoShards = (lock.requiredShards || []).every((s) => (metaState.discoveredShards || []).includes(s));
+          if (hasAutoShards) {
+            const autoBtn = document.createElement("button");
+            autoBtn.type = "button";
+            autoBtn.className = "btn btn-danger-outline";
+            autoBtn.style.height = "auto";
+            autoBtn.style.padding = "7px 10px";
+            autoBtn.style.fontSize = "11.5px";
+            autoBtn.textContent = `【調用已收錄碎片破鎖（${lock.requiredShards.join(" + ")}）】`;
+            autoBtn.addEventListener("click", () => attemptUnlockStoryLock(lockId, "__AUTO_SHARDS__"));
+            card.appendChild(autoBtn);
+          }
+        }
+        lockSlot.appendChild(card);
+      } else if (gameState.isOriginRoute && gameState.day === 7 && gameState.originRitual) {
+        const r = gameState.originRitual;
+        const allReady = Boolean(r.step1Name && r.step2Photo && r.step3Code && r.step3ArchitectConfirm);
+        lockSlot.classList.remove("hidden");
+        const card = document.createElement("div");
+        card.className = "story-lock-card" + (allReady ? " is-unlocked" : "");
+
+        const badge = document.createElement("div");
+        badge.className = "story-lock-badge";
+        badge.textContent = allReady
+          ? "🔓 1209 內外同步拆解儀式 // 已全面就緒"
+          : "⏱ 第 0 次連線 // 30 秒三步驟同步儀式";
+        card.appendChild(badge);
+
+        const s1 = document.createElement("p");
+        s1.className = "story-lock-desc";
+        s1.textContent = r.step1Name
+          ? "✔ 1. 備忘錄：已確認原初架構師「沈序」"
+          : "○ 1. 請先前往『備忘錄』確認被抹除的原初架構師真名";
+        card.appendChild(s1);
+        if (!r.step1Name) {
+          const b1 = document.createElement("button");
+          b1.type = "button";
+          b1.className = "btn btn-secondary";
+          b1.style.height = "auto";
+          b1.style.padding = "6px 10px";
+          b1.style.fontSize = "11.5px";
+          b1.textContent = "前往『備忘錄』核對真名 →";
+          b1.addEventListener("click", () => openApp("notes"));
+          card.appendChild(b1);
+        }
+
+        const s2 = document.createElement("p");
+        s2.className = "story-lock-desc";
+        s2.textContent = r.step2Photo
+          ? "✔ 2. 相簿：已鎖定物理座標 GATE-09"
+          : "○ 2. 前往『相簿』放大 1209 檔案照並鎖定 GATE-09";
+        card.appendChild(s2);
+        if (!r.step2Photo) {
+          const b2 = document.createElement("button");
+          b2.type = "button";
+          b2.className = "btn btn-secondary";
+          b2.style.height = "auto";
+          b2.style.padding = "6px 10px";
+          b2.style.fontSize = "11.5px";
+          b2.textContent = "前往『相簿』鎖定座標 →";
+          b2.addEventListener("click", () => openApp("gallery"));
+          card.appendChild(b2);
+        }
+
+        const s3a = document.createElement("p");
+        s3a.className = "story-lock-desc";
+        s3a.textContent = r.step3Code
+          ? "✔ 3A. 總密鑰：470918 驗證通過"
+          : "○ 3A. 請於上方校驗門輸入全碼 470918";
+        card.appendChild(s3a);
+
+        if (r.step3ArchitectConfirm) {
+          const s3b = document.createElement("p");
+          s3b.className = "story-lock-desc";
+          s3b.textContent = "✔ 3B. 原初架構師「沈序」真名共振確認完成";
+          card.appendChild(s3b);
+        } else {
+          const row = document.createElement("div");
+          row.className = "term-code-row";
+          const inpArch = document.createElement("input");
+          inpArch.type = "text";
+          inpArch.className = "story-lock-input";
+          inpArch.maxLength = 12;
+          inpArch.placeholder = "3B. 輸入架構師真名：沈序";
+          const btnArch = document.createElement("button");
+          btnArch.type = "button";
+          btnArch.className = "btn-lock-submit";
+          btnArch.textContent = "確認真名";
+          const confirmArch = () => {
+            const val = String(inpArch.value || "").trim();
+            if (val === "沈序" || val === "沈序（ORIGIN_00）") {
+              r.step3ArchitectConfirm = true;
+              SoundEngine.playConfirmPing();
+              syncOriginRitualBar();
+              saveGame();
+              renderAnomalyTerminal();
+              showToast("架構師身分確認", "沈序 × GATE-09 × 470918 已同步就緒！", false);
+            } else {
+              SoundEngine.playGlitchNoise(0.14);
+              showToast("真名校驗失敗", "請檢查『備忘錄』中記載的原初架構師真名。", true);
+            }
+          };
+          btnArch.addEventListener("click", confirmArch);
+          inpArch.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              confirmArch();
+            }
+          });
+          row.appendChild(inpArch);
+          row.appendChild(btnArch);
+          card.appendChild(row);
+        }
+        lockSlot.appendChild(card);
+      }
+    }
+
     const actionsBox = $("term-decision-actions");
     actionsBox.innerHTML = "";
 
@@ -3917,8 +4689,22 @@
           btn.style.height = "auto";
           btn.style.padding = "10px 12px";
           btn.style.textAlign = "left";
-          btn.textContent = dec.label;
-          btn.addEventListener("click", () => executeDay7Decision(dec.id));
+          const r = gameState.originRitual;
+          const ritualReady = dec.id !== "origin_sync_dismantle" || !r || Boolean(r.step1Name && r.step2Photo && r.step3Code && r.step3ArchitectConfirm);
+          btn.textContent = ritualReady ? dec.label : `${dec.label}（需先完成三步驟同步儀式）`;
+          btn.addEventListener("click", () => {
+            if (!ritualReady && r) {
+              SoundEngine.playGlitchNoise(0.14);
+              const missing = [];
+              if (!r.step1Name) missing.push("備忘錄確認「沈序」");
+              if (!r.step2Photo) missing.push("相簿鎖定 GATE-09");
+              if (!r.step3Code) missing.push("上方輸入總密鑰 470918");
+              if (!r.step3ArchitectConfirm) missing.push("下方確認真名「沈序」");
+              showToast("同步拆解條件尚未就緒", `尚缺：${missing.join("、")}`, true);
+              return;
+            }
+            executeDay7Decision(dec.id);
+          });
           actionsBox.appendChild(btn);
         });
       } else DATA.days[7].night0300.terminalDecisions.forEach((dec) => {
@@ -4015,18 +4801,35 @@
 
     const orig = DATA.originRoute;
     if (dayNum === 7) {
+      gameState.phase = "0300";
+      unlockExtraPhoto("archive_1209");
+      addClue(
+        "clue_origin_erased_name",
+        "【1209 系統殘留】被抹除的原初架構師",
+        "三年前鎖住 03:00 緩衝閉環的零號守鐘人真名為「沈序」。在備忘錄確認真名、相簿鎖定 GATE-09、終端輸入全碼 470918 即可執行內外同步拆解。"
+      );
+      gameState.originRitual = {
+        secondsLeft: 30,
+        step1Name: false,
+        step2Photo: false,
+        step3Code: false,
+        step3ArchitectConfirm: false
+      };
+      syncOriginRitualBar();
+      startOriginRitualTimer();
       pushMessage("unknown", { sender: "incoming", text: fmt(orig.day7OpeningMessage), time: "03:00" });
       gameState.chats.unknown.pendingOptions = [];
       gameState.unreadBadges.anomaly = 1;
-      gameState.objectiveText = `已喚醒 ${gameState.awakenedAllies.length} / 6 位盟友。打開『03:00』終端機執行 1209 零點最終決斷。`;
+      gameState.objectiveText = `【最終同步拆解】30 秒輪轉倒數中：依序於『備忘錄』確認沈序、『相簿』鎖定 GATE-09、『03:00 終端』輸入 470918 與真名。（已喚醒 ${gameState.awakenedAllies.length} / 6 位盟友）`;
       saveGame();
-      startLockScreenSequence([{ app: "03:00", sender: "ORIGIN_00", text: "「最後一秒到了。打開終端機吧。」", anomaly: true }], "home");
+      startLockScreenSequence([{ app: "03:00", sender: "ORIGIN_00・沈序", text: "「最後三十秒輪轉開始了。按順序同步三個節點，來見我。」", anomaly: true }], "home");
       setTimeout(() => { triggerGlitchBurst(true); SoundEngine.playHeartbeat(0.75, true); }, 1800);
       return;
     }
 
     const ns = orig.nightScripts[dayNum];
     if (dayNum === 1) {
+      recordFlowchartNode("origin_00");
       gameState.terminalLogs.push(
         "[OVERRIDE] ATTEMPT #00 // ORIGIN_00 DIRECT LINK",
         "[SYS] 2023/12/09 03:00 緩衝閉環最終週期啟動"
@@ -4039,16 +4842,30 @@
       pushMessage("unknown", { sender: "incoming", text: fmt(txt), time: "03:00" });
     });
 
+    let lockSender = "ORIGIN_00（零號守鐘人）";
+    let lockText = fmt((ns.opening && ns.opening[0]) || "「03:00 連線已建立。」");
+
     if (dayNum === 6 && ns.deepChoices) {
-      enqueueChatOptions("unknown", ns.deepChoices.map((c) => ({
-        id: c.id,
-        label: c.label,
-        playerText: c.label,
-        replyText: c.reply,
-        kind: "origin_d6_deep",
-        isFormal: true
-      })), { replace: true });
-      gameState.objectiveText = "打開『訊息』與零號守鐘人完成最終真相對談。";
+      recordFlowchartNode("origin_00");
+      gameState.chats.collapse_room = {
+        id: "collapse_room",
+        unread: 1,
+        messages: [],
+        pendingOptions: [],
+        optionQueue: [],
+        stage: "ready",
+        cascadeIndex: 0
+      };
+      gameState.chats.unknown.pendingOptions = [];
+      pushMessage("unknown", {
+        sender: "system",
+        text: "[SIGNAL_COLLAPSE] 所有 03:00 頻道與現實聯絡人已坍縮匯入 [03:00_COLLAPSE_ROOM]，請返回訊息列表進入。"
+      });
+      gameState.unreadBadges.messages = (gameState.unreadBadges.messages || 0) + 1;
+      gameState.objectiveText = "凌晨 03:00 多線頻道坍塌匯流——立即打開『訊息』進入 [03:00_COLLAPSE_ROOM]。";
+      lockSender = "[03:00_COLLAPSE_ROOM]";
+      lockText = "所有頻道已匯入同一討論串。";
+      recordFlowchartSnapshot("origin_d6", "第 0 次連線 Day 6 崩壞群組");
     } else if (ns.replies) {
       enqueueChatOptions("unknown", ns.replies.map((r) => ({
         id: r.id,
@@ -4064,11 +4881,11 @@
     }
 
     if (dayNum === 4 && !gameState.flags.day4CallDone) {
-      setTimeout(() => triggerDay4IncomingCall(), 450);
+      setTimeout(() => triggerDay4IncomingCall(), 2200);
     }
 
     saveGame();
-    startLockScreenSequence([{ app: "訊息", sender: "ORIGIN_00（零號守鐘人）", text: fmt((ns.opening && ns.opening[0]) || "「03:00 連線已建立。」"), anomaly: true }], "home");
+    startLockScreenSequence([{ app: "訊息", sender: lockSender, text: lockText, anomaly: true }], "home");
   }
 
   function startOriginDaytime(dayNum) {
@@ -4084,7 +4901,7 @@
       if (!cfg) return;
       if (cfg.day === dayNum && !gameState.awakenedAllies.includes(npcId)) {
         cfg.opening.forEach((txt) => pushMessage(npcId, { sender: "incoming", text: fmt(txt), time: cfg.time }));
-        enqueueChatOptions(npcId, [{
+        const opts = [{
           id: `origin_wake_${npcId}`,
           label: cfg.choiceLabel,
           playerText: cfg.choiceLabel,
@@ -4093,7 +4910,28 @@
           clueText: cfg.clueText,
           photoUnlock: cfg.photoUnlock || null,
           kind: "origin_npc_awaken"
-        }], { replace: true });
+        }];
+        const knowsSin = Boolean(
+          metaState.revelationMode ||
+          gameState.revelationMode ||
+          (metaState.discoveredSins && metaState.discoveredSins[npcId]) ||
+          (npcId === "dr_gu" && metaState.unlockedStoryLocks && metaState.unlockedStoryLocks.lockB) ||
+          ((npcId === "reporter_song" || npcId === "xu_jiayan") && metaState.unlockedStoryLocks && metaState.unlockedStoryLocks.lockA)
+        );
+        const sinCfg = DATA.originSinReconciliation && DATA.originSinReconciliation[npcId];
+        if (knowsSin && sinCfg) {
+          opts.push({
+            id: `origin_sin_${npcId}`,
+            label: sinCfg.choiceLabel,
+            playerText: sinCfg.playerText,
+            replyText: sinCfg.reply,
+            clueTitle: sinCfg.clueTitle,
+            clueText: sinCfg.clueText,
+            photoUnlock: cfg.photoUnlock || null,
+            kind: "origin_npc_awaken"
+          });
+        }
+        enqueueChatOptions(npcId, opts, { replace: true });
       } else if (dayNum === 5 && gameState.awakenedAllies.includes(npcId) && cfg.day5Coord) {
         pushMessage(npcId, { sender: "incoming", text: fmt(cfg.day5Coord), time: "15:20" });
       }
@@ -4310,6 +5148,9 @@
       triggerArcButterflyCrisis(arcD2, 2);
     }
     drawDynamicEventCard();
+    recordFlowchartNode("d1");
+    recordFlowchartNode("arc_" + gameState.truth.storyArc);
+    recordFlowchartSnapshot("d2", "Day 2 白天預言查證");
     showScreen("screen-home");
     saveGame();
   }
@@ -4328,10 +5169,17 @@
     gameState.objectiveText = "凌晨 03:00 異常連線已啟動，打開『訊息』回應未知聯絡人。";
 
     const arc = DATA.storyArcs[gameState.truth.storyArc] || DATA.storyArcs.arc_bistro;
+    const arcBranchKey = (typeof gameState.flags.arcObeyedDirective === "boolean")
+      ? (gameState.flags.arcObeyedDirective ? "T1" : "T0")
+      : (gameState.timeline === "T1" ? "T1" : "T0");
 
     if (dayNum === 2) {
       dn.openingMessages.forEach((m) => pushMessage("unknown", { id: m.id, sender: "incoming", text: fmt(m.text), time: "03:00" }));
-      pushMessage("unknown", { id: "d2_arc_warn", sender: "incoming", text: fmt(arc.day2NightWarning.warningMessage), time: "03:00" });
+      if (gameState.flags.arcEarlyWarningSent && arc.day3NightOpening) {
+        pushMessage("unknown", { id: "d2_arc_post", sender: "incoming", text: fmt(arc.day3NightOpening[arcBranchKey][identityId]), time: "03:00" });
+      } else {
+        pushMessage("unknown", { id: "d2_arc_warn", sender: "incoming", text: fmt(arc.day2NightWarning.warningMessage), time: "03:00" });
+      }
       const arcQ1 = {
         id: "d2_arc_q1",
         label: arc.day2NightWarning.q1Label,
@@ -4347,27 +5195,35 @@
       ], { replace: true });
     } else if (dayNum === 4) {
       dn.openingMessages.forEach((m) => pushMessage("unknown", { id: m.id, sender: "incoming", text: fmt(m.text), time: "03:00" }));
+      if (getArcBurstDay(arc.id) === 4 && arc.day3NightOpening) {
+        pushMessage("unknown", { sender: "incoming", text: fmt(arc.day3NightOpening[arcBranchKey][identityId]), time: "03:00" });
+      }
       enqueueChatOptions("unknown", [
         ...dn.normalReplies.map((r) => ({ id: r.id, label: r.playerText, playerText: r.playerText, contactReply: r.contactReply, effects: r.effects, kind: "day_normal_reply", isFormal: false })),
         ...dn.formalQuestions.map((q) => ({ id: q.id, label: q.label, answers: q.answers, effects: q.effects, requiresFlag: q.requiresFlag, clueText: q.clueText, kind: "formal_question", isFormal: true }))
       ], { replace: true });
       if (!gameState.flags.day4CallDone) {
-        setTimeout(() => triggerDay4IncomingCall(), 450);
+        setTimeout(() => triggerDay4IncomingCall(), 2200);
       }
     } else if (dayNum === 3) {
       const idSlips = DATA.retractableSlips && DATA.retractableSlips.identities[identityId];
       if (gameState.truth.retractSlipDay === 3 && idSlips && idSlips.length) {
         queueRetractSlip("unknown", pickRandom(idSlips));
       }
-      const tlKey = gameState.timeline === "T1" ? "T1" : "T0";
-      const opening = arc.day3NightOpening[tlKey][identityId];
+      const burstDay = getArcBurstDay(arc.id);
+      let opening = arc.day3NightOpening[arcBranchKey][identityId];
+      if (burstDay === 4 && !gameState.flags.arcCrisisTriggered) {
+        opening = "「匿名暗流正在社群邊緣集結，明天白天就會全面浮上檯面。記住我昨晚的話，明天切勿公開回應挑釁或反咬身邊人。」";
+      } else if (burstDay === 2 && gameState.flags.arcEarlyWarningSent) {
+        opening = "「那只包裹只是試探。今天起你身邊的記憶裂縫會變得更難分辨，留意誰在細節上說謊。」";
+      }
       pushMessage("unknown", { sender: "incoming", text: fmt(opening), time: "03:00" });
       enqueueChatOptions("unknown", [
         ...dn.normalReplies.map((r) => ({ id: r.id, label: r.playerText, playerText: r.playerText, contactReply: r.contactReply, effects: r.effects, kind: "day_normal_reply", isFormal: false })),
         ...dn.formalQuestions.map((q) => ({ id: q.id, label: q.label, answers: q.answers, effects: q.effects, kind: "formal_question", isFormal: true }))
       ], { replace: true });
     } else if (dayNum === 5) {
-      // 若先前安撫異常點觸發敵方裂縫竊聽，Day 5 凌晨由敵對聯絡人冷冷回放竊聽到的私密感
+      // 若先前安撫異常點觸發敵方裂縫竊聽，Day 5 凌晨由敵對聯絡人冷冷回放竊聽到的私密細節
       if (gameState.riftEavesdropped && DATA.riftEavesdropEchoes && DATA.riftEavesdropEchoes[identityId]) {
         pushMessage("unknown", { sender: "incoming", text: fmt(DATA.riftEavesdropEchoes[identityId]), time: "03:00" });
       }
@@ -4395,14 +5251,62 @@
         `[LOG] TX_HIJACK_INTERCEPT // PACKET_DROP`,
         d5RawPacketByIdentity[identityId] || "[LOG] 封包校驗碼異常 // UNKNOWN_NODE"
       );
+
+      // 第三階段：跨時間線紅色故事鎖觸發（Lock A：吹哨線內部封存庫 / Lock B：轉嫁者或大停電線 402 病歷）
+      if (!metaState.unlockedStoryLocks) metaState.unlockedStoryLocks = { lockA: false, lockB: false };
+      if (!gameState.storyLockTriggered) gameState.storyLockTriggered = {};
+      if (identityId === "guilty_insider" && !metaState.unlockedStoryLocks.lockA && DATA.storyLocks && DATA.storyLocks.lockA) {
+        gameState.activeStoryLock = "lockA";
+        gameState.storyLockTriggered.lockA = "locked";
+        pushMessage("unknown", {
+          sender: "system",
+          text: `[STORY LOCK A] ${DATA.storyLocks.lockA.title} — ${DATA.storyLocks.lockA.requirementText}（請前往『03:00』終端機輸入金鑰解鎖）`
+        });
+        gameState.terminalLogs.push("[LOCK_A] ENCRYPTED_ARCHIVE // AUTH_REQUIRED: 2_DIGIT_KEY");
+      } else if ((identityId === "desperate_shifter" || arc.id === "arc_blackout_2h") && !metaState.unlockedStoryLocks.lockB && DATA.storyLocks && DATA.storyLocks.lockB) {
+        gameState.activeStoryLock = "lockB";
+        gameState.storyLockTriggered.lockB = "locked";
+        pushMessage("unknown", {
+          sender: "system",
+          text: `[STORY LOCK B] ${DATA.storyLocks.lockB.title} — ${DATA.storyLocks.lockB.requirementText}（請前往『03:00』終端機輸入金鑰解鎖）`
+        });
+        gameState.terminalLogs.push("[LOCK_B] ST_ANN_402_ENCRYPTED // AUTH_REQUIRED: GATE+FILE");
+      }
+
       gameState.chats.unknown.pendingOptions = [
         ...dn.normalReplies.map((r) => ({ id: r.id, label: r.playerText, playerText: r.playerText, contactReply: r.contactReply, effects: r.effects, kind: "day_normal_reply", isFormal: false })),
         ...dn.formalQuestions.map((q) => ({ id: q.id, label: q.label, answers: q.answers, effects: q.effects, kind: "formal_question", isFormal: true }))
       ];
+      recordFlowchartSnapshot("d5_night", "Day 5 深夜 03:00");
     } else if (dayNum === 6) {
+      maybeSilentTamperNote();
+      if (!metaState.day6FailedSeeds) metaState.day6FailedSeeds = {};
+      if (!metaState.day6RetryMap) metaState.day6RetryMap = {};
+      const prevFails = metaState.day6FailedSeeds[gameState.seedId] || 0;
+      if (prevFails >= 1) {
+        metaState.day6RetryMap[gameState.seedId] = (metaState.day6RetryMap[gameState.seedId] || 0) + 1;
+        metaState.day6RetryCount = metaState.day6RetryMap[gameState.seedId];
+        saveMeta(metaState);
+      }
+      const curRetries = metaState.day6RetryMap[gameState.seedId] || 0;
+      if ((prevFails >= 2 || curRetries >= 3) && !gameState.flags.slCaughtSent) {
+        gameState.flags.slCaughtSent = true;
+        pushMessage("unknown", {
+          id: "d6_sl_caught",
+          sender: "incoming",
+          text: "「別再一直倒回 02:59 重試了。你前兩次選錯答案時手指停頓的秒數，終端都還留著紀錄。」",
+          time: "03:00"
+        });
+      }
+
       const conf = DATA.day6Confrontation;
       dn.openingMessages.forEach((m) => pushMessage("unknown", { id: m.id, sender: "incoming", text: fmt(m.text), time: "03:00" }));
       pushMessage("unknown", { sender: "system", text: conf.stage1Intro });
+      if (gameState.flags.temporalFullCodeUsed) {
+        pushMessage("unknown", { sender: "system", text: "[OVERRIDE 470918] 跨時間線全碼已壓制對方偽裝層——階段二將保留精準關鍵指認並大幅削減雜訊選項。" });
+      } else if (gameState.flags.temporalCodeAdvantage) {
+        pushMessage("unknown", { sender: "system", text: "[TEMPORAL_CODE_SYNC] 已透過未來驗證碼震懾對方——階段二將自動剔除部分誤導誘餌選項。" });
+      }
       enqueueChatOptions("unknown", conf.stage1Probes.map((p) => ({
         id: p.id,
         label: p.label,
@@ -4411,6 +5315,7 @@
         kind: "day6_stage1_probe",
         isFormal: true
       })), { replace: true });
+      recordFlowchartSnapshot("d6_night", "Day 6 深夜雙軸對質");
     } else if (dayNum === 7) {
       gameState.phase = "0300";
       gameState.anomalyAppUnlocked = true;
@@ -4460,6 +5365,9 @@
     if (burstDay <= 3 && !gameState.flags.arcCrisisTriggered) {
       triggerArcButterflyCrisis(arc, 3);
     } else {
+      if (!gameState.flags.day3AnchorTriggered) {
+        triggerDay3AnchorEvent();
+      }
       gameState.objectiveText = burstDay === 4
         ? "異常暗流正在各個聊天室與動態牆發酵，請先查證日常與真假記憶異常，重大風暴將在明日爆發。"
         : "昨晚的突發事件餘波未平，請先檢視各聯絡人反應與記憶異常，準備進入今晚行動。";
@@ -4469,6 +5377,8 @@
 
     triggerRedHerringIfDue();
     drawDynamicEventCard();
+    recordFlowchartNode("tl_" + gameState.timeline);
+    recordFlowchartSnapshot("d3_pre", "Day 3 主線抉擇前");
     showScreen("screen-home");
     saveGame();
   }
@@ -4486,13 +5396,25 @@
   function triggerArcButterflyCrisis(arc, dayNum) {
     if (!arc || !arc.day3Butterfly || gameState.flags.arcCrisisTriggered) return;
     gameState.flags.arcCrisisTriggered = true;
+    recordFlowchartNode("arc_" + arc.id);
     const bf = arc.day3Butterfly;
+
+    // 注入與本局指令性質一致的無劇透底層遙測紀錄，供跨 App 對照（不顯示分類標籤名稱）
+    const matrixCfg = (DATA.arcDirectiveMatrix && DATA.arcDirectiveMatrix[arc.id]) || null;
+    const dirNature = (matrixCfg && matrixCfg.natureByIdentity && matrixCfg.natureByIdentity[gameState.truth.contactIdentity]) || "truth_rescue";
+    const busFlag = dirNature === "reverse_trap" ? "POLARITY_INV" : (dirNature === "active_bait" ? "HOOK_REDIRECT" : "SAFE_CORRIDOR");
+    gameState.terminalLogs.push(`[SIG] ARC_BUS(${arc.id.slice(4).toUpperCase()}) :: ${busFlag}`);
 
     // 若劇本含跨 App 異常注入（如銀行 N-1209 $30,000 入帳與陌生酒店日曆），立刻注入對應 App
     if (arc.crossAppInjection) {
       if (arc.crossAppInjection.bankTx && gameState.bank && Array.isArray(gameState.bank.transactions)) {
         if (!gameState.bank.transactions.some((t) => t.id === arc.crossAppInjection.bankTx.id)) {
-          gameState.bank.transactions.unshift({ ...arc.crossAppInjection.bankTx });
+          const sym = (gameState.bank && gameState.bank.symbol) || "HK$";
+          const txCopy = { ...arc.crossAppInjection.bankTx };
+          if (typeof txCopy.amount === "string") {
+            txCopy.amount = txCopy.amount.replace("HK$", sym);
+          }
+          gameState.bank.transactions.unshift(txCopy);
           gameState.unreadBadges.finance = (gameState.unreadBadges.finance || 0) + 1;
         }
       }
@@ -4505,12 +5427,18 @@
     if (arc.id === "arc_ferry") SoundEngine.setAmbient("rain");
     SoundEngine.playHeartbeat(0.48, true);
     gameState.objectiveText = bf.objective;
-    if (bf.socialPost) {
+    const deferSocialArcs = ["arc_bistro", "arc_archive", "arc_ferry", "arc_party"];
+    if (bf.socialPost && !deferSocialArcs.includes(arc.id)) {
       gameState.socialPosts.unshift({
         ...bf.socialPost,
         body: fmt(bf.socialPost.body)
       });
       gameState.unreadBadges.feed = (gameState.unreadBadges.feed || 0) + 1;
+    }
+
+    if (dayNum === 2 && arc.day2NightWarning && !gameState.flags.arcEarlyWarningSent) {
+      gameState.flags.arcEarlyWarningSent = true;
+      pushMessage("unknown", { id: "d2_arc_warn", sender: "incoming", text: fmt(arc.day2NightWarning.warningMessage), time: "21:05" });
     }
 
     const tHost = dayNum === 2 ? "21:10" : (arc.id === "arc_ferry" ? "15:30" : "17:30");
@@ -4522,7 +5450,7 @@
       hostNpcId: bf.hostNpcId,
       secondaryNpcId: bf.secondaryNpcId,
       kind: "day3_butterfly"
-    })), { replace: true });
+    })), { replace: dayNum === 3 });
   }
 
   function applyBlindDefiancePenalty(penaltyKey, relatedNpcId, arcTitle, nature) {
@@ -4721,13 +5649,23 @@
     const dt = DATA.days[4].daytime;
     gameState.objectiveText = dt.objective;
     if (gameState.anomalyStatus === "ignored") { gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100); }
+    const d4OffsetTag = {
+      future_self: "SRC_OFFSET: +168H // SELF_SIGNATURE_MATCH",
+      alt_lover: "SRC_OFFSET: -26280H // BRANCH_ARCHIVE_2023",
+      imposter: "SRC_OFFSET: NULL_ROOT // EXTERNAL_WRITE_QUEUE",
+      desperate_shifter: "SRC_OFFSET: WARD_402 // COORDINATE_SHIFT",
+      guilty_insider: "SRC_OFFSET: PRESS_MIRROR // INTERNAL_AUDIT"
+    }[gameState.truth.contactIdentity] || "SRC_OFFSET: UNVERIFIED";
+
     gameState.terminalLogs.push(
       "[LOG] 封包校驗碼異常 // DAY_01 HASH_DIFF",
-      "[LOG] 載波頻率抖動 +0.42Hz // UNVERIFIED_NODE"
+      "[LOG] 載波頻率抖動 +0.42Hz // UNVERIFIED_NODE",
+      `[LOG] ${d4OffsetTag}`
     );
     gameState.unreadBadges.anomaly = 1;
 
     executeSilentMutation();
+    maybeSilentTamperNote();
 
     const inviteTimes = {
       lin_zhixia: "10:15",
@@ -4765,6 +5703,7 @@
       if (pool4.list && pool4.list.length) queueRetractSlip(pool4.cid, pickRandom(pool4.list));
     }
     drawDynamicEventCard();
+    recordFlowchartSnapshot("d4", "Day 4 白天");
     showScreen("screen-home");
     showToast("系統異常", "桌面出現了未知應用程式『03:00』", true);
     saveGame();
@@ -4988,7 +5927,11 @@
     playCinemaScene(climaxScene, () => {
       gameState.viewMode = prevMode;
       const ending = evaluateEnding(decisionId);
-      presentEnding(ending, decisionId);
+      if (gameState.isOriginRoute && decisionId === "origin_sync_dismantle" && ending && ending.id === "ending_dawn_0301") {
+        playDawn0301Sequence(ending, decisionId);
+      } else {
+        presentEnding(ending, decisionId);
+      }
     });
   }
 
@@ -5002,6 +5945,7 @@
 
     clearAllCallTimers();
     isIncomingCallActive = true;
+    document.body.classList.add("incoming-call-active");
     syncFourthWallTitle();
 
     const realId = gameState.truth.contactIdentity;
@@ -5022,6 +5966,7 @@
       SoundEngine.stopCallStatic();
       SoundEngine.stopHeartbeat();
       isIncomingCallActive = false;
+      document.body.classList.remove("incoming-call-active");
       overlay.classList.add("hidden");
       if (gameState) {
         gameState.flags.day4CallDone = true;
@@ -5083,15 +6028,26 @@
     };
   }
 
-  function openArchiveModal() {
+  function openArchiveModal(tabOverride = null) {
     const overlay = $("archive-modal-overlay");
     const body = $("archive-modal-body");
     if (!overlay || !body) return;
+    document.body.classList.add("archive-modal-active");
+    if (tabOverride) activeArchiveTab = tabOverride;
+
+    const tabCodex = $("archive-tab-codex");
+    const tabFlow = $("archive-tab-flowchart");
+    if (tabCodex) tabCodex.classList.toggle("active", activeArchiveTab === "codex");
+    if (tabFlow) tabFlow.classList.toggle("active", activeArchiveTab === "flowchart");
+    const statsBar = document.querySelector(".archive-stats-bar");
+    if (statsBar) statsBar.classList.toggle("hidden", activeArchiveTab === "flowchart");
 
     const codexCfg = DATA.archiveCodex || {};
     const totalTarget = codexCfg.totalEndingsTarget || 14;
-    const unlockedList = Array.isArray(metaState.unlockedEndings) ? metaState.unlockedEndings : (metaState.completedEndings || []);
-    const unlockedCount = Math.min(totalTarget, unlockedList.length);
+    const officialUnlocked = (Array.isArray(metaState.completedEndings) ? metaState.completedEndings : []).filter(isOfficialEndingId);
+    const unlockedCount = Math.min(totalTarget, officialUnlocked.length);
+    const allSeen = Array.isArray(metaState.unlockedEndings) ? metaState.unlockedEndings : officialUnlocked;
+    const isolatedFailures = allSeen.filter((eid) => !isOfficialEndingId(eid));
     const puzzles = codexCfg.corePuzzles || [];
     const unlockedPuzzles = puzzles.filter((p) => unlockedCount >= p.unlockAtEndings);
 
@@ -5132,15 +6088,25 @@
       </div>`;
     }).join("");
 
-    const endingsHtml = unlockedList.length
-      ? unlockedList.map((eid) => {
+    const endingsHtml = officialUnlocked.length
+      ? officialUnlocked.map((eid) => {
           const eObj = DATA.endings.find((e) => e.id === eid);
           if (eObj) return `<div class="puzzle-frag-item">✔ ${eObj.code} — ${eObj.title}</div>`;
-          const fObj = DATA.day7IsolatedFailures && Object.values(DATA.day7IsolatedFailures).find((f) => f.id === eid);
-          if (fObj) return `<div class="puzzle-frag-item">⚠ ${fObj.code} — ${fObj.title}</div>`;
           return `<div class="puzzle-frag-item">• ${eid}</div>`;
         }).join("")
-      : `<div class="puzzle-frag-item locked">尚未解鎖任何結局紀錄。</div>`;
+      : `<div class="puzzle-frag-item locked">尚未解鎖任何正式結局紀錄。</div>`;
+
+    const isolatedHtml = isolatedFailures.length
+      ? `<div style="margin-top:10px;">
+          <h4 class="archive-section-title">功虧一簣敗北紀錄（不計入 14 主結局）</h4>
+          ${isolatedFailures.map((fid) => {
+            const fObj = DATA.day7IsolatedFailures && Object.values(DATA.day7IsolatedFailures).find((f) => f.id === fid);
+            return fObj
+              ? `<div class="puzzle-frag-item">⚠ ${fObj.code} — ${fObj.title}</div>`
+              : `<div class="puzzle-frag-item">⚠ ${fid}</div>`;
+          }).join("")}
+        </div>`
+      : "";
 
     refreshOriginUnlockFlag(metaState);
     const originMeta = codexCfg.contacts && codexCfg.contacts.origin_00;
@@ -5174,6 +6140,19 @@
       </div>
     ` : "";
 
+    if (activeArchiveTab === "flowchart") {
+      body.innerHTML = renderFlowchartTab();
+      body.querySelectorAll("[data-jump-snap]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          SoundEngine.playTypingTick();
+          activeArchiveTab = "codex";
+          jumpToFlowchartSnapshot(btn.dataset.jumpSnap);
+        });
+      });
+      overlay.classList.remove("hidden");
+      return;
+    }
+
     body.innerHTML = `
       <div>
         <h4 class="archive-section-title">1209 核心拼圖（${unlockedPuzzles.length} / ${puzzles.length || 3}）</h4>
@@ -5188,6 +6167,7 @@
       <div>
         <h4 class="archive-section-title">已收錄結局紀錄（${unlockedCount} / ${totalTarget}）</h4>
         ${endingsHtml}
+        ${isolatedHtml}
       </div>
     `;
 
@@ -5197,6 +6177,8 @@
         metaState.forceOriginNextRun = true;
         saveMeta(metaState);
         localStorage.removeItem(LS_SAVE_KEY);
+        localStorage.removeItem(LEGACY_SAVE_KEY);
+        document.body.classList.remove("archive-modal-active");
         overlay.classList.add("hidden");
         resetToInitScreen();
         $("init-attempt-badge").textContent = "ATTEMPT #00 // OVERRIDE";
@@ -5209,6 +6191,7 @@
       btnRepNorm.onclick = () => {
         metaState.forceOriginNextRun = false;
         saveMeta(metaState);
+        document.body.classList.remove("archive-modal-active");
         overlay.classList.add("hidden");
         showToast("已切換模式", "下一次新開局將回歸 5 位聯絡人常規隨機周目", false);
       };
@@ -5231,7 +6214,7 @@
       title: f.title,
       epilogue: `${f.story}\n\n—— ${f.epilogueTag}`,
       finalPhoneState: {
-        theme: "corrupted",
+        theme: "theme-corrupted",
         statusTime: "03:04",
         statusTimeline: gameState.timeline || "T2",
         batteryText: "1%",
@@ -5273,99 +6256,105 @@
       return byId("ending_new_keeper");
     }
 
-    // 1. 吹哨者路線（guilty_insider）：硬核核對宋清霧（全城輿論鏡像）或 許嘉言+冒險鐵證
-    if (id === "guilty_insider" && (decisionId === "execute_protocol" || decisionId === "accept_override")) {
-      if (solved && (hasAlly("reporter_song") || (xuTechValid && gameState.fieldEvidence))) {
-        return byId("ending_whistleblower");
+    // 1. 吹哨者／誤判盟友路線（guilty_insider）：優先判定誤判為 imposter 或強行封鎖
+    if (id === "guilty_insider") {
+      if (decisionId === "cut_connection" || (gameState.flags.misjudgedInsiderAsImposter && decisionId !== "send_back_signal")) {
+        return byId("ending_silenced_ally");
       }
-      // 猜中或嘗試曝光但缺乏關鍵媒體／技術現實籌碼 → 30 秒內 404 抹消敗北
-      return buildIsolatedFailureEnding("whistleblower_no_media_or_tech");
-    }
-
-    // 2. 誤判盟友結局（guilty_insider 遭強行封鎖或誤判為 imposter）
-    if (id === "guilty_insider" && (decisionId === "cut_connection" || gameState.flags.misjudgedInsiderAsImposter)) {
-      return byId("ending_silenced_ally");
-    }
-
-    // 3. 取代者路線（imposter）：對抗奪權必須有許嘉言（未毀日誌）或周予安（物理破局）
-    if (id === "imposter") {
-      if (!solved && decisionId === "accept_override") {
-        return byId("ending_4_imposter");
-      }
-      if (decisionId === "execute_protocol") {
-        if (!solved || (!xuTechValid && !hasAlly("zhou_yuan"))) {
-          return buildIsolatedFailureEnding("imposter_no_tech_or_extraction");
+      if (decisionId === "execute_protocol" || decisionId === "accept_override") {
+        if (solved) {
+          if (hasAlly("reporter_song") || (xuTechValid && gameState.fieldEvidence)) {
+            return byId("ending_whistleblower");
+          }
+          // 猜中真相但缺乏關鍵媒體／技術現實籌碼 → 30 秒內 404 抹消敗北
+          return buildIsolatedFailureEnding("whistleblower_no_media_or_tech");
         }
       }
     }
 
-    // 4. 命運轉嫁者路線（desperate_shifter）：需顧沉或周予安協助安全脫身
+    // 2. 取代者路線（imposter）：交出金鑰（accept_override）必定被取代；正面抵抗需許嘉言（未毀日誌）或周予安（物理破局）
+    if (id === "imposter") {
+      if (decisionId === "accept_override") {
+        return byId("ending_4_imposter");
+      }
+      if (decisionId === "execute_protocol") {
+        if (solved && !xuTechValid && !hasAlly("zhou_yuan")) {
+          return buildIsolatedFailureEnding("imposter_no_tech_or_extraction");
+        }
+        if (!solved && gameState.trapDepth >= 2) {
+          return byId("ending_4_imposter");
+        }
+      }
+    }
+
+    // 3. 命運轉嫁者路線（desperate_shifter）：踩中替換邀約必定成替死鬼；識破後需顧沉或周予安協助脫身
     if (id === "desperate_shifter") {
-      if (!solved && (decisionId === "accept_override" || gameState.trapDepth >= 3)) {
+      if (decisionId === "accept_override" || (!solved && gameState.trapDepth >= 3 && decisionId !== "send_back_signal")) {
         return byId("ending_scapegoat");
       }
-      if (decisionId === "execute_protocol" || decisionId === "cut_connection") {
+      if (solved && (decisionId === "execute_protocol" || decisionId === "cut_connection")) {
         if (hasAlly("dr_gu") || hasAlly("zhou_yuan")) {
-          if (solved && hasAlly("lin_zhixia") && lin.trust >= 75 && lin.affection >= 80 && decisionId === "execute_protocol") {
+          if (hasAlly("lin_zhixia") && lin.trust >= 75 && lin.affection >= 80 && decisionId === "execute_protocol") {
             return byId("ending_2_sweet_reality");
           }
           return byId("ending_guilt_survivor");
         }
-        if (allies.length === 0 || gameState.trapDepth >= 2) {
+        if (decisionId === "execute_protocol" || allies.length === 0 || gameState.trapDepth >= 2) {
           return buildIsolatedFailureEnding("shifter_no_medical_or_extraction");
         }
         return byId("ending_guilt_survivor");
       }
     }
 
-    // 5. 總原則：若玩家完全忽視所有人際關係（activeAllies.length === 0），即使 Day 6 盲測全對，執行任何危機阻止協定都功虧一簣
-    if (decisionId === "execute_protocol" && allies.length === 0) {
+    // 4. 總原則（僅限已看穿真相 solved）：若完全忽視人際籌碼（activeAllies.length === 0），執行危機阻止協定將功虧一簣
+    if (solved && decisionId === "execute_protocol" && allies.length === 0) {
       if (id === "alt_lover") return buildIsolatedFailureEnding("alt_lover_no_anchor");
       if (id === "future_self") return buildIsolatedFailureEnding("future_self_no_anchor_or_tech");
       return buildIsolatedFailureEnding("generic_isolated_failure");
     }
 
-    // 6. 另世愛人路線（alt_lover）：若嘗試正面拒絕/執行協定，必須有林知夏或阿念定錨拉住現世
-    if (id === "alt_lover" && decisionId === "execute_protocol" && !hasAlly("lin_zhixia") && !hasAlly("sister_nian")) {
+    // 5. 另世愛人路線（alt_lover）：識破後正面執行協定需林知夏或阿念定錨拉住現世
+    if (id === "alt_lover" && solved && decisionId === "execute_protocol" && !hasAlly("lin_zhixia") && !hasAlly("sister_nian")) {
       return buildIsolatedFailureEnding("alt_lover_no_anchor");
     }
 
-    // 7. 抵抗 T2 / 低穩定度苦澀代價：若無阿念（血緣定錨）或未成功安撫異常點，T2 或穩定度過低將無法抵銷現實遺忘代價
+    // 6. 抵抗 T2 / 低穩定度苦澀代價：若無阿念（血緣定錨）或未成功安撫異常點，T2 或穩定度過低將無法抵銷現實遺忘代價
     if (decisionId === "execute_protocol" && (gameState.timeline === "T2" || stab < 45) && !hasForgetShield) {
       return byId("ending_7_bitter");
     }
 
-    // 8. 隱藏二周目真結局・跳出第十九次輪迴（需至少 1 名現實盟友）
-    if (metaState.attemptCount >= 20 && solved && stab >= 55 && allies.length >= 1 && decisionId === "execute_protocol") {
-      return byId("ending_1_break_loop");
-    }
-
-    // 9. 戀愛真結局・雙向奔赴的日常（必須 truthSolved 且 activeAllies 包含林知夏且高信任/高好感）
+    // 7. 【選項 1】戀愛真結局・雙向奔赴的日常（優先於高週目跳出輪迴，確保高信任林知夏不被蓋過）
     if (solved && hasAlly("lin_zhixia") && lin.trust >= 75 && lin.affection >= 80 && decisionId === "execute_protocol") {
       return byId("ending_2_sweet_reality");
     }
 
-    // 10. 真結局・裂縫修復（需 truthSolved 且至少 1 名現實盟友與足夠穩定度）
-    if (solved && stab >= 50 && allies.length >= 1 && decisionId === "execute_protocol") {
+    // 8. 【選項 1】隱藏二周目真結局・跳出第十九次輪迴（已解鎖過一次後，非 future_self 身分讓位給「裂縫修復」）
+    const breakLoopUnlocked = Array.isArray(metaState.completedEndings) && metaState.completedEndings.includes("ending_1_break_loop");
+    if (metaState.attemptCount >= 20 && solved && stab >= 55 && allies.length >= 1 && decisionId === "execute_protocol" && (!breakLoopUnlocked || id === "future_self")) {
+      return byId("ending_1_break_loop");
+    }
+
+    // 9. 真結局・裂縫修復（穩定度門檻 45% 與低穩定度 7 號結局無縫銜接）
+    if (solved && stab >= 45 && allies.length >= 1 && decisionId === "execute_protocol") {
       return byId("ending_3_crack_fixed");
     }
 
-    // 11. 執念結局・跨越時間線
+    // 10. 執念結局・跨越時間線
     if (id === "alt_lover" && gameState.trustContact >= 75 && decisionId === "accept_override") {
       return byId("ending_5_alt_lover");
     }
 
-    // 12. 懸疑結局・下一個 03:00
+    // 11. 懸疑結局・下一個 03:00
     if (decisionId === "send_back_signal" || (!solved && anom >= 80 && decisionId !== "cut_connection")) {
       return byId("ending_6_next0300");
     }
 
-    // 13. 苦澀結局・無可挽回的代價
+    // 12. 苦澀結局・無可挽回的代價
     if (decisionId === "execute_protocol" && stab < 45) {
       return byId("ending_7_bitter");
     }
 
-    // 14. 現實結局・拒接來電
+    // 13. 現實結局・拒接來電
     if (decisionId === "cut_connection") {
       return byId("ending_8_reality");
     }
@@ -5393,10 +6382,18 @@
     if (!metaState.unlockedEndings.includes(ending.id)) {
       metaState.unlockedEndings.push(ending.id);
     }
-    const isOfficialEnding = DATA.endings.some((e) => e.id === ending.id);
+    const isOfficialEnding = isOfficialEndingId(ending.id);
+    metaState.completedEndings = (Array.isArray(metaState.completedEndings) ? metaState.completedEndings : []).filter(isOfficialEndingId);
     if (isOfficialEnding && !metaState.completedEndings.includes(ending.id)) {
       metaState.completedEndings.push(ending.id);
     }
+    if (!Array.isArray(metaState.discoveredShards)) metaState.discoveredShards = [];
+    if (ending.id === "ending_4_imposter" && !metaState.discoveredShards.includes("47")) metaState.discoveredShards.push("47");
+    if (ending.id === "ending_scapegoat" && !metaState.discoveredShards.includes("09")) metaState.discoveredShards.push("09");
+    if (ending.id === "ending_whistleblower" && !metaState.discoveredShards.includes("18")) metaState.discoveredShards.push("18");
+    if (!metaState.flowchartNodes || typeof metaState.flowchartNodes !== "object") metaState.flowchartNodes = {};
+    metaState.flowchartNodes["ending_" + ending.id] = true;
+    const officialCount = metaState.completedEndings.length;
     // 神秘聯絡人圖鑑兩級解鎖規則：Day 6 識破並存活才解鎖 full，否則解鎖 partial（不降級已有 full）
     if (!metaState.contactCodex) metaState.contactCodex = createDefaultCodex();
     const survivalForCodex = ["ending_whistleblower", "ending_1_break_loop", "ending_2_sweet_reality", "ending_3_crack_fixed", "ending_guilt_survivor"];
@@ -5413,6 +6410,9 @@
     refreshOriginUnlockFlag(metaState);
     metaState.attemptCount = thisAttempt + 1;
     saveMeta(metaState);
+    syncRevelationUI();
+    clearAllPhaseTimers();
+    syncOriginRitualBar();
     localStorage.removeItem(LS_SAVE_KEY);
     localStorage.removeItem(LEGACY_SAVE_KEY);
 
@@ -5423,7 +6423,7 @@
     if (ending.finalPhoneState.statusDate) {
       const sdEl = $("status-date");
       if (sdEl) sdEl.textContent = ending.finalPhoneState.statusDate;
-      const hdEl = $("home-date");
+      const hdEl = $("home-day-label");
       if (hdEl) hdEl.textContent = `2026/${ending.finalPhoneState.statusDate} ・ 破曉`;
     }
     $("status-battery-text").textContent = ending.finalPhoneState.batteryText;
@@ -5445,6 +6445,72 @@
     const anchorObj = DATA.npcs[gameState.truth.anomalyNPC];
     const crisisObj = DATA.crises[gameState.truth.day7Crisis];
     const predObj = DATA.predictions[gameState.truth.testPrediction];
+
+    // 機密檔案結算卡（視覺排版 ＋ 截圖分享卡）
+    const dossierCard = $("ending-dossier-card");
+    if (dossierCard) {
+      dossierCard.classList.remove("tier-finale", "tier-true", "tier-tragic", "tier-isolated", "tier-neutral");
+      let tierClass = "tier-neutral";
+      let stampText = "ARCHIVED";
+      if (ending.id === "ending_dawn_0301") {
+        tierClass = "tier-finale";
+        stampText = "DAWN 03:01";
+      } else if (["ending_whistleblower", "ending_1_break_loop", "ending_2_sweet_reality", "ending_3_crack_fixed"].includes(ending.id)) {
+        tierClass = "tier-true";
+        stampText = "DECLASSIFIED";
+      } else if (ending.id === "ending_new_keeper") {
+        tierClass = "tier-tragic";
+        stampText = "SEALED 00";
+      } else if (["ending_4_imposter", "ending_scapegoat", "ending_silenced_ally"].includes(ending.id)) {
+        tierClass = "tier-tragic";
+        stampText = "CORRUPTED";
+      } else if (!isOfficialEnding) {
+        tierClass = "tier-isolated";
+        stampText = "ISOLATED";
+      }
+      dossierCard.classList.add(tierClass);
+      const stampEl = $("dossier-stamp");
+      if (stampEl) stampEl.textContent = stampText;
+    }
+    if ($("dossier-attempt-tag")) {
+      $("dossier-attempt-tag").textContent = gameState.isOriginRoute ? "ATTEMPT #00 // OVERRIDE" : `ATTEMPT #${thisAttempt}`;
+    }
+    if ($("dossier-holder") && gameState.player) {
+      $("dossier-holder").textContent = `檔案持有人：${gameState.player.name} ・ ${gameState.player.city}`;
+    }
+    if ($("dossier-stat-timeline")) $("dossier-stat-timeline").textContent = gameState.timeline || "T0";
+    if ($("dossier-stat-stability")) $("dossier-stat-stability").textContent = `${clamp(Math.round(gameState.timelineStability || 0), 0, 100)}%`;
+    if ($("dossier-stat-anomaly")) $("dossier-stat-anomaly").textContent = `${clamp(Math.round(gameState.anomalyLevel || 0), 0, 100)}%`;
+    if ($("dossier-stat-collection")) $("dossier-stat-collection").textContent = `${officialCount} / 14`;
+    if ($("dossier-date-mark")) {
+      $("dossier-date-mark").textContent = ending.finalPhoneState.statusDate
+        ? `2026/${ending.finalPhoneState.statusDate} ・ ${ending.finalPhoneState.statusTime}`
+        : `2026/12/09 ・ ${ending.finalPhoneState.statusTime || "03:00"}`;
+    }
+    const metaTagsEl = $("dossier-meta-tags");
+    if (metaTagsEl) {
+      metaTagsEl.innerHTML = "";
+      const addTag = (txt, cls) => {
+        const sp = document.createElement("span");
+        sp.className = cls;
+        sp.textContent = txt;
+        metaTagsEl.appendChild(sp);
+      };
+      addTag(`來源：${identityObj ? identityObj.name : gameState.truth.contactIdentity}`, "dossier-tag tag-accent");
+      addTag(`事件：${crisisObj ? crisisObj.name : "1209 靜默閉環"}`, "dossier-tag");
+      if (gameState.isOriginRoute) {
+        addTag(`${(gameState.awakenedAllies || []).length} / 6 覺醒同伴`, "dossier-tag tag-chip");
+      } else if (Array.isArray(gameState.activeRealityChips) && gameState.activeRealityChips.length) {
+        gameState.activeRealityChips.slice(0, 2).forEach((c) => {
+          addTag(`${c.npcName}・${c.chipName}`, "dossier-tag tag-chip");
+        });
+        if (gameState.activeRealityChips.length > 2) {
+          addTag(`+${gameState.activeRealityChips.length - 2} 項籌碼`, "dossier-tag tag-chip");
+        }
+      } else {
+        addTag("無現實盟友籌碼", "dossier-tag");
+      }
+    }
 
     const conf = DATA.day6Confrontation;
     const truthAns = conf.truthAnswerMap[gameState.truth.contactIdentity];
@@ -5476,10 +6542,21 @@
       return `  - Day ${c.day}｜${c.character}｜${c.meta} ${note}`;
     }).join("\n") || "  - （本局關閉了電影模式）";
 
-    const unlockedFragCount = Math.min(INCIDENT_1209_FRAGMENTS.length, Math.max(1, metaState.completedEndings.length));
+    const unlockedFragCount = Math.min(INCIDENT_1209_FRAGMENTS.length, Math.max(1, officialCount));
     const unlockedFragments = INCIDENT_1209_FRAGMENTS.slice(0, unlockedFragCount).join("\n");
 
+    const observerNote = buildObserverReview(ending, decisionId);
+    const tamperedEntries = gameState.tamperedNotes ? Object.values(gameState.tamperedNotes) : [];
+    const tamperReportLines = tamperedEntries.length
+      ? [
+          ``,
+          `【已還原備忘錄無聲竄改紀錄】`,
+          ...tamperedEntries.map((t) => `  - 原始「${t.origTitle}」：${t.origText}`)
+        ]
+      : [];
+
     $("ending-report").textContent = [
+      ...(observerNote ? ["【觀察者短評】", observerNote, ""] : []),
       `【本局 World Seed 真相解密】`,
       `・03:00 聯絡人真實身份：${identityObj.name}（${identityObj.code}）`,
       `・高仿真煙霧彈（人類烏龍）：${(gameState.truth.decoyNPCs || []).map((d) => DATA.npcs[d] ? DATA.npcs[d].name : d).join("、") || "無"}｜裂縫竊聽觸發：${gameState.riftEavesdropped ? "是（敵方竊聽了你的私密細節）" : "否"}`,
@@ -5529,6 +6606,7 @@
       ...(gameState.nightActionHistory.length ? gameState.nightActionHistory.map((x) => "  - " + x) : ["  - （未執行夜間單一配額行動）"]),
       ...(gameState.causalFalloutLog.length ? gameState.causalFalloutLog.map((x) => "  - " + x) : ["  - （本局未觸發 T1/T2 因果代價轉嫁）"]),
       `  - 隱藏結算：陷阱深度 trapDepth=${gameState.trapDepth} ｜ 證據遭誘導銷毀=${gameState.evidenceLost ? "是" : "否"} ｜ 冒險取證鐵證=${gameState.fieldEvidence ? "是" : "否"} ｜ 預言漂移=${gameState.timelineDrift ? "已開啟" : "未觸發"}`,
+      ...tamperReportLines,
       ``,
       `【本局電影視角剪影解密】`,
       shadowLogs,
@@ -5536,7 +6614,7 @@
       `【跨周目解鎖：1209 靜默事故檔案庫（${unlockedFragCount} / ${INCIDENT_1209_FRAGMENTS.length}）】`,
       unlockedFragments,
       ``,
-      `已解鎖結局進度：${metaState.completedEndings.length} / 14`
+      `已解鎖結局進度：${officialCount} / 14`
     ].join("\n");
 
     $("ending-report").classList.add("hidden");
@@ -5587,7 +6665,645 @@
   }
 
   /* ========================================================================
-     21. 事件綁定與啟動入口
+     21. Phase 1–3 核心子系統（第四面牆、跨時間線驗證門、拆解儀式、時間軸分歧圖、故事鎖、裏視角）
+     ======================================================================== */
+  function clearAllPhaseTimers({ keepRitual = false } = {}) {
+    activeGhostDraftTimers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    activeGhostDraftTimers = [];
+    const inputPh = $("chat-input-placeholder");
+    if (inputPh && inputPh.classList.contains("ghost-draft-active")) {
+      inputPh.classList.remove("ghost-draft-active");
+      if (gameState && currentChatId && gameState.chats[currentChatId]) {
+        const hasOpts = (gameState.chats[currentChatId].pendingOptions || []).length > 0;
+        inputPh.textContent = hasOpts
+          ? "請點擊上方回覆或提問…"
+          : (currentChatId === "unknown" && gameState.phase === "day" ? "訊號已斷開，等待下次 03:00…" : "目前沒有可回覆的選項");
+      } else {
+        inputPh.textContent = "請選擇回覆或提問…";
+      }
+    }
+    activeTemporalTimers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    activeTemporalTimers = [];
+    activeCollapseTimers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    activeCollapseTimers = [];
+    activeRevelationTimers.forEach((t) => { clearTimeout(t); clearInterval(t); });
+    activeRevelationTimers = [];
+    if (!keepRitual && originRitualInterval) {
+      clearInterval(originRitualInterval);
+      originRitualInterval = null;
+    }
+  }
+
+  function canUseRevelationMode() {
+    const completed = Array.isArray(metaState.completedEndings) ? metaState.completedEndings.filter(isOfficialEndingId) : [];
+    const seen = Array.isArray(metaState.unlockedEndings) ? metaState.unlockedEndings : [];
+    return completed.length >= 1 || seen.some(isOfficialEndingId);
+  }
+
+  function showRevelationFlashHint() {
+    const el = $("revelation-flash-hint");
+    if (!el) return;
+    el.classList.remove("hidden");
+    const t = setTimeout(() => el.classList.add("hidden"), 4500);
+    activeRevelationTimers.push(t);
+  }
+
+  function syncRevelationUI() {
+    const unlocked = canUseRevelationMode();
+    const isOn = gameState
+      ? Boolean(gameState.revelationMode && unlocked)
+      : Boolean(metaState.revelationMode && unlocked);
+    if (gameState) gameState.revelationMode = isOn;
+    const row = $("row-revelation-mode");
+    const sel = $("input-revelation-mode");
+    if (row) row.classList.toggle("hidden", !unlocked);
+    if (sel && !gameState) sel.value = isOn ? "on" : "off";
+    const btn = $("btn-toggle-revelation");
+    const lbl = $("label-revelation-state");
+    if (btn) {
+      btn.classList.toggle("hidden", !unlocked);
+      btn.setAttribute("aria-pressed", String(isOn));
+    }
+    if (lbl) lbl.textContent = isOn ? "裏視角：開" : "裏視角：關";
+  }
+
+  function maybeSilentTamperNote() {
+    if (!gameState || gameState.isOriginRoute || gameState.phase === "ending") return;
+    if (gameState.day < 4 && gameState.anomalyLevel < 65) return;
+    if (!gameState.tamperedNotes) gameState.tamperedNotes = {};
+    if (Object.keys(gameState.tamperedNotes).length >= 1) return;
+    const candidates = (gameState.clues || []).filter((c) => !gameState.tamperedNotes[c.id] && c.day <= 3);
+    if (!candidates.length) return;
+    const target = candidates.find((c) => /聖安|醫院|1209|預言|病歷|防波堤/.test((c.title || "") + (c.text || ""))) || candidates[0];
+    gameState.tamperedNotes[target.id] = {
+      origTitle: target.title,
+      origText: target.text,
+      tamperedAtDay: gameState.day
+    };
+    target.text = "你確定三年前躺在聖安醫院 00 號床的人，不是你自己嗎？";
+  }
+
+  function maybePlayGhostDraft(chatId) {
+    if (!gameState || gameState.isOriginRoute || !gameState.flags || gameState.flags.ghostDraftShown) return;
+    if (chatId !== "lin_zhixia" && chatId !== "xu_jiayan") return;
+    const eligibleDay3Night = gameState.day === 3 && isNightPhase(gameState);
+    const eligibleDay4Late = gameState.day === 4 && (isNightPhase(gameState) || gameState.flags.day4HangoutDone);
+    if (!eligibleDay3Night && !eligibleDay4Late) return;
+    const chat = gameState.chats[chatId];
+    if (!chat) return;
+    const inputPh = $("chat-input-placeholder");
+    if (!inputPh) return;
+
+    gameState.flags.ghostDraftShown = true;
+    saveGame();
+
+    const draftText = "千萬別打開今天晚上的 03:00，他們全部都在說謊——";
+    inputPh.classList.add("ghost-draft-active");
+    inputPh.textContent = draftText;
+
+    const pauseTimer = setTimeout(() => {
+      if (currentChatId !== chatId) return;
+      let remaining = draftText;
+      let tickIdx = 0;
+      const delTimer = setInterval(() => {
+        if (currentChatId !== chatId) {
+          clearInterval(delTimer);
+          return;
+        }
+        if (remaining.length <= 0) {
+          clearInterval(delTimer);
+          inputPh.classList.remove("ghost-draft-active");
+          const hasOpts = gameState && gameState.chats[chatId] && gameState.chats[chatId].pendingOptions.length > 0;
+          inputPh.textContent = hasOpts ? "請點擊上方回覆或提問…" : "目前沒有可回覆的選項";
+          return;
+        }
+        remaining = remaining.slice(0, -1);
+        inputPh.textContent = remaining || " ";
+        tickIdx += 1;
+        if (tickIdx % 2 === 1) SoundEngine.playTap();
+      }, 48);
+      activeGhostDraftTimers.push(delTimer);
+    }, 1500);
+    activeGhostDraftTimers.push(pauseTimer);
+  }
+
+  function buildObserverReview(ending, decisionId) {
+    if (!gameState || !DATA.observerReviews || !ending) return "";
+    const victoryIds = [
+      "ending_whistleblower",
+      "ending_1_break_loop",
+      "ending_2_sweet_reality",
+      "ending_3_crack_fixed",
+      "ending_dawn_0301",
+      "ending_new_keeper"
+    ];
+    if (victoryIds.includes(ending.id)) return "";
+
+    const pool = DATA.observerReviews;
+    let key = "default_bad";
+    const solved = Boolean(gameState.truthSolved || (gameState.truthPartiallySolved && (gameState.activeAllies || []).length >= 1));
+    if (ending.id === "ending_silenced_ally") {
+      key = "misjudged_insider";
+    } else if (ending.id.startsWith("isolated_") || (solved && (gameState.activeAllies || []).length === 0 && decisionId === "execute_protocol")) {
+      key = "isolated_no_ally";
+    } else if (ending.id === "ending_scapegoat") {
+      key = "scapegoat_trap";
+    } else if (ending.id === "ending_4_imposter") {
+      key = "imposter_replaced";
+    } else if (gameState.arcDirectiveAuditLog && gameState.arcDirectiveAuditLog.some((x) => x.includes("反話心理陷阱") && x.includes("正中下懷"))) {
+      key = "reverse_trap_hit";
+    } else if (ending.id === "ending_7_bitter" && gameState.anomalyStatus === "ignored") {
+      key = "anomaly_ignored";
+    }
+    const list = pool[key] || pool.default_bad;
+    return Array.isArray(list) ? list[(metaState.attemptCount || 0) % list.length] : "";
+  }
+
+  function normalizeTemporalCode(raw) {
+    return String(raw || "")
+      .trim()
+      .toUpperCase()
+      .replace(/^AUTH_KEY\s*[:：]?\s*/, "")
+      .replace(/^GATE[-\s]?/, "")
+      .replace(/^FILE[-\s]?/, "")
+      .replace(/[\s\-]/g, "");
+  }
+
+  function handleTerminalCodeSubmit() {
+    if (!gameState) return;
+    const inp = $("input-term-code");
+    const fb = $("term-code-feedback");
+    if (!inp || !fb) return;
+
+    const code = normalizeTemporalCode(inp.value);
+    if (!code) {
+      fb.className = "term-code-feedback is-err";
+      fb.textContent = "[ERR_403: 校驗碼無效]";
+      SoundEngine.playGlitchNoise(0.12);
+      return;
+    }
+
+    // 情境 A：Origin Route Day 7 三步驟儀式（第 3 步輸入 470918）
+    if (gameState.isOriginRoute && gameState.day === 7 && gameState.originRitual) {
+      if (code === "470918") {
+        gameState.originRitual.step3Code = true;
+        SoundEngine.playConfirmPing();
+        fb.className = "term-code-feedback is-ok";
+        fb.textContent = "[ACCEPTED] 跨周目總密鑰 470918 校驗通過。";
+        syncOriginRitualBar();
+        saveGame();
+        renderAnomalyTerminal();
+      } else {
+        fb.className = "term-code-feedback is-err";
+        fb.textContent = "[ERR_403: 校驗碼無效]";
+        SoundEngine.playGlitchNoise(0.14);
+      }
+      return;
+    }
+
+    // 情境 B：Day 5 若正處於紅色故事鎖，直接嘗試碎鎖
+    if (gameState.activeStoryLock && !gameState.storyLockTriggered[gameState.activeStoryLock]) {
+      const lockObj = DATA.storyLocks && DATA.storyLocks[gameState.activeStoryLock];
+      if (lockObj && lockObj.acceptedCodes.includes(code)) {
+        attemptUnlockStoryLock(gameState.activeStoryLock, code);
+        inp.value = "";
+        fb.className = "term-code-feedback is-ok";
+        fb.textContent = `[UNLOCKED] 紅鎖已碎裂（代碼：${code}）`;
+        return;
+      }
+    }
+
+    // 情境 C：Day 4–6 常規周目跨時間線密碼門
+    if (gameState.day < 4 || gameState.day > 6 || gameState.isOriginRoute) {
+      fb.className = "term-code-feedback is-err";
+      fb.textContent = "[ERR_403: 校驗碼無效]";
+      SoundEngine.playGlitchNoise(0.12);
+      return;
+    }
+
+    const validCodes = ["47", "09", "18", "470918"];
+    if (!validCodes.includes(code)) {
+      fb.className = "term-code-feedback is-err";
+      fb.textContent = "[ERR_403: 校驗碼無效]";
+      SoundEngine.playGlitchNoise(0.14);
+      return;
+    }
+
+    if (Array.isArray(gameState.usedTemporalCodes) && gameState.usedTemporalCodes.includes(code)) {
+      fb.className = "term-code-feedback is-ok";
+      fb.textContent = `[SYNCED] 驗證碼 ${code} 已寫入本局緩衝區。`;
+      return;
+    }
+
+    // 觸發 5 秒極致靜默演出（暫停底噪與心跳、微震）
+    inp.value = "";
+    inp.disabled = true;
+    if ($("btn-submit-term-code")) $("btn-submit-term-code").disabled = true;
+    fb.className = "term-code-feedback is-freeze";
+    fb.textContent = "[CARRIER_FREEZE // 00:05] 載波絕對靜默中……";
+
+    SoundEngine.setAmbient("off");
+    SoundEngine.stopHeartbeat();
+    const device = $("phone-device");
+    if (device) {
+      device.classList.remove("phone-vibrate");
+      void device.offsetWidth;
+      device.classList.add("phone-vibrate");
+    }
+
+    const t = setTimeout(() => {
+      if (device) device.classList.remove("phone-vibrate");
+      inp.disabled = false;
+      if ($("btn-submit-term-code")) $("btn-submit-term-code").disabled = false;
+      if (!gameState) return;
+
+      if (!Array.isArray(gameState.usedTemporalCodes)) gameState.usedTemporalCodes = [];
+      gameState.usedTemporalCodes.push(code);
+      gameState.flags.temporalCodeAdvantage = true;
+      if (code === "470918") gameState.flags.temporalFullCodeUsed = true;
+
+      const id = gameState.truth.contactIdentity;
+      const confCfg = DATA.temporalCodeConfessions || {};
+      const byId = confCfg.byIdentity && confCfg.byIdentity[id];
+      const shockMsg = confCfg.universalShock || "「……等一下。這組驗證碼理論上 72 小時後才會由系統生成。你根本不可能知道。……你到底已經死過、重來幾次了？」";
+      const replyMsg = byId ? (code === "470918" ? byId.full : byId.shard) : "";
+
+      pushMessage("unknown", { sender: "incoming", text: fmt(shockMsg), time: gameState.currentTime || "03:00" });
+      if (replyMsg) {
+        pushMessage("unknown", { sender: "incoming", text: fmt(replyMsg), time: gameState.currentTime || "03:00" });
+      }
+      gameState.terminalLogs.push(`[OVERRIDE] CROSS-LOOP VERIFICATION ACCEPTED :: CODE=${code}`);
+      addClue(
+        `clue_temporal_${code}`,
+        `跨時間線驗證碼 ${code} 破譯結果`,
+        `${shockMsg}\n${replyMsg}`
+      );
+      SoundEngine.playMsgUnknown();
+      fb.className = "term-code-feedback is-ok";
+      fb.textContent = `[ACCEPTED] ${code} 已壓制訊號來源——前往『訊息』查看對方的動搖。`;
+      showToast("跨時間線驗證通過", "未知聯絡人似乎被這組未來的代碼徹底震懾了。", true);
+      if (gameState.day >= 5 || isNightPhase(gameState)) {
+        SoundEngine.setAmbient("night0300", gameState.anomalyLevel);
+      }
+      saveGame();
+      renderAnomalyTerminal();
+      renderHomeBadges();
+    }, 5000);
+    activeTemporalTimers.push(t);
+  }
+
+  function syncOriginRitualBar() {
+    const bar = $("origin-ritual-bar");
+    if (!bar) return;
+    if (!gameState || !gameState.isOriginRoute || gameState.day !== 7 || !gameState.originRitual || gameState.phase === "ending") {
+      bar.classList.add("hidden");
+      return;
+    }
+    const r = gameState.originRitual;
+    bar.classList.remove("hidden");
+    const timerEl = $("ritual-timer-text");
+    if (timerEl) timerEl.textContent = `00:${String(clamp(r.secondsLeft, 0, 30)).padStart(2, "0")}`;
+    const s1 = $("ritual-step-1");
+    const s2 = $("ritual-step-2");
+    const s3 = $("ritual-step-3");
+    if (s1) s1.classList.toggle("done", Boolean(r.step1Name));
+    if (s2) s2.classList.toggle("done", Boolean(r.step2Photo));
+    if (s3) s3.classList.toggle("done", Boolean(r.step3Code && r.step3ArchitectConfirm));
+  }
+
+  function startOriginRitualTimer() {
+    if (originRitualInterval) {
+      clearInterval(originRitualInterval);
+      originRitualInterval = null;
+    }
+    if (!gameState || !gameState.isOriginRoute || gameState.day !== 7 || !gameState.originRitual) return;
+    syncOriginRitualBar();
+
+    originRitualInterval = setInterval(() => {
+      if (!gameState || !gameState.isOriginRoute || gameState.day !== 7 || !gameState.originRitual || gameState.phase === "ending") {
+        clearInterval(originRitualInterval);
+        originRitualInterval = null;
+        return;
+      }
+      const r = gameState.originRitual;
+      if (r.step1Name && r.step2Photo && r.step3Code && r.step3ArchitectConfirm) {
+        const timerEl = $("ritual-timer-text");
+        if (timerEl) timerEl.textContent = "READY";
+        return;
+      }
+      r.secondsLeft = (typeof r.secondsLeft === "number" ? r.secondsLeft : 30) - 1;
+      if (r.secondsLeft <= 0) {
+        r.secondsLeft = 30;
+        triggerGlitchBurst(true);
+        showToast("緩衝即將崩潰，重新同步！", "請依序鎖定【備忘錄：沈序】、【相簿：GATE-09】與【終端：470918】", true);
+      }
+      syncOriginRitualBar();
+    }, 1000);
+  }
+
+  function playDawn0301Sequence(ending, decisionId) {
+    if (originRitualInterval) {
+      clearInterval(originRitualInterval);
+      originRitualInterval = null;
+    }
+    const bar = $("origin-ritual-bar");
+    if (bar) bar.classList.add("hidden");
+
+    SoundEngine.stopHeartbeat();
+    SoundEngine.playDawnChord();
+
+    document.body.classList.remove("theme-0300", "theme-corrupted");
+    document.body.classList.add("theme-day");
+    showScreen("screen-home");
+
+    const t1 = setTimeout(() => {
+      const stEl = $("status-time");
+      if (stEl) {
+        stEl.textContent = "03:01";
+        stEl.classList.add("dawn-shift");
+      }
+      const sdEl = $("status-date");
+      if (sdEl) sdEl.textContent = "12/10";
+      const hdEl = $("home-day-label");
+      if (hdEl) hdEl.textContent = "2026/12/10 ・ 03:01 破曉";
+      const icon0300 = $("app-icon-0300");
+      if (icon0300 && !icon0300.classList.contains("hidden")) {
+        icon0300.classList.add("icon-dissolving");
+      }
+    }, 450);
+
+    const t2 = setTimeout(() => {
+      if (!gameState) return;
+      gameState.anomalyAppUnlocked = false;
+      gameState.app0300Unlocked = false;
+      const stEl = $("status-time");
+      if (stEl) stEl.classList.remove("dawn-shift");
+      const icon0300 = $("app-icon-0300");
+      if (icon0300) {
+        icon0300.classList.remove("icon-dissolving");
+        icon0300.classList.add("hidden");
+      }
+      presentEnding(ending, decisionId);
+    }, 2100);
+    activeTemporalTimers.push(t1, t2);
+  }
+
+  function recordFlowchartNode(nodeKey) {
+    if (!nodeKey) return;
+    if (!metaState.flowchartNodes || typeof metaState.flowchartNodes !== "object") {
+      metaState.flowchartNodes = {};
+    }
+    if (!metaState.flowchartNodes[nodeKey]) {
+      metaState.flowchartNodes[nodeKey] = true;
+      saveMeta(metaState);
+    }
+  }
+
+  function recordFlowchartSnapshot(nodeKey, label) {
+    recordFlowchartNode(nodeKey);
+    if (!gameState || gameState.phase === "ending") return;
+    try {
+      if (!Array.isArray(metaState.flowchartSnapshots)) metaState.flowchartSnapshots = [];
+      const arcObj = DATA.storyArcs[gameState.truth.storyArc];
+      const snap = {
+        id: `snap_${nodeKey}_${gameState.seedId || "run"}`,
+        nodeKey,
+        label,
+        day: gameState.day,
+        phase: gameState.phase,
+        timeline: gameState.timeline,
+        arcId: gameState.truth.storyArc,
+        arcTitle: arcObj ? arcObj.title : gameState.truth.storyArc,
+        isOriginRoute: Boolean(gameState.isOriginRoute),
+        savedAt: Date.now(),
+        state: JSON.parse(JSON.stringify(gameState))
+      };
+      const existingIdx = metaState.flowchartSnapshots.findIndex((s) => s.id === snap.id);
+      if (existingIdx >= 0) {
+        metaState.flowchartSnapshots.splice(existingIdx, 1);
+      }
+      metaState.flowchartSnapshots.push(snap);
+      if (metaState.flowchartSnapshots.length > 20) {
+        metaState.flowchartSnapshots = metaState.flowchartSnapshots.slice(-20);
+      }
+      saveMeta(metaState);
+    } catch (_) {}
+  }
+
+  function jumpToFlowchartSnapshot(snapId) {
+    const snaps = Array.isArray(metaState.flowchartSnapshots) ? metaState.flowchartSnapshots : [];
+    const snap = snaps.find((s) => s.id === snapId);
+    if (!snap || !snap.state) return;
+
+    clearAllRetractTimers();
+    clearAllCallTimers();
+    clearAllPhaseTimers();
+    gameState = sanitizeAndSyncState(JSON.parse(JSON.stringify(snap.state)));
+    // 若在 Day 6 對質之前或重進 Day 6 節點，計入 SL 防追蹤（保留已紀錄失敗次數）
+    if (gameState.day >= 6 && gameState.seedId && metaState.day6FailedSeeds && metaState.day6FailedSeeds[gameState.seedId]) {
+      metaState.day6RetryMap[gameState.seedId] = (metaState.day6RetryMap[gameState.seedId] || 0) + 1;
+      metaState.day6RetryCount = metaState.day6RetryMap[gameState.seedId];
+      saveMeta(metaState);
+    }
+    saveGame();
+    syncRevelationUI();
+    document.body.classList.remove("archive-modal-active");
+    const overlay = $("archive-modal-overlay");
+    if (overlay) overlay.classList.add("hidden");
+    syncGameClock(gameState.currentTime, { force: true });
+    if (gameState.isOriginRoute && gameState.day === 7 && gameState.originRitual) {
+      syncOriginRitualBar();
+      startOriginRitualTimer();
+    }
+    showScreen("screen-home");
+    renderHome();
+    showToast("時間軸節點回溯完成", `已跳回：${snap.label}（${snap.timeline}）`, true);
+  }
+
+  function attemptUnlockStoryLock(lockId, rawCode) {
+    if (!gameState || !DATA.storyLocks || !DATA.storyLocks[lockId]) return false;
+    const lock = DATA.storyLocks[lockId];
+    const code = normalizeTemporalCode(rawCode);
+    const hasShardsAuto = rawCode === "__AUTO_SHARDS__" && lock.requiredShards.every((s) => (metaState.discoveredShards || []).includes(s));
+    const codeOk = lock.acceptedCodes.includes(code);
+    if (!hasShardsAuto && !codeOk) {
+      showToast("故事鎖拒絕存取", "金鑰尚未匹配，請於其他時間線取得關鍵密碼碎片。", true);
+      SoundEngine.playGlitchNoise(0.15);
+      return false;
+    }
+
+    SoundEngine.playGlassShatter();
+    triggerGlitchBurst(false);
+    const card = document.querySelector(`[data-story-lock="${lockId}"]`);
+    if (card) card.classList.add("shattering");
+
+    if (!metaState.unlockedStoryLocks) metaState.unlockedStoryLocks = { lockA: false, lockB: false };
+    metaState.unlockedStoryLocks[lockId] = true;
+    saveMeta(metaState);
+
+    if (!gameState.storyLockTriggered) gameState.storyLockTriggered = {};
+    gameState.storyLockTriggered[lockId] = "unlocked";
+    recordFlowchartNode(`lock_${lockId}`);
+    addClue(`clue_storylock_${lockId}`, lock.unlockClueTitle, lock.unlockClueText);
+    if (lockId === "lockA") {
+      gameState.fieldEvidence = true;
+      gameState.terminalLogs.push("[UNLOCK] STORY_LOCK_A SHATTERED // 1209 BOOT ORDER EXTRACTED");
+    } else if (lockId === "lockB") {
+      if (gameState.npcs && gameState.npcs.dr_gu) {
+        gameState.npcs.dr_gu.trust = clamp(gameState.npcs.dr_gu.trust + 12, 0, 100);
+      }
+      gameState.terminalLogs.push("[UNLOCK] STORY_LOCK_B SHATTERED // ST_ANN_402 RECORD EXTRACTED");
+    }
+    pushMessage("unknown", { sender: "incoming", text: fmt(lock.unlockDialogue), time: gameState.currentTime || "03:00" });
+    showToast("STORY LOCK 已碎裂！", lock.unlockClueTitle, true);
+    saveGame();
+
+    setTimeout(() => {
+      if (currentChatId === "unknown") renderChatMessages("unknown");
+      if ($("app-anomaly") && $("app-anomaly").classList.contains("active")) renderAnomalyTerminal();
+      const archOv = $("archive-modal-overlay");
+      if (archOv && !archOv.classList.contains("hidden") && activeArchiveTab === "flowchart") {
+        openArchiveModal("flowchart");
+      }
+    }, 450);
+    return true;
+  }
+
+  function renderFlowchartTab() {
+    const nodes = metaState.flowchartNodes || {};
+    const locks = metaState.unlockedStoryLocks || {};
+    const snaps = Array.isArray(metaState.flowchartSnapshots) ? metaState.flowchartSnapshots.slice().reverse() : [];
+    const officialSeen = Array.isArray(metaState.completedEndings) ? metaState.completedEndings.filter(isOfficialEndingId) : [];
+    const curDay = gameState ? gameState.day : null;
+    const curTl = gameState ? gameState.timeline : null;
+
+    const spineHtml = [
+      { key: "d1", label: "Day 1 甦醒" },
+      { key: "d2", label: "Day 2 預言核對" },
+      { key: "d3_pre", label: "Day 3 蝴蝶抉擇" },
+      { key: "d4", label: "Day 4 03:00 侵入" },
+      { key: "d5_night", label: "Day 5 封包劫持" },
+      { key: "d6_night", label: "Day 6 雙軸對質" },
+      { key: "origin_00", label: "ATTEMPT #00" }
+    ].map((n) => {
+      const visited = Boolean(nodes[n.key]);
+      const isCur = Boolean(
+        (curDay === 1 && n.key === "d1") ||
+        (curDay === 2 && n.key === "d2") ||
+        (curDay === 3 && n.key === "d3_pre") ||
+        (curDay === 4 && n.key === "d4") ||
+        (curDay === 5 && n.key === "d5_night") ||
+        (curDay === 6 && n.key === "d6_night")
+      );
+      return `<span class="fc-node ${visited ? "visited" : ""} ${isCur ? "current" : ""}">${visited ? "●" : "○"} ${n.label}</span>`;
+    }).join('<span style="color:#475569;">→</span>');
+
+    const tlHtml = ["T0", "T1", "T2"].map((tl) => {
+      const visited = Boolean(nodes[`tl_${tl}`]);
+      return `<span class="fc-node ${visited ? "visited" : ""} ${curTl === tl ? "current" : ""}">${tl} 分歧軌道</span>`;
+    }).join("");
+
+    const lockAHtml = `<span class="fc-node ${locks.lockA ? "lock-broken" : "has-lock"}">${locks.lockA ? "🔓 紅鎖 A：已碎鎖（47）" : "🔒 紅鎖 A：內部封存庫 [需 47]"}</span>`;
+    const lockBHtml = `<span class="fc-node ${locks.lockB ? "lock-broken" : "has-lock"}">${locks.lockB ? "🔓 紅鎖 B：已碎鎖（09+18）" : "🔒 紅鎖 B：402 病歷 [需 09+18]"}</span>`;
+
+    const arcsHtml = Object.values(DATA.storyArcs || {}).map((a) => {
+      const seen = Boolean(nodes[`arc_${a.id}`]);
+      return `<span class="fc-node ${seen ? "visited" : ""}">${seen ? "✔" : "□"} ${a.title.replace(/（.*?）/g, "")}</span>`;
+    }).join("");
+
+    const endingsGrid = (DATA.endings || []).map((e) => {
+      const lit = officialSeen.includes(e.id);
+      return `<div class="fc-ending-chip ${lit ? "lit" : ""}">${lit ? "● " + e.title : "🔒 " + e.code}</div>`;
+    }).join("");
+
+    const snapsHtml = snaps.length
+      ? snaps.map((s) => `
+          <button type="button" class="fc-snap-card" data-jump-snap="${s.id}">
+            <span>
+              <strong>${s.label}</strong>
+              <br><span class="fc-snap-meta">${s.isOriginRoute ? "ATTEMPT #00" : s.arcTitle} ・ ${s.timeline}</span>
+            </span>
+            <span class="fc-snap-meta">空降回溯 ↺</span>
+          </button>
+        `).join("")
+      : `<div class="puzzle-frag-item locked">尚未記錄時間軸節點快照。遊玩推進至 Day 2 起將自動記錄可跳躍分歧點。</div>`;
+
+    return `
+      <div class="flowchart-wrap">
+        <div class="flowchart-track">
+          <div class="fc-row-title">TIMELINE SPINE // 七日時間線主幹</div>
+          <div class="fc-chain">${spineHtml}</div>
+          <div class="fc-chain" style="margin-top:4px;">${tlHtml}</div>
+        </div>
+        <div class="flowchart-track">
+          <div class="fc-row-title">STORY LOCKS // 跨線紅色故事鎖</div>
+          <div class="fc-chain">${lockAHtml}${lockBHtml}</div>
+        </div>
+        <div class="flowchart-track">
+          <div class="fc-row-title">WORLD ARCS // 八大主線事件覆蓋</div>
+          <div class="fc-chain">${arcsHtml}</div>
+        </div>
+        <div class="flowchart-track">
+          <div class="fc-row-title">CONVERGENCE // 14 結局末端節點（${officialSeen.length} / 14）</div>
+          <div class="fc-ending-grid">${endingsGrid}</div>
+        </div>
+        <div class="flowchart-track">
+          <div class="fc-row-title">JUMP NODES // 點擊已訪節點空降重玩分歧（保留最近 20 筆）</div>
+          <div>${snapsHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function maybePlayRevelationDraft(chatId) {
+    if (!gameState || !gameState.revelationMode || gameState.isOriginRoute) return;
+    if (!ALL_NPC_IDS.includes(chatId) || gameState.day > 5) return;
+    const key = `${chatId}_d${gameState.day}`;
+    if (!gameState.revelationShownKeys) gameState.revelationShownKeys = {};
+    if (gameState.revelationShownKeys[key]) return;
+    const pool = DATA.revelationDrafts && DATA.revelationDrafts[chatId];
+    const chat = gameState.chats[chatId];
+    if (!pool || !pool.length || !chat || !chat.messages.length) return;
+
+    gameState.revelationShownKeys[key] = true;
+    if (!metaState.discoveredSins) metaState.discoveredSins = {};
+    metaState.discoveredSins[chatId] = true;
+    saveMeta(metaState);
+    saveGame();
+
+    const draftText = pool[(gameState.day + (metaState.attemptCount || 0)) % pool.length];
+    const box = $("chat-messages");
+    if (!box) return;
+
+    const row = document.createElement("div");
+    row.className = "msg-row revelation-draft-row";
+    const bubble = document.createElement("div");
+    bubble.className = "msg-revelation-draft";
+    bubble.textContent = draftText;
+    row.appendChild(bubble);
+    box.appendChild(row);
+    box.scrollTop = box.scrollHeight;
+
+    const t1 = setTimeout(() => {
+      if (currentChatId !== chatId) return;
+      bubble.classList.add("retracting");
+      const t2 = setTimeout(() => {
+        if (row.parentNode) row.remove();
+        const incomingMsgs = (chat.messages || []).filter((m) => m.sender === "incoming");
+        const lastIn = incomingMsgs[incomingMsgs.length - 1] || chat.messages[chat.messages.length - 1];
+        if (lastIn && !lastIn.revelationShadow) {
+          lastIn.revelationShadow = draftText;
+          saveGame();
+        }
+        if (currentChatId === chatId) renderChatMessages(chatId);
+      }, 380);
+      activeRevelationTimers.push(t2);
+    }, 1800);
+    activeRevelationTimers.push(t1);
+  }
+
+  /* ========================================================================
+     22. 事件綁定與啟動入口
      ======================================================================== */
   function bindUIEvents() {
     // 隨機生成背景（性別固定為男性）
@@ -5607,16 +7323,28 @@
       SoundEngine.unlock();
       SoundEngine.playTypingTick();
 
+      const revSel = $("input-revelation-mode");
+      const revOn = Boolean(canUseRevelationMode() && ((revSel && revSel.value === "on") || metaState.revelationMode));
+      if (revSel && canUseRevelationMode()) {
+        metaState.revelationMode = revSel.value === "on";
+        saveMeta(metaState);
+      }
+
       const playerConfig = {
         name: ($("input-player-name").value || "").trim() || "林澄",
         gender: "male",
         city: $("input-player-city").value,
         job: $("input-player-job").value,
         relationship: $("input-player-rel").value,
-        viewMode: $("input-view-mode").value
+        viewMode: $("input-view-mode").value,
+        revelationMode: canUseRevelationMode() ? (revSel ? revSel.value === "on" : revOn) : false
       };
 
       gameState = createNewGameState(playerConfig);
+      syncRevelationUI();
+      if (gameState.revelationMode) {
+        setTimeout(() => showRevelationFlashHint(), 900);
+      }
       startDay1Night();
     });
 
@@ -5637,9 +7365,11 @@
       btn.addEventListener("click", () => openApp(btn.dataset.app));
     });
 
-    // 03:00 App 無法刪除提示
+    // 03:00 App 無法刪除提示（長按觸發後攔截合成 click，避免誤開啟終端機）
     const anomalyIcon = $("app-icon-0300");
     let pressTimer = null;
+    let longPressTriggered = false;
+    let longPressResetTimer = null;
     const showUnremovable = (ev) => {
       if (ev) ev.preventDefault();
       anomalyIcon.classList.remove("shake-denied");
@@ -5654,13 +7384,42 @@
         buttons: [{ label: "確定" }]
       });
     };
+    anomalyIcon.addEventListener("click", (ev) => {
+      if (longPressTriggered) {
+        longPressTriggered = false;
+        if (longPressResetTimer) {
+          clearTimeout(longPressResetTimer);
+          longPressResetTimer = null;
+        }
+        ev.preventDefault();
+        ev.stopImmediatePropagation();
+      }
+    }, true);
     anomalyIcon.addEventListener("contextmenu", showUnremovable);
     anomalyIcon.addEventListener("pointerdown", () => {
-      pressTimer = setTimeout(() => showUnremovable(), 650);
+      if (longPressResetTimer) {
+        clearTimeout(longPressResetTimer);
+        longPressResetTimer = null;
+      }
+      longPressTriggered = false;
+      pressTimer = setTimeout(() => {
+        longPressTriggered = true;
+        showUnremovable();
+      }, 650);
     });
     ["pointerup", "pointerleave", "pointercancel"].forEach((evt) => {
       anomalyIcon.addEventListener(evt, () => {
-        if (pressTimer) clearTimeout(pressTimer);
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+        if (longPressTriggered) {
+          if (longPressResetTimer) clearTimeout(longPressResetTimer);
+          longPressResetTimer = setTimeout(() => {
+            longPressTriggered = false;
+            longPressResetTimer = null;
+          }, 600);
+        }
       });
     });
 
@@ -5764,6 +7523,13 @@
       SoundEngine.playTypingTick();
       $("ending-report").classList.toggle("hidden");
     });
+    const btnEndingArchive = $("btn-ending-open-archive");
+    if (btnEndingArchive) {
+      btnEndingArchive.addEventListener("click", () => {
+        SoundEngine.playTypingTick();
+        openArchiveModal();
+      });
+    }
     $("btn-next-loop").addEventListener("click", () => {
       SoundEngine.playTypingTick();
       resetToInitScreen();
@@ -5791,6 +7557,42 @@
       showToast("觀察模式已切換", gameState.viewMode === "cinema" ? "已開啟：電影模式（含獨立人物視角）" : "已開啟：第一人稱模式", false);
     });
 
+    const btnRevToggle = $("btn-toggle-revelation");
+    if (btnRevToggle) {
+      btnRevToggle.addEventListener("click", () => {
+        SoundEngine.playTypingTick();
+        if (!canUseRevelationMode()) return;
+        const nextRev = gameState ? !gameState.revelationMode : !metaState.revelationMode;
+        metaState.revelationMode = nextRev;
+        saveMeta(metaState);
+        if (gameState) {
+          gameState.revelationMode = nextRev;
+          saveGame();
+        }
+        syncRevelationUI();
+        if (nextRev) showRevelationFlashHint();
+        showToast(
+          "裏視角（暴露模式）",
+          nextRev ? "已開啟：可察覺聯絡人刪掉的 1209 原罪真意" : "已關閉：回歸表層日常對話",
+          false
+        );
+      });
+    }
+
+    const btnTermCode = $("btn-submit-term-code");
+    const inpTermCode = $("input-term-code");
+    if (btnTermCode) {
+      btnTermCode.addEventListener("click", () => handleTerminalCodeSubmit());
+    }
+    if (inpTermCode) {
+      inpTermCode.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          handleTerminalCodeSubmit();
+        }
+      });
+    }
+
     $("btn-export-save").addEventListener("click", () => {
       SoundEngine.playTypingTick();
       if (!gameState) {
@@ -5804,8 +7606,10 @@
       const a = document.createElement("a");
       a.href = url;
       a.download = `0300_save_day${gameState.day}_attempt${metaState.attemptCount}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
       showToast("存檔已匯出", "JSON 時間線存檔已下載至本機。", false);
     });
 
@@ -5822,22 +7626,50 @@
           const parsed = JSON.parse(String(reader.result));
           if (!parsed.state || !parsed.state.truth) throw new Error("invalid");
           if (parsed.meta) {
+            const curMeta = loadMeta();
             const pMeta = parsed.meta;
             const unlocked = Array.isArray(pMeta.unlockedEndings)
               ? pMeta.unlockedEndings
               : (Array.isArray(pMeta.completedEndings) ? pMeta.completedEndings : []);
+            const rawCompleted = Array.isArray(pMeta.completedEndings) ? pMeta.completedEndings : unlocked;
+            const officialCompleted = Array.from(new Set([...(curMeta.completedEndings || []), ...rawCompleted.filter(isOfficialEndingId)]));
+            const mergedFailed = { ...(curMeta.day6FailedSeeds || {}) };
+            Object.keys(pMeta.day6FailedSeeds || {}).forEach((k) => {
+              mergedFailed[k] = Math.max(mergedFailed[k] || 0, pMeta.day6FailedSeeds[k] || 0);
+            });
+            const mergedRetryMap = { ...(curMeta.day6RetryMap || {}) };
+            Object.keys(pMeta.day6RetryMap || {}).forEach((k) => {
+              mergedRetryMap[k] = Math.max(mergedRetryMap[k] || 0, pMeta.day6RetryMap[k] || 0);
+            });
             metaState = {
-              ...loadMeta(),
+              ...curMeta,
               ...pMeta,
-              completedEndings: unlocked.slice(),
-              unlockedEndings: unlocked.slice(),
-              contactCodex: { ...createDefaultCodex(), ...(pMeta.contactCodex || {}) }
+              completedEndings: officialCompleted,
+              unlockedEndings: Array.from(new Set([...(curMeta.unlockedEndings || []), ...unlocked, ...officialCompleted])),
+              discoveredShards: Array.from(new Set([...(curMeta.discoveredShards || []), ...(Array.isArray(pMeta.discoveredShards) ? pMeta.discoveredShards : [])])),
+              unlockedStoryLocks: {
+                lockA: Boolean((curMeta.unlockedStoryLocks && curMeta.unlockedStoryLocks.lockA) || (pMeta.unlockedStoryLocks && pMeta.unlockedStoryLocks.lockA)),
+                lockB: Boolean((curMeta.unlockedStoryLocks && curMeta.unlockedStoryLocks.lockB) || (pMeta.unlockedStoryLocks && pMeta.unlockedStoryLocks.lockB))
+              },
+              discoveredSins: { ...(curMeta.discoveredSins || {}), ...(pMeta.discoveredSins || {}) },
+              flowchartNodes: { ...(curMeta.flowchartNodes || {}), ...(pMeta.flowchartNodes || {}) },
+              flowchartSnapshots: Array.isArray(curMeta.flowchartSnapshots) && curMeta.flowchartSnapshots.length ? curMeta.flowchartSnapshots : (Array.isArray(pMeta.flowchartSnapshots) ? pMeta.flowchartSnapshots.slice(-20) : []),
+              day6FailedSeeds: mergedFailed,
+              day6RetryMap: mergedRetryMap,
+              day6RetryCount: Math.max(curMeta.day6RetryCount || 0, pMeta.day6RetryCount || 0),
+              contactCodex: { ...createDefaultCodex(), ...(curMeta.contactCodex || {}), ...(pMeta.contactCodex || {}) }
             };
             refreshOriginUnlockFlag(metaState);
             saveMeta(metaState);
           }
           gameState = sanitizeAndSyncState(parsed.state);
+          if (gameState.truth && gameState.seedId && metaState.day6FailedSeeds && metaState.day6FailedSeeds[gameState.seedId]) {
+            metaState.day6RetryMap[gameState.seedId] = (metaState.day6RetryMap[gameState.seedId] || 0) + 1;
+            metaState.day6RetryCount = metaState.day6RetryMap[gameState.seedId];
+            saveMeta(metaState);
+          }
           saveGame();
+          syncRevelationUI();
           syncGameClock(gameState.currentTime, { force: true });
           showScreen("screen-home");
           renderHome();
@@ -5867,6 +7699,7 @@
                 saveMeta(metaState);
               }
               localStorage.removeItem(LS_SAVE_KEY);
+              localStorage.removeItem(LEGACY_SAVE_KEY);
               try { sessionStorage.removeItem(SS_ACTIVE_0300_KEY); } catch (_) {}
               resetToInitScreen();
             }
@@ -5876,7 +7709,9 @@
             danger: true,
             onClick: () => {
               localStorage.removeItem(LS_SAVE_KEY);
+              localStorage.removeItem(LEGACY_SAVE_KEY);
               localStorage.removeItem(LS_META_KEY);
+              localStorage.removeItem(LEGACY_META_KEY);
               try { sessionStorage.removeItem(SS_ACTIVE_0300_KEY); } catch (_) {}
               metaState = loadMeta();
               resetToInitScreen();
@@ -5898,9 +7733,46 @@
     if (btnCloseArchive) {
       btnCloseArchive.addEventListener("click", () => {
         SoundEngine.playTypingTick();
+        document.body.classList.remove("archive-modal-active");
         $("archive-modal-overlay").classList.add("hidden");
       });
     }
+
+    document.querySelectorAll("[data-archive-tab]").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        SoundEngine.playTypingTick();
+        activeArchiveTab = tab.dataset.archiveTab || "codex";
+        openArchiveModal(activeArchiveTab);
+      });
+    });
+
+    // 窄螢幕頂部 03:00 SYS 抽屜控制
+    const btnDrawerToggle = $("btn-sys-drawer-toggle");
+    const btnDrawerClose = $("btn-sys-drawer-close");
+    const drawerBackdrop = $("sys-drawer-backdrop");
+    if (btnDrawerToggle) {
+      btnDrawerToggle.addEventListener("click", () => {
+        SoundEngine.playTypingTick();
+        const isCurrentlyOpen = $("side-console") && $("side-console").classList.contains("drawer-open");
+        setSysDrawerOpen(!isCurrentlyOpen);
+      });
+    }
+    if (btnDrawerClose) {
+      btnDrawerClose.addEventListener("click", () => {
+        SoundEngine.playTypingTick();
+        setSysDrawerOpen(false);
+      });
+    }
+    if (drawerBackdrop) {
+      drawerBackdrop.addEventListener("click", () => setSysDrawerOpen(false));
+    }
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") setSysDrawerOpen(false);
+    });
+    ["btn-toggle-view-mode", "btn-toggle-revelation", "btn-open-archive", "btn-export-save", "btn-import-save", "btn-restart-loop"].forEach((bid) => {
+      const bEl = $(bid);
+      if (bEl) bEl.addEventListener("click", () => setSysDrawerOpen(false));
+    });
 
     // 第四面牆微恐怖：03:00 或高異常時偶發閃爍狀態列訊號格（1209 / NO SIM）與電量（03%）後恢復
     if (anomalyInterval) clearInterval(anomalyInterval);
@@ -5941,23 +7813,89 @@
     }, 10500);
   }
 
+  function setSysDrawerOpen(open) {
+    const consoleEl = $("side-console");
+    const backdropEl = $("sys-drawer-backdrop");
+    const toggleBtn = $("btn-sys-drawer-toggle");
+    if (!consoleEl) return;
+    const isOpen = Boolean(open);
+    consoleEl.classList.toggle("drawer-open", isOpen);
+    if (backdropEl) backdropEl.classList.toggle("hidden", !isOpen);
+    if (toggleBtn) toggleBtn.setAttribute("aria-expanded", String(isOpen));
+  }
+
+  function initIntroWakeOverlay() {
+    const overlay = $("intro-wake-overlay");
+    if (!overlay) {
+      PhotoAssets.preloadAll();
+      return;
+    }
+    document.body.classList.add("intro-wake-active");
+    const enterBtn = $("btn-intro-enter");
+    let dismissed = false;
+
+    const readyTimer = setTimeout(() => {
+      if (enterBtn && !dismissed) {
+        enterBtn.classList.add("is-ready");
+      }
+    }, 3000);
+
+    const dismiss = () => {
+      if (dismissed) return;
+      dismissed = true;
+      clearTimeout(readyTimer);
+      SoundEngine.unlock();
+      if (SoundEngine.enabled) {
+        SoundEngine.playConfirmPing();
+      }
+      overlay.classList.add("is-leaving");
+      document.body.classList.remove("intro-wake-active");
+      setTimeout(() => {
+        overlay.classList.add("hidden");
+      }, 460);
+      PhotoAssets.preloadAll();
+    };
+
+    overlay.addEventListener("click", dismiss);
+    if (enterBtn) {
+      enterBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        dismiss();
+      });
+    }
+  }
+
   function resetToInitScreen() {
     clearAllRetractTimers();
     clearAllCallTimers();
+    clearAllPhaseTimers();
     isIncomingCallActive = false;
+    setSysDrawerOpen(false);
     SoundEngine.stopHeartbeat();
     SoundEngine.stopRingtone();
     SoundEngine.stopCallStatic();
     SoundEngine.setAmbient("off");
     const callOv = $("incoming-call-overlay");
     if (callOv) callOv.classList.add("hidden");
+    const archOv = $("archive-modal-overlay");
+    if (archOv) archOv.classList.add("hidden");
+    const ritBar = $("origin-ritual-bar");
+    if (ritBar) ritBar.classList.add("hidden");
+    const revHint = $("revelation-flash-hint");
+    if (revHint) revHint.classList.add("hidden");
+    const icon0300 = $("app-icon-0300");
+    if (icon0300) icon0300.classList.remove("icon-dissolving");
+    const stTime = $("status-time");
+    if (stTime) stTime.classList.remove("dawn-shift");
     gameState = null;
     currentChatId = null;
     document.title = ORIGINAL_TITLE;
-    document.body.className = "theme-0300";
+    document.body.classList.remove("theme-day", "theme-corrupted", "incoming-call-active", "archive-modal-active");
+    document.body.classList.add("theme-0300");
     $("init-attempt-badge").textContent = `CONNECTION ATTEMPT #${metaState.attemptCount}`;
     $("console-attempt-text").textContent = `ATTEMPT #${metaState.attemptCount}`;
     $("input-player-gender").value = "male";
+    syncRevelationUI();
     const hasSave = Boolean(loadSavedGame());
     $("btn-continue-save").classList.toggle("hidden", !hasSave);
     showScreen("screen-init");
@@ -5966,6 +7904,8 @@
   function init() {
     SoundEngine.bindGlobalUnlock();
     bindUIEvents();
+    initIntroWakeOverlay();
+    syncRevelationUI();
     $("init-attempt-badge").textContent = `CONNECTION ATTEMPT #${metaState.attemptCount}`;
     $("console-attempt-text").textContent = `ATTEMPT #${metaState.attemptCount}`;
 
@@ -5974,7 +7914,12 @@
       $("btn-continue-save").classList.remove("hidden");
       if (saved.phase === "night" && sessionStorage.getItem(SS_ACTIVE_0300_KEY) === "1") {
         gameState = saved;
+        syncRevelationUI();
         syncGameClock(gameState.currentTime, { force: true });
+        if (gameState.isOriginRoute && gameState.day === 7 && gameState.originRitual) {
+          syncOriginRitualBar();
+          startOriginRitualTimer();
+        }
         showScreen("screen-home");
         checkAntiRefreshGrudge();
         return;

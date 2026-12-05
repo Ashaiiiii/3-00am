@@ -66,6 +66,24 @@
           </div>
         </header>
 
+        <!-- 二周目裏視角：頂部右上微弱浮現提示 -->
+        <div id="revelation-flash-hint" class="revelation-flash-hint hidden" aria-live="polite">
+          你現在能看見聊天室裡，他們「打出來又刪掉」的那半句話。
+        </div>
+
+        <!-- 《第 0 次連線》Day 7 三十秒跨 App 同步拆解儀式進度列 -->
+        <div id="origin-ritual-bar" class="origin-ritual-bar hidden" aria-live="polite">
+          <div class="ritual-bar-top">
+            <span class="ritual-bar-title">SYNC DISMANTLE // 1209 同步鎖定</span>
+            <span id="ritual-timer-text" class="ritual-timer">00:30</span>
+          </div>
+          <div class="ritual-steps">
+            <span id="ritual-step-1" class="ritual-step">1. 備忘錄：沈序</span>
+            <span id="ritual-step-2" class="ritual-step">2. 相簿：GATE-09</span>
+            <span id="ritual-step-3" class="ritual-step">3. 終端：470918</span>
+          </div>
+        </div>
+
         <!-- =========================================================
              畫面 1：標題與玩家快速初始化畫面
              ========================================================= -->
@@ -143,6 +161,14 @@
                 <select id="input-view-mode" name="viewMode" class="form-control">
                   <option value="cinema">電影模式 ＋ 懸疑保護（推薦）</option>
                   <option value="first_person">第一人稱模式（純主觀視角）</option>
+                </select>
+              </div>
+
+              <div id="row-revelation-mode" class="form-row hidden">
+                <label class="form-label" for="input-revelation-mode">二周目裏視角（暴露模式）</label>
+                <select id="input-revelation-mode" name="revelationMode" class="form-control">
+                  <option value="off">關閉（標準周目對話）</option>
+                  <option value="on">開啟（顯示聯絡人打出來又刪掉的 1209 真意）</option>
                 </select>
               </div>
 
@@ -664,6 +690,19 @@
                 </div>
               </div>
 
+              <!-- 跨時間線校驗門 & 密碼輸入欄（Phase 2） -->
+              <div id="term-code-gate" class="term-code-gate hidden">
+                <div class="term-section-head">TEMPORAL GATE // 跨時間線校驗門</div>
+                <div class="term-code-row">
+                  <input id="input-term-code" type="text" class="term-code-input" maxlength="16" placeholder="輸入驗證碼 / 碎片代碼…" autocomplete="off" />
+                  <button type="button" id="btn-submit-term-code" class="btn-term-submit">執行</button>
+                </div>
+                <div id="term-code-feedback" class="term-code-feedback" aria-live="polite"></div>
+              </div>
+
+              <!-- 紅色故事鎖 / Day 7 拆解儀式插槽（Phase 2/3） -->
+              <div id="term-story-lock-slot" class="term-story-lock-slot hidden"></div>
+
               <!-- 最終決斷控制台 -->
               <div id="term-decision-panel" class="term-decision-panel">
                 <div class="term-section-head">TERMINAL OVERRIDE CONSOLE</div>
@@ -680,13 +719,51 @@
         </section>
 
         <!-- =========================================================
-             畫面 5：結局結算與時間線解密報告
+             畫面 5：結局結算（機密檔案結算卡 ＋ 時間線解密報告）
              ========================================================= -->
         <section id="screen-ending" class="screen screen-ending" aria-label="結局結算畫面">
           <div class="ending-scroll">
-            <div class="ending-badge" id="ending-code">ENDING // 01</div>
-            <h2 id="ending-title" class="ending-title">裂縫修復</h2>
-            <div id="ending-epilogue" class="ending-epilogue"></div>
+            <article id="ending-dossier-card" class="dossier-card">
+              <div class="dossier-top-strip">
+                <span class="dossier-kicker">ARCHIVE // 1209-DOSSIER</span>
+                <span id="dossier-attempt-tag" class="dossier-attempt">ATTEMPT #19</span>
+              </div>
+              <div class="dossier-head-row">
+                <div class="dossier-title-group">
+                  <div class="ending-badge" id="ending-code">ENDING // 01</div>
+                  <h2 id="ending-title" class="ending-title">裂縫修復</h2>
+                  <div id="dossier-holder" class="dossier-holder">檔案持有人：林澄 ・ 香港</div>
+                </div>
+                <div id="dossier-stamp" class="dossier-stamp">DECLASSIFIED</div>
+              </div>
+
+              <div class="dossier-stats-grid">
+                <div class="dossier-stat">
+                  <span class="dossier-stat-label">最終時間線</span>
+                  <strong id="dossier-stat-timeline">T0</strong>
+                </div>
+                <div class="dossier-stat">
+                  <span class="dossier-stat-label">現實穩定度</span>
+                  <strong id="dossier-stat-stability">100%</strong>
+                </div>
+                <div class="dossier-stat">
+                  <span class="dossier-stat-label">異常入侵度</span>
+                  <strong id="dossier-stat-anomaly">0%</strong>
+                </div>
+                <div class="dossier-stat">
+                  <span class="dossier-stat-label">結局收錄</span>
+                  <strong id="dossier-stat-collection">1 / 14</strong>
+                </div>
+              </div>
+
+              <div id="dossier-meta-tags" class="dossier-meta-tags"></div>
+              <div id="ending-epilogue" class="ending-epilogue"></div>
+
+              <div class="dossier-footer-mark">
+                <span>03:00 AM — THE OTHER TIMELINE</span>
+                <span id="dossier-date-mark">2026/12/09</span>
+              </div>
+            </article>
 
             <div class="ending-report-wrap">
               <button type="button" id="btn-toggle-ending-report" class="btn btn-ghost btn-full">
@@ -696,6 +773,9 @@
             </div>
 
             <div class="ending-actions">
+              <button type="button" id="btn-ending-open-archive" class="btn btn-secondary btn-full">
+                檢視 1209 跨周目檔案庫
+              </button>
               <button type="button" id="btn-next-loop" class="btn btn-primary btn-full">
                 開啟下一次輪迴
               </button>
@@ -812,6 +892,10 @@
               </div>
               <button type="button" id="btn-close-archive" class="btn-close-icon" aria-label="關閉檔案庫">✕</button>
             </div>
+            <div class="segmented-tabs archive-tabs" role="tablist" aria-label="檔案庫與時間軸分歧圖切換">
+              <button type="button" id="archive-tab-codex" class="seg-tab active" data-archive-tab="codex" role="tab">1209 檔案庫與圖鑑</button>
+              <button type="button" id="archive-tab-flowchart" class="seg-tab" data-archive-tab="flowchart" role="tab">時間軸分歧圖</button>
+            </div>
             <div class="archive-stats-bar">
               <div class="archive-stat-pill">
                 <span class="archive-stat-label">已解鎖結局</span>
@@ -838,6 +922,23 @@
           </div>
         </div>
 
+        <!-- 開場 3 秒極簡喚醒遮罩（點擊同步解鎖 Web Audio，全裝置相容） -->
+        <div id="intro-wake-overlay" class="intro-wake-overlay" role="dialog" aria-modal="true" aria-label="凌晨三點的手機開場提示">
+          <div class="intro-wake-inner">
+            <div class="intro-wake-time">03:00</div>
+            <div class="intro-wake-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6">
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6"></path>
+                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
+              </svg>
+            </div>
+            <p class="intro-wake-title">建議佩戴耳機、調暗燈光</p>
+            <p class="intro-wake-sub">本體驗包含低頻環境聲與細節異常，無突發驚嚇</p>
+            <div class="intro-wake-bar"><span id="intro-wake-progress" class="intro-wake-progress"></span></div>
+            <button type="button" id="btn-intro-enter" class="intro-wake-btn">輕觸螢幕開啟連線</button>
+          </div>
+        </div>
+
         <!-- 底部擬真 Home Indicator -->
         <div id="home-indicator-wrap" class="home-indicator-wrap" aria-hidden="true">
           <span class="home-indicator"></span>
@@ -845,13 +946,22 @@
       </div>
     </section>
 
+    <!-- 窄螢幕頂部抽屜開關與遮罩（僅手機／直向平板顯示） -->
+    <button type="button" id="btn-sys-drawer-toggle" class="sys-drawer-toggle" aria-expanded="false" aria-controls="side-console" title="開啟 03:00 系統選單">
+      <span class="console-dot"></span>
+      <span>03:00 SYS</span>
+      <span class="drawer-caret" aria-hidden="true">▾</span>
+    </button>
+    <div id="sys-drawer-backdrop" class="sys-drawer-backdrop hidden" aria-hidden="true"></div>
+
     <!-- =========================================================
-         機身外框旁：低調半透明控制台
+         機身外框旁：低調半透明控制台（窄螢幕自動收納為頂部抽屜）
          ========================================================= -->
     <aside id="side-console" class="side-console" aria-label="遊戲系統控制台">
       <div class="console-brand">
         <span class="console-dot"></span>
         <span class="console-title">03:00 SYS</span>
+        <button type="button" id="btn-sys-drawer-close" class="sys-drawer-close" aria-label="關閉選單">✕</button>
       </div>
 
       <div class="console-group">
@@ -870,6 +980,15 @@
             <circle cx="12" cy="12" r="3"></circle>
           </svg>
           <span class="console-btn-label" id="label-view-mode">電影模式</span>
+        </button>
+
+        <button type="button" id="btn-toggle-revelation" class="console-btn hidden" title="切換二周目裏視角（暴露模式）" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+            <line x1="1" y1="1" x2="23" y2="23"></line>
+          </svg>
+          <span class="console-btn-label" id="label-revelation-state">裏視角：關</span>
         </button>
 
         <button type="button" id="btn-open-archive" class="console-btn" title="檢視跨周目 1209 檔案庫與聯絡人圖鑑">
@@ -897,7 +1016,7 @@
           </svg>
           <span class="console-btn-label">匯入存檔</span>
         </button>
-        <input type="file" id="input-import-save" accept="application/json,.json" class="hidden" />
+        <input type="file" id="input-import-save" accept=".json,application/json,text/plain" class="hidden" />
 
         <button type="button" id="btn-restart-loop" class="console-btn console-btn-danger" title="重啟輪迴（保留跨周目次數）">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
