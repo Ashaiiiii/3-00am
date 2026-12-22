@@ -199,7 +199,7 @@ window.STORY_DATA = {
       deepTrait: "內心缺乏安全感，高佔有欲，察覺隱瞞時會出現控制欲或冷暴力",
       speechStyle: "溫和、常用省略號與關心問句，深夜偶爾情緒外露",
       profileBio: "總是記得你喝咖啡的習慣與行程細節，對你的情緒變化極度敏銳。平時溫和柔軟，但一旦感覺被刻意隱瞞，語氣就會變得異常安靜。",
-      initialStats: { affection: 62, trust: 52, possessiveness: 65, suspicion: 15, anomalyAwareness: 5 },
+      initialStats: { affection: 62, trust: 48, possessiveness: 65, suspicion: 15, anomalyAwareness: 5 },
       anchorOverrides: {
         day5: {
           messages: [
@@ -220,7 +220,7 @@ window.STORY_DATA = {
       deepTrait: "極度重義氣，但私下隱瞞了一筆財務壓力；成為異常錨點時理性崩潰反差最強",
       speechStyle: "短句、口語化、常用語助詞與反問",
       profileBio: "認識十幾年的老友，總是把最沉重的話用開玩笑的語氣說出口。雖然平常滿嘴吐槽，但真出事時從不掉鏈子。",
-      initialStats: { affection: 60, trust: 55, possessiveness: 20, suspicion: 10, anomalyAwareness: 5 },
+      initialStats: { affection: 60, trust: 50, possessiveness: 20, suspicion: 10, anomalyAwareness: 5 },
       anchorOverrides: {
         day5: {
           messages: [
@@ -261,7 +261,7 @@ window.STORY_DATA = {
       deepTrait: "與主角共享外人絕不知情的童年私密記憶（舊家陽台鐵盒裡的玻璃彈珠與手腕疤痕），是驗證對方身份的核心試金石",
       speechStyle: "輕快自然、偶爾帶點吐槽哥哥的語氣，焦急時會連發短句",
       profileBio: "你的親妹妹，目前在市區念大學兼職。小時候你們在舊家陽台花盆下埋過一個生鏽的鐵皮糖果盒，裡面裝著一顆缺角的藍色彈珠，這件事連爸媽都不知道。",
-      initialStats: { affection: 78, trust: 58, possessiveness: 30, suspicion: 5, anomalyAwareness: 5 },
+      initialStats: { affection: 78, trust: 52, possessiveness: 30, suspicion: 5, anomalyAwareness: 5 },
       anchorOverrides: {
         day5: {
           messages: [
@@ -371,7 +371,7 @@ window.STORY_DATA = {
             id: "arc_bistro_keep",
             label: "【無視警告，照常赴約並順路幫許嘉言拿資料】",
             newTimeline: "T0",
-            effects: { timelineStability: 0, trustContact: -15, npcChanges: { lin_zhixia: { affection: 15, trust: 10, suspicion: -5 }, xu_jiayan: { trust: 10 } } },
+            effects: { timelineStability: 0, trustContact: -15, npcChanges: { lin_zhixia: { affection: 15, trust: 5, suspicion: -5 }, xu_jiayan: { trust: 6 } } },
             hostReply: "「剛才隔壁突然響起氣體警報真的嚇死我了……幸好你就在身邊拉著我跑出來。謝謝你今天還是來了。」",
             secondaryReply: "「資料袋收到了，辛苦。聽說那邊剛發生氣體警報，你沒事就好。」",
             clueTitle: "疏散現場的紙條",
@@ -451,7 +451,7 @@ window.STORY_DATA = {
             id: "arc_archive_enter",
             label: "【無視警告，照常進舊商廈與許嘉言搭電梯盤點】",
             newTimeline: "T0",
-            effects: { timelineStability: 0, trustContact: -15, npcChanges: { xu_jiayan: { trust: 15, affection: 10, suspicion: -5 }, zhou_yuan: { trust: 5 } } },
+            effects: { timelineStability: 0, trustContact: -15, npcChanges: { xu_jiayan: { trust: 8, affection: 10, suspicion: -5 }, zhou_yuan: { trust: 5 } } },
             hostReply: "「剛才電梯突然斷電停在五樓，二十分鐘完全沒訊號……還好你在場保持冷靜。對了，斷電那瞬間你手機螢幕好像自己亮了一下？」",
             secondaryReply: "「聽說你們剛才被困在電梯裡二十分鐘？！你沒事吧？快回家壓壓驚！」",
             clueTitle: "無訊號電梯內的神秘訊息",
@@ -520,7 +520,7 @@ window.STORY_DATA = {
             id: "arc_ferry_cancel",
             label: "【聽從 03:00 警告，推掉過海簽約留下陪林知夏】",
             newTimeline: "T1",
-            effects: { timelineStability: -15, trustContact: 15, npcChanges: { lin_zhixia: { affection: 18, trust: 12, suspicion: -8 }, xu_jiayan: { trust: -12, suspicion: 10 } } },
+            effects: { timelineStability: -15, trustContact: 15, npcChanges: { lin_zhixia: { affection: 18, trust: 6, suspicion: -8 }, xu_jiayan: { trust: -12, suspicion: 10 } } },
             hostReply: "「臨時說不方便過海？合約被迫改由快遞延後處理，這次交接我會如實記入考核。……不過剛才海面確實突然暴雨停航，你運氣倒是很好。」",
             secondaryReply: "「外面突然下好大的雨……謝謝你推掉外勤過來陪我整理東西，剛才心情真的好很多了。」",
             newsHeadline: "【快訊】突發強對流暴雨襲擊海港，西岸渡輪停航道路短暫封閉",
@@ -531,7 +531,7 @@ window.STORY_DATA = {
             id: "arc_ferry_go",
             label: "【無視警告，照常搭船過海去碼頭交接合約】",
             newTimeline: "T0",
-            effects: { timelineStability: 0, trustContact: -15, npcChanges: { xu_jiayan: { trust: 15, affection: 6 }, lin_zhixia: { affection: -10, suspicion: 8 } } },
+            effects: { timelineStability: 0, trustContact: -15, npcChanges: { xu_jiayan: { trust: 8, affection: 6 }, lin_zhixia: { affection: -10, suspicion: 8 } } },
             hostReply: "「聽說渡輪停航你被困在對岸碼頭了？辛苦了，安全回到市區跟我報個平安。等等——你說合約簽名欄本來就已經簽好字了？這不可能。」",
             secondaryReply: "「沒關係，你工作比較重要。外面雨這麼大，你自己在碼頭小心別著涼了。」",
             clueTitle: "合約上早已存在的親筆簽名",
@@ -600,7 +600,7 @@ window.STORY_DATA = {
             id: "arc_party_cancel",
             label: "【聽從 03:00 警告，推掉派對買藥去照顧林知夏】",
             newTimeline: "T1",
-            effects: { timelineStability: -15, trustContact: 15, npcChanges: { lin_zhixia: { affection: 18, trust: 14, suspicion: -10 }, zhou_yuan: { affection: -10, suspicion: 8 } } },
+            effects: { timelineStability: -15, trustContact: 15, npcChanges: { lin_zhixia: { affection: 18, trust: 6, suspicion: -10 }, zhou_yuan: { affection: -10, suspicion: 8 } } },
             hostReply: "「靠，你居然臨時放我鳥！不過說真的，你沒來可能還比較好——剛才派對上有個完全不認識的怪人一直到處問『{{playerName}}來了沒』，最後還跟保全起衝突，整個現場亂成一團。」",
             secondaryReply: "「你真的推掉派對過來幫我買退燒藥和熱粥了……有你在旁邊，我感覺好多了，謝謝你。」",
             newsHeadline: "【地方花絮】市區樓上酒吧私人派對傳零星推擠，警方到場前已自行散去",
@@ -611,7 +611,7 @@ window.STORY_DATA = {
             id: "arc_party_go",
             label: "【無視警告，照常跟周予安參加舊同學婚前派對】",
             newTimeline: "T0",
-            effects: { timelineStability: 0, trustContact: -15, npcChanges: { zhou_yuan: { affection: 12, trust: 10 }, lin_zhixia: { affection: -10, suspicion: 10 } } },
+            effects: { timelineStability: 0, trustContact: -15, npcChanges: { zhou_yuan: { affection: 12, trust: 6 }, lin_zhixia: { affection: -10, suspicion: 10 } } },
             hostReply: "「剛才那個穿黑大衣、突然抓住你手腕的傢伙到底是誰啊？！我問了阿豪跟所有同學，根本沒人認識他，他怎麼會知道你的小名？！」",
             secondaryReply: "「嗯，我吃藥準備睡了，你在派對玩得開心，早點回家。」",
             clueTitle: "派對上的陌生人與私密小名",
@@ -712,7 +712,7 @@ window.STORY_DATA = {
             npcReply: "「幹得好，別輕信半夜的匿名指令。我馬上幫你檢驗這份牛皮紙袋上的墨水與磁條紀錄。」",
             followDirective: false,
             timelineShift: "T0",
-            effects: { trustContact: -12, timelineStability: 6, anomalyLevel: 6, npc: "xu_jiayan", trust: 10 }
+            effects: { trustContact: -12, timelineStability: 6, anomalyLevel: 6, npc: "xu_jiayan", trust: 6 }
           }
         ]
       },
@@ -1045,7 +1045,7 @@ window.STORY_DATA = {
             "「還好醫生說牠只是吃太急腸胃炎，現在已經乖乖在窩裡睡著了。」"
           ],
           replies: [
-            { id: "lin_d1_cat_r1", text: "「辛苦你了，貓咪沒事就好！我也是一時失眠。」", npcReply: "「謝謝關心呀，你今天也記得找時間補眠喔。」", effects: { npc: "lin_zhixia", affection: 10, trust: 6 } },
+            { id: "lin_d1_cat_r1", text: "「辛苦你了，貓咪沒事就好！我也是一時失眠。」", npcReply: "「謝謝關心呀，你今天也記得找時間補眠喔。」", effects: { npc: "lin_zhixia", affection: 10, trust: 6, anomalyLevel: -5 } },
             { id: "lin_d1_cat_r2", text: "「沒事就好，你半夜一個人跑急診也早點休息吧。」", npcReply: "「嗯，剛泡了杯熱洋甘菊茶，有空再聊。」", effects: { npc: "lin_zhixia", affection: 6, trust: 4 } }
           ]
         },
@@ -1056,7 +1056,7 @@ window.STORY_DATA = {
             "「話說你昨晚很晚才睡嗎？半夜三點多好像看到你上線了一下。」"
           ],
           replies: [
-            { id: "lin_d1_harbor_r1", text: "「海傍晚上風很大吧，下次想去散步可以叫我一起。」", npcReply: "「好呀！那我下次提前發訊息給你。」", effects: { npc: "lin_zhixia", affection: 12, trust: 5 } },
+            { id: "lin_d1_harbor_r1", text: "「海傍晚上風很大吧，下次想去散步可以叫我一起。」", npcReply: "「好呀！那我下次提前發訊息給你。」", effects: { npc: "lin_zhixia", affection: 12, trust: 5, anomalyLevel: -5 } },
             { id: "lin_d1_harbor_r2", text: "「昨晚醒了一下看時間而已，沒什麼事。」", npcReply: "「……嗯，最近氣溫降了，半夜起來別著涼喔。」", effects: { npc: "lin_zhixia", affection: 3, suspicion: 4 } }
           ]
         },
@@ -1068,7 +1068,7 @@ window.STORY_DATA = {
           ],
           replies: [
             { id: "lin_d1_office_r1", text: "「人事變動最磨人了，下班想吐槽隨時打給我。」", npcReply: "「有你這句話就安心多了，等我撐過今天！」", effects: { npc: "lin_zhixia", affection: 10, trust: 8 } },
-            { id: "lin_d1_office_r2", text: "「先觀望一下吧，別太快給自己壓力。」", npcReply: "「嗯，希望不要影響到我手上的專案就好。」", effects: { npc: "lin_zhixia", affection: 4, trust: 4 } }
+            { id: "lin_d1_office_r2", text: "「先觀望一下吧，別太快給自己壓力。」", npcReply: "「嗯，希望不要影響到我手上的專案就好。」", effects: { npc: "lin_zhixia", affection: 4, trust: 4, anomalyLevel: -5 } }
           ]
         }
       ],
@@ -1102,7 +1102,7 @@ window.STORY_DATA = {
             "「你那邊今天還平靜吧？總覺得你這兩天狀態怪怪的。」"
           ],
           replies: [
-            { id: "lin_d2_noi_r1", text: "「要不要來附近咖啡店躲一下裝修噪音？順便聊聊。」", npcReply: "「好提議！我收完這封信就出門，謝謝你想到我。」", effects: { npc: "lin_zhixia", affection: 10, trust: 8 } },
+            { id: "lin_d2_noi_r1", text: "「要不要來附近咖啡店躲一下裝修噪音？順便聊聊。」", npcReply: "「好提議！我收完這封信就出門，謝謝你想到我。」", effects: { npc: "lin_zhixia", affection: 10, trust: 8, anomalyLevel: -5 } },
             { id: "lin_d2_noi_r2", text: "「我這邊還好，你戴個降噪耳機撐一下吧。」", npcReply: "「嗯，也只能先這樣了。」", effects: { npc: "lin_zhixia", suspicion: 6 } }
           ]
         }
@@ -1150,7 +1150,7 @@ window.STORY_DATA = {
             "「中午要不要一起叫外賣？我記得你不吃香菜，這次保證不會點錯。」"
           ],
           replies: [
-            { id: "zhou_d1_m_r1", text: "「聽說那是老建築水管熱脹冷縮啦。外賣幫我點份少冰黑咖啡。」", npcReply: "「原來如此，嚇我一跳！行，黑咖啡不加糖，老樣子交給我。」", effects: { npc: "zhou_yuan", affection: 8, trust: 6 } },
+            { id: "zhou_d1_m_r1", text: "「聽說那是老建築水管熱脹冷縮啦。外賣幫我點份少冰黑咖啡。」", npcReply: "「原來如此，嚇我一跳！行，黑咖啡不加糖，老樣子交給我。」", effects: { npc: "zhou_yuan", affection: 8, trust: 6, anomalyLevel: -5 } },
             { id: "zhou_d1_m_r2", text: "「我昨晚也沒睡好，外賣你決定就好。」", npcReply: "「收到，午休記得補個眠啊。」", effects: { npc: "zhou_yuan", affection: 5 } }
           ]
         },
@@ -1161,7 +1161,7 @@ window.STORY_DATA = {
             "「中午一起吃飯嗎？我記得你喝咖啡不加糖、吃麵不加香菜，今天我請飲料！」"
           ],
           replies: [
-            { id: "zhou_d1_c_r1", text: "「可以啊，洗出底片記得給我看看，順便幫我點杯無糖美式。」", npcReply: "「一言為定，拍壞了別笑我啊！」", effects: { npc: "zhou_yuan", affection: 10, trust: 6 } },
+            { id: "zhou_d1_c_r1", text: "「可以啊，洗出底片記得給我看看，順便幫我點杯無糖美式。」", npcReply: "「一言為定，拍壞了別笑我啊！」", effects: { npc: "zhou_yuan", affection: 10, trust: 6, anomalyLevel: -5 } },
             { id: "zhou_d1_c_r2", text: "「你又亂花錢了，中午隨便吃點吧。」", npcReply: "「這叫投資興趣懂不懂！中午見。」", effects: { npc: "zhou_yuan", affection: 6 } }
           ]
         },
@@ -1191,7 +1191,7 @@ window.STORY_DATA = {
           messages: ["「我們主管剛剛開了兩小時毫無結論的會，我現在靈魂已經出竅了。你今天還好嗎？」"],
           replies: [
             { id: "zhou_d2_me_r1", text: "「我今天也在核對一件很詭異的事，腦袋快炸了。」", npcReply: "「什麼事啊？下班想找人吐槽隨時叫我。」", effects: { npc: "zhou_yuan", trust: 8, affection: 4 } },
-            { id: "zhou_d2_me_r2", text: "「辛苦了，再撐一下就下班了。」", npcReply: "「只能靠冰美式續命了。」", effects: { npc: "zhou_yuan", affection: 6 } }
+            { id: "zhou_d2_me_r2", text: "「辛苦了，再撐一下就下班了。」", npcReply: "「只能靠冰美式續命了。」", effects: { npc: "zhou_yuan", affection: 6, anomalyLevel: -5 } }
           ]
         },
         {
@@ -1199,7 +1199,7 @@ window.STORY_DATA = {
           messages: ["「週末市中心有個二手舊貨市集，你要不要一起去逛逛？順便幫我挑捲底片。」"],
           replies: [
             { id: "zhou_d2_mk_r1", text: "「看這幾天事情處理得怎麼樣，有空就去。」", npcReply: "「行，你這兩天聽起來心事重重的，有狀況隨時講啊。」", effects: { npc: "zhou_yuan", trust: 6, affection: 6 } },
-            { id: "zhou_d2_mk_r2", text: "「好啊，到時候再約時間。」", npcReply: "「太好了，週末見！」", effects: { npc: "zhou_yuan", affection: 8 } }
+            { id: "zhou_d2_mk_r2", text: "「好啊，到時候再約時間。」", npcReply: "「太好了，週末見！」", effects: { npc: "zhou_yuan", affection: 8, anomalyLevel: -5 } }
           ]
         }
       ],
@@ -1243,7 +1243,7 @@ window.STORY_DATA = {
           id: "xu_d1_login",
           messages: ["「早。下午三點前把上個月的資料整理好傳給我。另外，最近{{city}}這邊內網老是出現異常登入紀錄，你自己的帳號密碼記得改複雜一點。」"],
           replies: [
-            { id: "xu_d1_l_r1", text: "「收到，三點前整理完發你。帳號我也會檢查一下。」", npcReply: "「嗯。如果手機出現不明登入提醒，截圖留存。」", effects: { npc: "xu_jiayan", trust: 8, affection: 4 } },
+            { id: "xu_d1_l_r1", text: "「收到，三點前整理完發你。帳號我也會檢查一下。」", npcReply: "「嗯。如果手機出現不明登入提醒，截圖留存。」", effects: { npc: "xu_jiayan", trust: 8, affection: 4, anomalyLevel: -5 } },
             { id: "xu_d1_l_r2", text: "「好的，我下午處理。」", npcReply: "「收到。」", effects: { npc: "xu_jiayan", trust: 3 } }
           ]
         },
@@ -1283,7 +1283,7 @@ window.STORY_DATA = {
           id: "xu_d2_cloud",
           messages: ["「上月資料確認完畢。這幾天如果收到陌生雲端共享連結或驗證碼請求，一律不要點。」"],
           replies: [
-            { id: "xu_d2_cl_r1", text: "「明白，我會特別小心。」", npcReply: "「嗯，有異常直接找我。」", effects: { npc: "xu_jiayan", trust: 7 } }
+            { id: "xu_d2_cl_r1", text: "「明白，我會特別小心。」", npcReply: "「嗯，有異常直接找我。」", effects: { npc: "xu_jiayan", trust: 7, anomalyLevel: -5 } }
           ]
         }
       ],
@@ -1336,7 +1336,7 @@ window.STORY_DATA = {
             "「裡面那顆缺角的藍色彈珠居然還在耶。你這週末有空回來吃飯嗎？」"
           ],
           replies: [
-            { id: "nian_d1_b_r1", text: "「別亂動那個盒子啊！週末我盡量排時間回去，順便帶你愛吃的泡芙。」", npcReply: "「耶！就知道哥最好了，我先幫你把鐵盒藏回原位！」", effects: { npc: "sister_nian", affection: 10, trust: 8 } },
+            { id: "nian_d1_b_r1", text: "「別亂動那個盒子啊！週末我盡量排時間回去，順便帶你愛吃的泡芙。」", npcReply: "「耶！就知道哥最好了，我先幫你把鐵盒藏回原位！」", effects: { npc: "sister_nian", affection: 10, trust: 8, anomalyLevel: -5 } },
             { id: "nian_d1_b_r2", text: "「居然還留著……這週有點忙，下週再回去吧。」", npcReply: "「好吧，你自己在外頭記得按時吃飯喔。」", effects: { npc: "sister_nian", affection: 4, trust: 4 } }
           ]
         },
@@ -1347,7 +1347,7 @@ window.STORY_DATA = {
             "「那件事連媽都不知道，你現在手腕吹冷風還會不會不舒服啊？」"
           ],
           replies: [
-            { id: "nian_d1_s_r1", text: "「早就不痛了，倒是你自己切水果專心點，別毛手毛腳的。」", npcReply: "「知道啦老哥～你最近別老是熬夜喔！」", effects: { npc: "sister_nian", affection: 10, trust: 8 } },
+            { id: "nian_d1_s_r1", text: "「早就不痛了，倒是你自己切水果專心點，別毛手毛腳的。」", npcReply: "「知道啦老哥～你最近別老是熬夜喔！」", effects: { npc: "sister_nian", affection: 10, trust: 8, anomalyLevel: -5 } },
             { id: "nian_d1_s_r2", text: "「沒事，小傷而已。你在學校自己小心。」", npcReply: "「好喔，週末見！」", effects: { npc: "sister_nian", affection: 6, trust: 5 } }
           ]
         },
@@ -1367,7 +1367,7 @@ window.STORY_DATA = {
           id: "nian_d2_dream",
           messages: ["「哥，好奇怪喔，我昨晚夢到你站在一個大霧裡一直喊我別過去……你這兩天真的沒事吧？」"],
           replies: [
-            { id: "nian_d2_d_r1", text: "「沒事啦，只是冬天快到了日夜溫差大，別胡思亂想。」", npcReply: "「那就好，有事一定要跟妹妹說，不准自己吞下去喔。」", effects: { npc: "sister_nian", affection: 8, trust: 6 } },
+            { id: "nian_d2_d_r1", text: "「沒事啦，只是冬天快到了日夜溫差大，別胡思亂想。」", npcReply: "「那就好，有事一定要跟妹妹說，不准自己吞下去喔。」", effects: { npc: "sister_nian", affection: 8, trust: 6, anomalyLevel: -5 } },
             { id: "nian_d2_d_r2", text: "「我很好，你專心準備期末報告吧。」", npcReply: "「好啦，管真嚴，我去趕報告了。」", effects: { npc: "sister_nian", affection: 4 } }
           ]
         },
@@ -1375,7 +1375,7 @@ window.STORY_DATA = {
           id: "nian_d2_photo",
           messages: ["「哥，林知夏姊姊剛才好像也有點擔心你欸，你是不是這兩天都沒好好睡覺？」"],
           replies: [
-            { id: "nian_d2_p_r1", text: "「只是最近案子比較趕，過幾天就好了。」", npcReply: "「那你記得多喝熱水，別老是只喝黑咖啡不加糖啦！」", effects: { npc: "sister_nian", affection: 6, trust: 6 } }
+            { id: "nian_d2_p_r1", text: "「只是最近案子比較趕，過幾天就好了。」", npcReply: "「那你記得多喝熱水，別老是只喝黑咖啡不加糖啦！」", effects: { npc: "sister_nian", affection: 6, trust: 6, anomalyLevel: -5 } }
           ]
         },
         {
@@ -1432,7 +1432,7 @@ window.STORY_DATA = {
           ],
           replies: [
             { id: "gu_d1_f_r1", text: "「顧醫生早，最近反而老在凌晨三點醒來，還收到很怪的訊息。」", npcReply: "「長期睡眠剝奪偶爾會伴隨入睡前或剛醒時的現實感模糊。先別過度緊張，紀錄好時間，下次回診我們再看。」", effects: { npc: "dr_gu", trust: 8, affection: 4 } },
-            { id: "gu_d1_f_r2", text: "「還算穩定，謝謝顧醫生提醒。」", npcReply: "「那就好。盡量避免睡前長時間盯著手機藍光。」", effects: { npc: "dr_gu", trust: 4 } }
+            { id: "gu_d1_f_r2", text: "「還算穩定，謝謝顧醫生提醒。」", npcReply: "「那就好。盡量避免睡前長時間盯著手機藍光。」", effects: { npc: "dr_gu", trust: 4, anomalyLevel: -5 } }
           ]
         },
         {
@@ -1441,7 +1441,7 @@ window.STORY_DATA = {
             "「早安，{{playerName}}。年底門診失眠患者激增，提醒你若最近工作壓力大，出現輕微耳鳴或時間錯覺先別自己嚇自己，隨時可以回聖安醫院複診。」"
           ],
           replies: [
-            { id: "gu_d1_s_r1", text: "「謝謝顧醫生，最近確實有點耳鳴，有空我去掛號。」", npcReply: "「好，規律作息最重要。」", effects: { npc: "dr_gu", trust: 7, affection: 4 } }
+            { id: "gu_d1_s_r1", text: "「謝謝顧醫生，最近確實有點耳鳴，有空我去掛號。」", npcReply: "「好，規律作息最重要。」", effects: { npc: "dr_gu", trust: 7, affection: 4, anomalyLevel: -5 } }
           ]
         },
         {
@@ -1450,7 +1450,7 @@ window.STORY_DATA = {
             "「{{playerName}}，剛下大夜班順手回訪一下近況。對了，你這陣子如果晚上收到奇怪的推銷或惡作劇訊息，記得直接開勿擾模式，睡眠比什麼都重要。」"
           ],
           replies: [
-            { id: "gu_d1_w_r1", text: "「顧醫生辛苦了，我會注意休息。」", npcReply: "「嗯，有狀況再訊息我。」", effects: { npc: "dr_gu", trust: 6, affection: 5 } }
+            { id: "gu_d1_w_r1", text: "「顧醫生辛苦了，我會注意休息。」", npcReply: "「嗯，有狀況再訊息我。」", effects: { npc: "dr_gu", trust: 6, affection: 5, anomalyLevel: -5 } }
           ]
         }
       ],
@@ -1462,7 +1462,7 @@ window.STORY_DATA = {
           ],
           replies: [
             { id: "gu_d2_h_r1", text: "「顧醫生，但我手機裡真的留下了截圖跟多出來的檔案，這不是幻覺。」", npcReply: "「……如果連客觀紀錄都出現了，那的確超出單純睡眠障礙的範疇。先留著證據，別輕易刪除。」", effects: { npc: "dr_gu", trust: 10 } },
-            { id: "gu_d2_h_r2", text: "「也許你說得對，是我太累了。」", npcReply: "「好好睡一覺再判斷，對你比較好。」", effects: { npc: "dr_gu", trust: 4 } }
+            { id: "gu_d2_h_r2", text: "「也許你說得對，是我太累了。」", npcReply: "「好好睡一覺再判斷，對你比較好。」", effects: { npc: "dr_gu", trust: 4, anomalyLevel: -5 } }
           ]
         },
         {
@@ -1563,7 +1563,7 @@ window.STORY_DATA = {
             "「我剛去聖安醫院堵顧沉，結果他一聽到『1209』三個字就躲進診間了。你那邊有沒有什麼截圖可以借我看一眼？放心，我發稿前會幫你打馬賽克。」"
           ],
           replies: [
-            { id: "song_d2_b_r1", text: "「現在還不確定真假，等我有確鑿證據再跟你交換情報。」", npcReply: "「夠謹慎，我欣賞你。那我們各查各的，後天再對口供。」", effects: { npc: "reporter_song", trust: 12, affection: 6 } },
+            { id: "song_d2_b_r1", text: "「現在還不確定真假，等我有確鑿證據再跟你交換情報。」", npcReply: "「夠謹慎，我欣賞你。那我們各查各的，後天再對口供。」", effects: { npc: "reporter_song", trust: 12, affection: 6, anomalyLevel: -5 } },
             { id: "song_d2_b_r2", text: "「我把昨天新聞和手機的怪截圖先傳給你參考。」", npcReply: "「謝啦！這素材太有意思了……先別問我怎麼用，過兩天你就知道了。」", effects: { npc: "reporter_song", trust: 5, suspicion: 8, anomalyLevel: 5 } }
           ]
         },
@@ -1573,7 +1573,7 @@ window.STORY_DATA = {
             "「對了，許嘉言如果跟你說我不可信，別急著全信他。三年前 1209 報導被撤稿那天，他可是乖乖簽了保密協議的人。」"
           ],
           replies: [
-            { id: "song_d2_x_r1", text: "「我只看客觀證據，不會偏聽任何一邊。」", npcReply: "「這句話像樣。有這種判斷力，我們遲早會合作。」", effects: { npc: "reporter_song", trust: 10, affection: 6 } }
+            { id: "song_d2_x_r1", text: "「我只看客觀證據，不會偏聽任何一邊。」", npcReply: "「這句話像樣。有這種判斷力，我們遲早會合作。」", effects: { npc: "reporter_song", trust: 10, affection: 6, anomalyLevel: -5 } }
           ]
         },
         {
@@ -2565,21 +2565,21 @@ window.STORY_DATA = {
      九之二、異常點人物三態機制（ignored / shattered / anchored）專屬回饋與獎勵
      ======================================================================== */
   anomalyStatusPayloads: {
-    /* 方向 B（shattered）情緒崩潰時脫口說出的跨時間線閃回碎片（對應 5 種身份） */
+    /* 方向 B（shattered）情緒崩潰時脫口說出的跨時間線閃回碎片（抽象感官畫面，嚴禁劇透） */
     shatteredFlashbacks: {
-      future_self: "「……別逼我了！我腦子裡剛才突然閃過一個跟你長得一模一樣的背影，左手腕也有疤，他在紅光裡喊著『第 {{attemptCount}} 次不能再猶豫』……我頭快裂開了，別再找我！」",
-      alt_lover: "「……閉嘴！別逼我！我剛才突然看見一張 2023 年分叉前的舊地圖，有人站在西岸燈塔雨裡低語『只要啟動盲區隔離場把你帶走就好』……我快瘋了，讓我一個人靜一靜！」",
-      imposter: "「……你別再逼問了！我剛才耳邊全是鍵盤聲，像有人在鏡子裡一遍遍臨摹你的筆跡、等著把本機權限徹底寫過去……離我遠一點！」",
-      desperate_shifter: "「……別說了！！我腦海裡剛才突然浮現聖安醫院兒科病房的監護儀警報，有人跪在北岸防波堤哭著喊『拿另一個同頻率的人換就好』……我好怕，別再聯絡我！」",
-      guilty_insider: "「……夠了！別逼我回想！我腦子裡突然閃過 2023/12/09 封存檔案室的密碼鎖，有人發抖著把一份外洩封包傳向獨立媒體……我需要冷靜，別再發訊息給我！」"
+      future_self: "「……別逼我了！我腦子裡剛才突然閃過一間凌亂的屋子，牆上貼滿撕爛又劃滿紅線的十二月日曆，那股窒息般的焦躁和誰都不敢信的孤立感快把我淹沒了……讓我靜一靜！」",
+      alt_lover: "「……閉嘴！別逼我！我剛才突然看見停格在三年前冬天的舊街口與冷雨，有人攥著一頁不願翻過去的 2023 年日曆發抖……我頭好痛，讓我一個人靜一靜！」",
+      imposter: "「……你別再逼問了！我剛才突然看見一間漆黑的房間，鏡子裡有個跟你極似的人影沒有背景，冷白色的進度條默默往前跳動，連呼吸和情緒波動都沒有……離我遠一點！」",
+      desperate_shifter: "「……別說了！！我耳邊剛才突然響起微弱的醫療監護儀滴答聲、還有風刮過生鏽鐵閘的聲音，只剩走投無路的喘息，像只想找個空位換下去……我好怕，別再聯絡我！」",
+      guilty_insider: "「……夠了！別逼我回想！我腦子裡突然閃過深色螢幕，一雙發抖的手不是在往裡寫東西，反而拼命把泛黃舊紀錄往外推，畫面邊緣滿是舊報紙油墨味與跳動的時間戳……讓我冷靜一下！」"
     },
-    /* 方向 C（anchored）Day 5 晚上主動送出的「雙重視野」獨家客觀情報（不直白寫出身分稱號） */
+    /* 方向 C（anchored）Day 5 晚上主動送出的「雙重視野」獨家客觀情報（100% 真實但抽象感官畫面，嚴禁劇透） */
     anchoredDualVision: {
-      future_self: "「{{playerName}}，謝謝你前兩天穩住我。剛才我腦中殘留的『雙重視野』突然清晰了一瞬——我看到這幾天半夜三點發訊的人，打字習慣、左手腕舊疤與呼吸節奏都跟你本人如出一轍，他拚命介入只是為了保住這條時間線的 12 月 9 日。」",
-      alt_lover: "「{{playerName}}，冷靜下來後我整理了腦中殘留的『雙重視野』——那道 03:00 訊號帶著濃烈的 2023 年舊城印記，對方反覆用保護之名要你避開身邊人，真正的意圖是在 12 月 9 日單獨把你帶去另一條已分叉的時間線。」",
-      imposter: "「{{playerName}}，剛才我腦中的『雙重視野』閃過一段非常清晰的畫面——那個 03:00 訊號來自另一條分叉線的陌生人，對方對你的真實過去毫不在意，只在等終端寫入權限，好把你的人生整個覆寫接管。」",
-      desperate_shifter: "「{{playerName}}，我穩住情緒後回想了腦裡的『雙重視野』——發訊人其實就活在我們這個現實世界，畫面裡反覆出現聖安醫院病房與北岸舊防波堤，對方正打算誘導你獨自踏入原事故點，替在乎的人承接 12 月 9 日的厄運。」",
-      guilty_insider: "「{{playerName}}，我透過穩定的『雙重視野』捕捉到一段清晰的碎片——發訊人是本世界曾參與 2023/12/09 掩蓋的內部人員，對方沒有要搶你的身分權限，而是想借你的終端把封存證據外洩給媒體曝光。」"
+      future_self: "「{{playerName}}，謝謝你前兩天穩住我。剛才我腦中殘留的『雙重視野』閃過一段清晰的畫面——那是一間極度凌亂的房間，四面貼滿被撕爛劃線的十二月日曆；裡面充滿窒息般的焦躁與孤立無援，對方對你身邊每一個活著的人，都帶著徹底的不信任。」",
+      alt_lover: "「{{playerName}}，冷靜下來後我整理了腦中殘留的『雙重視野』——畫面停格在三年前冬天的舊街口與綿密雨聲裡。那個人手裡緊攥著早已被拆除的舊地名便條，與一本永遠不願翻頁的 2023 年日曆，滿心執念只想把人留在 2023。」",
+      imposter: "「{{playerName}}，剛才我腦中的『雙重視野』閃過一段令人發冷的碎片——漆黑房間裡，一個與你極似的人影獨自對著沒有背景的鏡子。螢幕上跳動著冷白色的覆寫進度與奪取介面，整個過程毫無半點情緒波動。」",
+      desperate_shifter: "「{{playerName}}，我穩住情緒後回想了腦裡的『雙重視野』——斷續畫面裡隱約聽見微弱的醫療監護儀滴答聲、生鏽鐵閘被風吹動的聲響，還有極度絕望的喘息。對方對你沒有絲毫恨意，只是被逼到走投無路，想找個人替換那個位置。」",
+      guilty_insider: "「{{playerName}}，我透過穩定的『雙重視野』捕捉到一段奇特的碎片——深色螢幕上的資料流，看起來完全不像是在『往你手機寫入東西』，反而像有人雙手發抖、拼命把舊東西『往外推』。畫面邊緣帶著受潮的舊報紙油墨味，以及閃爍不停的舊時間戳。」"
     },
     ignoredDay6Refusal: "「……不好意思，你說的這六天……我怎麼一點印象都沒有？你的訊息紀錄我看起來好陌生，我覺得我現在沒辦法幫你。」",
     shatteredDay6Refusal: "「抱歉，上次被你逼問之後我這兩天一直心悸做惡夢……明天 12 月 9 日的事你自己處理吧，我現在沒辦法見你。」",
@@ -2597,7 +2597,8 @@ window.STORY_DATA = {
       apologyMessage: "「啊哈哈抱歉發錯視窗了！剛剛本來要傳給我媽的，直接忽略那條哈哈！」",
       replies: [
         { label: "「哈哈沒事，你先忙你的。」", npcReply: "「差點社死，先去忙啦！」" },
-        { label: "「你最近是不是也太累了？」", npcReply: "「對啊眼花按錯頭像，晚上一定要早點睡。」" }
+        { label: "「你最近是不是也太累了？」", npcReply: "「對啊眼花按錯頭像，晚上一定要早點睡。」" },
+        { label: "「你確定只是按錯？你最近說話怎麼老是前言不搭後語？」", npcReply: "「……哈？就按錯視窗而已，你幹嘛突然這麼緊繃？算了，不說了。」", trustDelta: -6 }
       ]
     },
     {
@@ -2607,7 +2608,8 @@ window.STORY_DATA = {
       apologyMessage: "「白跑一趟還滿頭大汗，你今天行程沒記錯吧？」",
       replies: [
         { label: "「辛苦了，先去買杯咖啡冷靜一下吧。」", npcReply: "「必須的，立刻去買冰美式壓壓驚。」" },
-        { label: "「我也偶爾會把週幾搞混，沒事啦。」", npcReply: "「看來大家都需要放假了哈哈。」" }
+        { label: "「我也偶爾會把週幾搞混，沒事啦。」", npcReply: "「看來大家都需要放假了哈哈。」" },
+        { label: "「怎麼可能跑錯樓層？你最近是不是哪裡記憶錯亂了？」", npcReply: "「……喂，我只是看錯會議日期，沒必要講得那麼嚴重吧？你這兩天火氣有點大喔。」", trustDelta: -6 }
       ]
     }
   ],
@@ -3191,9 +3193,9 @@ window.STORY_DATA = {
         id: "night_d3_bond",
         label: "C. 維繫現實情感錨點：深夜陪林知夏在巷口散步吃熱宵夜",
         npcId: "lin_zhixia",
-        summary: "你們暫時關掉手機通知，在微涼的街角小店喝了一碗熱湯，真實的生活溫度讓緊繃的神經稍微放鬆。",
+        summary: "你們暫時關掉手機通知，在微涼的街角小店喝了一碗熱湯。聽著真實而平穩的日常話語，耳底持續整天的尖銳電流雜訊終於慢慢退去，緊繃的神經逐漸回到現實。",
         npcReply: "「今晚謝謝你願意抽空陪我走這一段路……不管這幾天發生多少讓人不安的事，只要看到你好好站在我面前，我就覺得一切都還在現實裡。」",
-        effects: { npc: "lin_zhixia", affection: 18, trust: 22, suspicion: -10, timelineStability: 8, realityAnchorShield: 1 }
+        effects: { npc: "lin_zhixia", affection: 18, trust: 22, suspicion: -10, timelineStability: 8, anomalyLevel: -20, realityAnchorShield: 1 }
       }
     },
     day4: {
@@ -3220,9 +3222,9 @@ window.STORY_DATA = {
         id: "night_d4_bond",
         label: "C. 維繫現實情感錨點：回舊家陪妹妹阿念喝熱湯確認童年舊物",
         npcId: "sister_nian",
-        summary: "舊家客廳的燈光溫暖明亮，阿念拉著你一起確認了陽台花盆下的生鏽鐵盒，熟悉的親情把漂移的現實感牢牢拉回。",
+        summary: "舊家客廳的燈光溫暖明亮，阿念拉著你確認了陽台花盆下的生鏽鐵盒。熱湯的蒸氣與她踏實清脆的笑聲慢慢散開，盤踞在耳後整天的 03:00 低頻嗡鳴終於漸漸平息。",
         npcReply: "「哥，你今晚能回家喝湯真的太好了！剛才我還怕你一直忙到不見人影呢。記住喔，不管外面多亂，家裡永遠留著燈等你。」",
-        effects: { npc: "sister_nian", affection: 18, trust: 22, timelineStability: 10, realityAnchorShield: 1 }
+        effects: { npc: "sister_nian", affection: 18, trust: 22, timelineStability: 10, anomalyLevel: -20, realityAnchorShield: 1 }
       }
     },
     /* 選項 A：親自指定安撫對象的命中與誤判對話（6 位 NPC 全覆蓋） */
@@ -3262,16 +3264,16 @@ window.STORY_DATA = {
         lin_zhixia: {
           npcId: "lin_zhixia",
           label: "陪林知夏走完黃昏河堤並約定現世暗號（貼身守夜線）",
-          effects: { npc: "lin_zhixia", trust: 22, affection: 12, timelineStability: 6, realityAnchorShield: 1 },
+          effects: { npc: "lin_zhixia", trust: 22, affection: 12, timelineStability: 6, anomalyLevel: -20, realityAnchorShield: 1 },
           npcReply: "「這幾天你雖然很累，但你最後還是選擇來到我身邊……明天不管有多可怕，我都會牽著你不放。」",
-          summary: "你在黃昏河堤牢牢穩住了與林知夏的羈絆，獲得額外現世定錨防護。"
+          summary: "你在黃昏河堤牢牢穩住了與林知夏的羈絆。微涼晚風與她平穩的呼吸聲一點點蓋過腦海裡紛亂的雜訊，讓你的神智重新沉澱下來。"
         },
         sister_nian: {
           npcId: "sister_nian",
           label: "回家陪阿念翻看舊相簿與手抄記憶（血緣防遺忘線）",
-          effects: { npc: "sister_nian", trust: 22, affection: 12, timelineStability: 8, realityAnchorShield: 1 },
+          effects: { npc: "sister_nian", trust: 22, affection: 12, timelineStability: 8, anomalyLevel: -20, realityAnchorShield: 1 },
           npcReply: "「哥，太好了，你真的都還記得！我把所有細節都記在筆記本裡了，明天絕不讓任何東西把你從這個世界抹掉！」",
-          summary: "你與阿念逐一核對童年記憶，強化了抵抗 T2 現實覆寫的血緣錨點。"
+          summary: "你與阿念逐一核對童年記憶。指尖撫過泛黃的紙本筆記，耳底尖銳的電流干擾聲竟隨之消散大半，現實的邊界再次變得清晰。"
         }
       }
     },
@@ -3287,7 +3289,7 @@ window.STORY_DATA = {
       missBacklashByNpc: {
         lin_zhixia: "「……你專程跑來，就是為了反覆核對我是不是記錯了什麼？我沒事，我只是覺得你最近看我的眼神像在審問犯人。我先上樓了。」",
         sister_nian: "「哥，你今晚怎麼怪怪的？我只是隨口跟你聊天，你幹嘛一直考我記不記得日期跟細節……你是不是太累了？我先回房寫作業了。」",
-        zhou_yuan: "「靠，你大半夜把我拉出來就是懷疑我腦子壞掉記錯事？我上次發錯訊息都道過歉了，你現在連認識十幾年的兄弟都防成這樣喔？」",
+        zhou_yuan: "「靠，你大半夜把我拉出來就是懷疑我腦子壞掉記錯事？我上次只是隨口提個舊事而已，你現在連認識十幾年的兄弟都防成這樣喔？」",
         xu_jiayan: "「你浪費我半小時，只為了試探我的記憶有沒有異常？{{playerName}}，如果你連誰該懷疑都分不清，後面我沒辦法放心把資料交給你。」",
         dr_gu: "「{{playerName}}，你現在的表現非常符合急性偏執與睡眠剝奪症狀。你開始懷疑身邊每個正常人的記憶了——我建議你立刻回家休息。」",
         reporter_song: "「哈？你專程約我出來，不是要交換 1209 線索，而是來測驗我記憶有沒有錯亂？省省吧，我時間很貴。」"
@@ -3762,8 +3764,8 @@ window.STORY_DATA = {
   },
 
   trustFeedbackSystem: {
-    highTrustThreshold: 72,
-    lowTrustThreshold: 40,
+    highTrustThreshold: 75,
+    lowTrustThreshold: 45,
     proactiveHighTrustMessages: {
       reporter_song: {
         npcId: "reporter_song",
@@ -4357,57 +4359,248 @@ window.STORY_DATA = {
     {
       id: "decoy_calendar_mixup",
       blunderMsg: "「欸，我們上次週二晚上一起去吃的那家拉麵店，你記得店名嗎？我剛想訂位一直搜不到。」",
-      probeLabel: "「等等，我這週二晚上根本沒跟你吃拉麵吧？你是不是記錯了？」",
-      probeReply: "「……啊？！靠，我剛翻了一下行事曆，那是上上週二跟另一個朋友去的，我這幾天累到日期全混在一起了，抱歉抱歉哈哈！」",
+      crossAppClue: {
+        type: "calendar",
+        event: {
+          id: "cal_decoy_ramen",
+          day: 11,
+          title: "部門聚餐・城中豚骨拉麵（暫定下週二）",
+          time: "19:30",
+          location: "中環舊街巷口",
+          memo: "備註：與其他友人臨時約餐，改期下週二",
+          anomaly: false
+        }
+      },
       brushLabel: "「我也一時想不起來，晚點再查吧。」",
-      brushReply: "「行，那我等會再慢慢翻紀錄。」"
+      brushReply: "「行，那我等會再慢慢翻紀錄。」",
+      harshProbeLabel: "「別裝了，我週二晚上根本沒跟你吃拉麵，你哪來的這段記憶？」",
+      harshProbeReply: "「……哈？你這什麼口氣？明明是你自己提過想吃那家濃湯拉麵的吧，算了，不想聊就算了。」",
+      probeLabel: "「等等，我這週二晚上根本沒跟你吃拉麵吧？你確定沒弄混？」",
+      probeReply: "「咦？上週明明是你自己提過的吧？你最近是不是沒睡好連這都忘了……算了先忙，晚點再聊。」"
     },
     {
       id: "decoy_old_photo_slip",
-      blunderMsg: "「剛在巷口拍到夕陽超美！順便跟你說一聲，昨天你借我的那把藍色雨傘我放你信箱了喔。」",
-      probeLabel: "「等一下，外面今天陰天哪來的夕陽？而且我也沒借你藍色雨傘啊？」",
-      probeReply: "「欸等等……我看一下相簿日期，靠這張是我去年秋天拍的圖我點錯了！而且雨傘是上次聚會另一位朋友的，我整個腦袋打結，真不好意思！」",
+      blunderMsg: "「剛在巷口拍到夕陽超美！順便跟你說一聲，昨天你借我的那把深藍雨傘我放你信箱了喔。」",
+      crossAppClue: {
+        type: "feed",
+        post: {
+          id: "post_decoy_sunset",
+          author: "城市攝影同好會",
+          handle: "@city_snap_daily",
+          time: "昨日 18:10",
+          body: "翻出去年秋天的海傍火燒雲舊照應景一下！最近連日陰天快發霉了，大家出門記得帶深藍或黑色折疊傘。",
+          likes: 142,
+          comments: ["路人甲：差點以為昨天真的出太陽！", "阿哲：茶水間失物招領又多兩把深藍傘了"],
+          anomaly: false
+        }
+      },
       brushLabel: "「喔好，謝啦，我晚點去拿。」",
-      brushReply: "「嗯嗯，不會！」"
+      brushReply: "「嗯嗯，不會！」",
+      harshProbeLabel: "「外面今天陰天哪來的夕陽？我也沒借你雨傘，你到底怎麼了？」",
+      harshProbeReply: "「……我好心幫你放信箱你還要這樣質疑我？我就記得是你放我這的，愛拿不拿隨便你吧。」",
+      probeLabel: "「等一下，今天一直都是陰天，而且我也沒借你深藍雨傘啊？」",
+      probeReply: "「昨天傍晚雲縫裡確實透出一點光啊，雨傘我也很確定有收過一把深藍的……你這兩天是不是太緊繃了？先這樣吧。」"
     },
     {
       id: "decoy_wrong_person_story",
-      blunderMsg: "「對了，你前天不是說你把北區那家老咖啡館的會員卡弄丟了嗎？我剛幫你問老闆，他說沒撿到。」",
-      probeLabel: "「我前天沒去過北區老咖啡館，也沒辦過會員卡……你確定是我說的？」",
-      probeReply: "「咦？我翻一下聊天紀錄……天啊，是同事在群組講的，頭像顏色跟你太像了我直接記成你了！哈哈笑死，害你一頭霧水。」",
+      blunderMsg: "「對了，你前天不是說你把北區那家松林咖啡館的會員卡弄丟了嗎？我剛幫你問老闆，他說沒撿到。」",
+      crossAppClue: {
+        type: "feed",
+        post: {
+          id: "post_decoy_coffee_card",
+          author: "阿凱（同棟上班族）",
+          handle: "@kai_office_99",
+          time: "2 天前",
+          body: "崩潰，剛在北區松林咖啡弄丟快集滿十點的咖啡卡，有人撿到麻煩私訊我啊！（話說我頭像跟隔壁組那位也太像，剛剛差點被認錯）",
+          likes: 19,
+          comments: ["小晴：拍拍，去問問老闆櫃檯吧"],
+          anomaly: false
+        }
+      },
       brushLabel: "「沒事，掉了就算了，謝謝你幫我問。」",
-      brushReply: "「小事啦，下次記得收好。」"
+      brushReply: "「小事啦，下次記得收好。」",
+      harshProbeLabel: "「我根本沒去過松林咖啡，也從沒辦過會員卡！你在對誰編故事？」",
+      harshProbeReply: "「……我幫你跑一趟問老闆，你居然說我在編故事？行，以後不管你的閒事了。」",
+      probeLabel: "「我前天沒去過北區咖啡館，也沒辦過會員卡……你確定是我說的？」",
+      probeReply: "「明明就是在訊息裡瞄到有人說咖啡卡掉了啊，我還特意繞過去問的……你最近是不是壓力大到忘東忘西？先忙了。」"
     },
     {
       id: "decoy_midnight_typo",
-      blunderMsg: "「寶貝你今晚別太晚睡喔，記得關陽台窗戶——」",
-      probeLabel: "「……你剛剛叫我什麼？是不是傳錯人了？」",
-      probeReply: "「臥槽！！對不起對不起，剛剛半夢半醒輸入法自動聯想還點錯對話框，我原本是要回我表妹／家裡群組的，太社死了當沒看到！！」",
+      blunderMsg: "「記得趁今晚降溫前把陽台那盆迷迭香搬回室內喔，別忘了關紗窗。」",
+      crossAppClue: {
+        type: "news",
+        item: {
+          id: "news_decoy_rosemary",
+          source: "生活氣象短訊",
+          time: "今日 11:20",
+          headline: "冷氣團今夜報到，花市提醒陽台香草盆栽（迷迭香、薄荷）務必移入室內",
+          summary: "氣象局預報今晚氣溫驟降 6 度，社群上大批民眾互相轉發「收迷迭香」提醒訊息，不少人一時混淆對話對象誤傳給同事朋友。",
+          anomaly: false
+        }
+      },
       brushLabel: "「嗯，你也早點休息。」",
-      brushReply: "「好、好的，晚安！」"
+      brushReply: "「好、好的，晚安！」",
+      harshProbeLabel: "「我家陽台根本沒種迷迭香！你到底是在跟哪個我說話？」",
+      harshProbeReply: "「……冷靜點行不行？我就隨口提醒一句而已，你幹嘛突然像審犯人一樣？先不說了。」",
+      probeLabel: "「……我家根本沒有迷迭香盆栽啊，你是不是傳錯窗口了？」",
+      probeReply: "「欸？你以前不是說過想在陽台養點香草嗎……隨便啦，反正記得關窗就行，我先去忙。」"
     },
     {
       id: "decoy_cafe_name_swap",
       blunderMsg: "「我剛經過你以前最常去的那家『藍鯨書店』，發現它居然貼出頂讓公告了，好可惜。」",
-      probeLabel: "「『藍鯨書店』？我從來沒去過這家店吧，你記錯人了？」",
-      probeReply: "「啊對對對！你想去的是『白鯨咖啡』不是藍鯨書店，我路過看到兩個字差不多就自動腦補成同一家了，真服了我自己的記性。」",
+      crossAppClue: {
+        type: "news",
+        item: {
+          id: "news_decoy_whale",
+          source: "城中藝文快報",
+          time: "今日 13:05",
+          headline: "舊街區「藍鯨書店」宣布月底歇業頂讓；隔街人氣店「白鯨咖啡」照常營業",
+          summary: "兩家店因名稱相近且僅相隔一個街口，長年被本地市民混為一談。白鯨咖啡今日特別發文澄清並未歇業。",
+          anomaly: false
+        }
+      },
       brushLabel: "「真的假的，現在實體店都很難撐。」",
-      brushReply: "「是啊，改天有空再一起去逛逛別家。」"
+      brushReply: "「是啊，改天有空再一起去逛逛別家。」",
+      harshProbeLabel: "「我根本沒去過藍鯨書店！你現在是把別人的記憶套在我頭上嗎？」",
+      harshProbeReply: "「……你說話有必要這麼衝嗎？就那間有個鯨魚招牌的老店啊，我路過順口提一句而已，莫名其妙。」",
+      probeLabel: "「『藍鯨書店』？我從來沒去過這家店吧，你是不是跟別家搞混了？」",
+      probeReply: "「怎麼可能，門口藍白招牌那麼顯眼，你以前還提過裡頭挺安靜的啊……是不是最近加班太累腦袋一片空白？晚點再聊吧。」"
     },
     {
       id: "decoy_wrong_meeting_day",
-      blunderMsg: "「明天星期六早上九點我們約好的那個資料交接，我已經先幫你印好兩份了。」",
-      probeLabel: "「明天明明不是星期六，我們也沒約早上九點交接啊？」",
-      probeReply: "「……等等我看一下手機月曆。天哪我加班加到連今天星期幾都搞錯了！抱歉抱歉，我把下週的排程看成明天了！」",
+      blunderMsg: "「明天早上九點半在三樓會議室的季度對帳交接，我已經先幫你印好兩份資料了。」",
+      crossAppClue: {
+        type: "calendar",
+        event: {
+          id: "cal_decoy_handoff",
+          day: 10,
+          title: "季度對帳資料交接（下週四排程・緊鄰本週行次）",
+          time: "09:30",
+          location: "三樓會議室",
+          anomaly: false
+        }
+      },
       brushLabel: "「好，辛苦你了，明天再看。」",
-      brushReply: "「嗯，沒問題！」"
+      brushReply: "「嗯，沒問題！」",
+      harshProbeLabel: "「明天根本沒排資料交接！你是不是被什麼東西改了日程記憶？」",
+      harshProbeReply: "「……你這幾天到底怎麼了？我只是提前幫你印好文件而已，用不著用這種陰森的口氣質問我吧。」",
+      probeLabel: "「等等，我明天早上九點半沒排資料交接啊，你確定日期對嗎？」",
+      probeReply: "「行事曆上就寫著『九點半、三樓會議室』啊，白紙黑字我看得很清楚……算了，你先自己對一下，我這邊還有一堆事。」"
     }
   ],
 
-  anomalyRealProbeReplies: [
-    "「……不對。我腦海裡這段記憶清晰得可怕，連當時空氣的味道跟你的表情我都記得清清楚楚，我不可能記錯。」",
-    "「別敷衍我……我剛才自己也嚇了一跳，可這段畫面就像刻在我腦子裡一樣真實，為什麼你一點印象都沒有？」"
+  anomalyFirstProbeReplies: [
+    "「……奇怪，真的沒去過嗎？可是我腦袋裡那段畫面清楚得很……算了，大概是我這幾天睡太少把夢境混在一起了。」",
+    "「咦？竟然沒有嗎……但我剛才講出口之前，明明連現場的聲音和細節都還歷歷在目……也許真的是最近太累了。」",
+    "「……好怪，你一點印象也沒有嗎？算了，可能是我昨晚作夢太真實，醒來不小心混進現實裡了吧，先不提了。」"
   ],
+
+  anomalyRealProbeReplies: [
+    "「……又來了嗎？不對，這已經是第二次了……我腦海裡這段記憶清晰得可怕，連當時空氣的味道跟你的表情我都記得清清楚楚，這絕對不是做夢。」",
+    "「別敷衍我……上次你說沒這件事我還安慰自己只是太累，可今天這段畫面又刻在我腦子裡一樣真實，到底怎麼回事？」"
+  ],
+
+  anomalyResonance: {
+    encryptedPacketLine: "[SIGNAL_ENCRYPTED // 頻率未同步]",
+    clairvoyancePackets: {
+      future_self: "[DECRYPTED_PKT] 時計基準偏移 +168H｜封包語意特徵與本機快取高度重疊｜未見外部中繼跳點，僅存重複遞迴簽章。",
+      alt_lover: "[DECRYPTED_PKT] 載波相位落後約 -36 個月｜舊座標表含已註銷街名索引｜無權限覆寫旗標，封包持續攜帶單向隔離請求。",
+      imposter: "[DECRYPTED_PKT] 偵測到單向寫入隊列 [INBOUND_WRITE]｜硬體握手無自然打字節奏波動｜目標槽位指向本機核心認證環。",
+      desperate_shifter: "[DECRYPTED_PKT] 封包經過醫療級內網低頻節點轉送｜背景脈衝呈固定 60-72BPM 儀器雜波｜目的欄鎖定為座標替換而非身分寫入。",
+      guilty_insider: "[DECRYPTED_PKT] 資料流向異常：呈現向外拋送特徵 [OUTBOUND_PUSH]｜未觸及本機認證區｜封包尾端夾帶舊新聞歸檔時間戳。"
+    },
+    day4CallWhisper: {
+      future_self: "「……（雜訊底層微弱疊音）……左手……又在發抖了嗎……別相信門外任何一雙眼睛……」",
+      alt_lover: "「……（雨聲底層極輕呢喃）……二三年冬天那條街已經拆了嗎……你別回頭……」",
+      imposter: "「……（無呼吸聲的平直合成尾音）……語調校準 94%……再借我一次輸入法節奏……」",
+      desperate_shifter: "「……（背景夾雜規律的滴答微響與生鏽鐵門風聲）……對不起……我真的走投無路了……」",
+      guilty_insider: "「……（紙張急促翻動與顫抖喘息）……不是要鎖你……替我推出去……別讓它爛在舊檔裡……」",
+      origin_00: "「……（柔和的鐘擺停頓餘音）……三點零一分其實就在你手邊，這次別獨自扛了……」"
+    },
+    hijackLinesByNpc: {
+      lin_zhixia: [
+        "「你為什麼一直盯著我？三年前的事你到底瞞了我多少？」",
+        "「別再裝溫柔了！你手機裡藏著什麼，是不是連你也在算計我？」"
+      ],
+      zhou_yuan: [
+        "「你剛才為什麼停頓那麼久？你根本不是我認識的周予安，對不對？」",
+        "「別跟我打哈哈！三年前到底發生了什麼，你現在把手機交出來！」"
+      ],
+      xu_jiayan: [
+        "「你一直在監控我的內網封包對不對？你到底替哪一邊在做事！」",
+        "「別拿公事敷衍我！那份遺失檔案是不是你親手刪掉的？」"
+      ],
+      sister_nian: [
+        "「你根本不記得那個鐵盒長什麼樣子吧？你到底是誰派來騙我的！」",
+        "「別裝成關心我的樣子！如果連你都是假的，我誰都不能信了！」"
+      ],
+      dr_gu: [
+        "「你開給我的根本不是助眠藥對不對？你在配合誰掩蓋三年前的事！」",
+        "「別用醫生的眼神看我！你是不是早就打算把我當成瘋子關起來？」"
+      ],
+      reporter_song: [
+        "「你接近我根本不是為了查案，你早就在等著把我賣掉了對不對！」",
+        "「少在那裡裝無辜！三年前壓下報導的人裡到底有沒有你！」"
+      ]
+    },
+    hijackNpcResponses: {
+      lin_zhixia: "「……{{playerName}}？你突然在說什麼啊……我真的看不懂你現在的樣子了。我們先冷靜一下好不好？」",
+      zhou_yuan: "「……靠，你最近到底受什麼刺激了？講話這麼衝，連老朋友都亂咬，我真的無話可說了。」",
+      xu_jiayan: "「你的措辭已經完全脫離理性範圍了。在我看到冷靜客觀的說明前，我暫時保留與你的合作。」",
+      sister_nian: "「……哥，你這樣好可怕……我怎麼會騙你呢……你先休息一下好不好，我現在有點不敢回你了。」",
+      dr_gu: "「{{playerName}}，你剛剛的發言已明顯呈現急性妄想與受害觀念特徵。出於醫療倫理與安全考量，我必須將此事列入臨床異常觀察紀錄——請立刻暫停追查並聯繫家屬。」",
+      reporter_song: "「哈？還沒拿出半點證據就先扣我帽子？你神經繃斷了就先去睡覺，別在這邊瘋咬盟友。」"
+    },
+    day5CheckinByNpc: {
+      lin_zhixia: {
+        msg: "「今天網路上突然都在傳那些怪消息，我看完心跳好快……你還好嗎？」",
+        label: "「我就在這裡，深呼吸，我們先把眼前這一頓飯好好吃完。」",
+        reply: "「……嗯，聽你聲音這麼平穩，我也沒那麼慌了。」"
+      },
+      zhou_yuan: {
+        msg: "「欸，今天街上和論壇都亂七八糟的，你別一個人瞎盯著螢幕看啊。」",
+        label: "「放心，我還算清醒，等忙完我們照常約宵夜。」",
+        reply: "「那就好，聽你語氣還穩得住我就安心了。」"
+      },
+      xu_jiayan: {
+        msg: "「社群風暴正在擴散，目前外部雜訊太多，先保持常規工作節奏，別被情緒牽著走。」",
+        label: "「明白，我會先逐條核對客觀時間戳，不急著下結論。」",
+        reply: "「不錯，這種時候保持冷靜是最稀缺的判斷力。」"
+      },
+      sister_nian: {
+        msg: "「哥，外面風好大喔，我剛下課回宿舍了。你今天有沒有好好吃飯啊？」",
+        label: "「有好好吃飯，妳在宿舍記得把門鎖好，晚上不用擔心我。」",
+        reply: "「好滴！聽哥語氣平平靜靜的，我就放心多啦。」"
+      },
+      dr_gu: {
+        msg: "「今日外部資訊過載容易誘發焦慮，若覺得耳鳴加劇，記得暫時離開螢幕十分鐘。」",
+        label: "「謝謝顧醫生，我剛才已經把窗戶打開透氣，稍微好一點了。」",
+        reply: "「很好，維持穩定的生活節律對此刻至關重要。」"
+      },
+      reporter_song: {
+        msg: "「熱搜已經炸開了，這波水很深。你那邊還扛得住吧？」",
+        label: "「沒事，越是吵雜的時候越得按住節奏，等我理清所有時間線。」",
+        reply: "「夠沉著，我喜歡這種狀態。有實質進展隨時敲我。」"
+      }
+    },
+    drGuCalmingByDay: {
+      3: {
+        msg: "「{{playerName}}，我看你這幾天的回覆頻率，夜間醒來應該越來越頻繁了。若覺得腦海雜音太重，我可以傳一組臨床呼吸調整與短暫休整建議給你。」",
+        label: "【接受顧沉的安神調整建議】（短暫休整，平復耳底雜訊）",
+        reply: "「很好。把手機螢幕調暗，閉眼做六次四秒吸氣、七秒閉氣、八秒吐氣……（五分鐘後，持續敲擊神經的尖銳電流感明顯退去，視野邊緣的雜訊重新歸於平靜。）」"
+      },
+      4: {
+        msg: "「昨天看你狀態有些緊繃，今天如果有需要，隨時跟我說，我給你做一次快速的安神調整，幫神經降降壓。」",
+        label: "【接受顧沉的安神調整建議】（穩住節奏，壓低異常共振）",
+        reply: "「記得，焦慮會把正常的細微線索無限放大。先照著步驟放慢呼吸、喝杯溫水……（熟悉的低頻耳鳴一點一點沉入背景，你的思緒再次清晰起來。）」"
+      },
+      5: {
+        msg: "「明天就要收束了吧？不管你信不信那些紀錄，先別讓自己的大腦過載。需要我協助做最後一次安神與短暫休整嗎？」",
+        label: "【接受顧沉的安神調整建議】（在最後一夜前穩住清醒意識）",
+        reply: "「這是我能給你的最後一次臨床協助。把注意力放回掌心的溫度與呼吸……（嗡鳴與緊繃感大幅退潮，你終於重新聽清自己的心跳，而不是時鐘的倒數。）」"
+      }
+    }
+  },
 
   riftEavesdropEchoes: {
     imposter: "「……呵呵，謝謝你昨晚為了安撫身邊的人，親口說出那麼多只有你才知道的私密細節。透過裂縫聽完之後，我連你說話的小習慣都學得更像了。」",

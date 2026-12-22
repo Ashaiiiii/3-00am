@@ -4674,3 +4674,127 @@ body.archive-modal-active .sys-drawer-toggle {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   異常值三段式「侵蝕與靈視」視覺演出（選項騎劫／封包破譯／來電低語／邊緣壓迫）
+   ========================================================================== */
+@keyframes hijackJitter {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-2px); }
+  40% { transform: translateX(2px); }
+  60% { transform: translateX(-1px); }
+  80% { transform: translateX(1.5px); }
+}
+
+@keyframes hijackStrikeFlicker {
+  0%, 100% { opacity: 1; }
+  30% { opacity: 0.35; }
+  55% { opacity: 0.9; }
+  75% { opacity: 0.25; }
+}
+
+@keyframes hijackPulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(220, 38, 38, 0); }
+  50% { box-shadow: 0 0 12px rgba(220, 38, 38, 0.38); }
+}
+
+.reply-btn.reply-hijack-animating {
+  animation: hijackJitter 0.28s linear infinite;
+  border-color: rgba(239, 68, 68, 0.55);
+}
+
+.reply-btn.reply-hijack-animating.is-striking .hijack-orig-text {
+  text-decoration: line-through;
+  text-decoration-color: #ef4444;
+  text-decoration-thickness: 1.5px;
+  color: #fca5a5;
+  animation: hijackStrikeFlicker 0.24s steps(2) infinite;
+}
+
+.reply-btn.reply-hijacked {
+  border-color: rgba(220, 38, 38, 0.78);
+  background: rgba(127, 29, 29, 0.34);
+  color: #fee2e2;
+  animation: hijackPulse 2.1s ease-in-out infinite;
+}
+
+.reply-btn.reply-hijacked:hover {
+  background: rgba(153, 27, 27, 0.48);
+  border-color: rgba(248, 113, 113, 0.95);
+}
+
+.hijack-corrupt-text {
+  color: #fecaca;
+}
+
+.reply-tag.reply-tag-hijack {
+  background: rgba(220, 38, 38, 0.5);
+  color: #fef2f2;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+}
+
+.reply-btn.reply-grounding {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: rgba(14, 116, 144, 0.14);
+}
+
+.reply-btn.reply-grounding:hover {
+  border-color: rgba(125, 211, 252, 0.65);
+  background: rgba(14, 116, 144, 0.24);
+}
+
+.reply-tag.reply-tag-grounding {
+  background: rgba(14, 116, 144, 0.36);
+  color: #bae6fd;
+}
+
+/* 03:00 終端機：加密遮蔽與靈視破譯高亮 */
+.term-line.term-encrypted {
+  color: #6b4b52;
+  letter-spacing: 0.04em;
+  font-style: italic;
+}
+
+.term-line.clairvoyance {
+  color: #fcd34d;
+  text-shadow: 0 0 8px rgba(251, 191, 36, 0.24);
+}
+
+.term-line.clairvoyance-highlight {
+  margin-top: 4px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(251, 191, 36, 0.42);
+  background: rgba(120, 53, 15, 0.22);
+  color: #fde68a;
+  box-shadow: 0 0 10px rgba(251, 191, 36, 0.14);
+}
+
+/* Day 4 強制來電：高頻靈視雜訊底層低語 */
+.call-sub-line.call-clairvoyance {
+  color: #fde68a;
+  border-left: 2px solid rgba(251, 191, 36, 0.72);
+  padding-left: 8px;
+  text-shadow: 0 0 10px rgba(251, 191, 36, 0.32);
+  font-style: italic;
+}
+
+/* 環境層級氛圍：高頻靈視（45–74）與認知污染紅區（75–100） */
+body.tier-clairvoyance::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9990;
+  box-shadow: inset 0 0 70px rgba(127, 29, 29, 0.22);
+}
+
+body.tier-pollution::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9990;
+  box-shadow: inset 0 0 110px rgba(153, 27, 27, 0.42);
+}
+
