@@ -48,7 +48,7 @@ window.GAMES = [
     title: "拳擊手大對決",
     subtitle: "BOXING DUEL · BY SAM",
     description:
-      "回合制心理博弈拳擊對決！運用集氣、刺拳、重拳、上勾拳、防禦、蹲下與必殺「奪命鉸剪腳」見招拆招，支援挑戰 AI 與本地雙人對戰。",
+      "港味爆笑回合制心理博弈拳擊！內建動態表情 SVG 拳手、搞笑頭飾、3 位 AI 性格、面對面 180° 分屏對戰與雙分頁龍虎榜。",
     tags: ["格鬥博弈", "回合制", "本地雙人"],
     players: "1P vs AI / 2P",
     path: "./games/boxing-duel/",

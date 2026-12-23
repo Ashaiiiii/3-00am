@@ -1,610 +1,313 @@
 <!DOCTYPE html>
 <html lang="zh-HK">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>拳擊手大對決 - BY SAM</title>
-<style>
-    :root {
-        --p1-color: #3498db;
-        --p2-color: #e74c3c;
-        --ring-floor: #8B4513; /* 木質/帆布色 */
-        --ring-rope-color: #ecf0f1;
-        --bg-color: #111;
-        --text-color: #ecf0f1;
-    }
-    body {
-        margin: 0; padding: 0; background-color: var(--bg-color); color: var(--text-color);
-        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-        overflow: hidden; user-select: none;
-    }
-    
-    .screen { position: absolute; top: 0; left: 0; width: 100vw; height: 100vh; display: none; flex-direction: column; align-items: center; justify-content: center; }
-    .screen.active { display: flex; }
-
-    /* --- 主選單對決動畫背景 (強化版) --- */
-    #menu-screen { background: radial-gradient(circle, #1a252f, #000000); }
-    .bg-fight-animation { position: absolute; width: 100%; height: 80%; z-index: 0; display: flex; justify-content: center; align-items: flex-end; opacity: 0.3; gap: 80px; }
-    .anim-stickman { width: 80px; height: 160px; position: relative; }
-    
-    /* 主選單的攻防循環動畫 */
-    .anim-stickman.p1 { animation: menuFightP1 2s infinite ease-in-out; }
-    .anim-stickman.p2 { transform: scaleX(-1); animation: menuFightP2 2s infinite ease-in-out; }
-    
-    @keyframes menuFightP1 {
-        0%, 100% { transform: translateX(0); }
-        25% { transform: translateX(40px) rotate(-10deg); } /* P1 出拳 */
-        50% { transform: translateX(10px); }
-        75% { transform: translateX(-20px) scaleY(0.8); } /* P1 閃躲 */
-    }
-    @keyframes menuFightP2 {
-        0%, 100% { transform: scaleX(-1) translateX(0); }
-        25% { transform: scaleX(-1) translateX(-10px) scaleY(0.8); } /* P2 閃躲 */
-        50% { transform: scaleX(-1) translateX(0); }
-        75% { transform: scaleX(-1) translateX(40px) rotate(-10deg); } /* P2 出拳 */
-    }
-
-    /* 共用零件 */
-    .part { background: #fff; position: absolute; border-radius: 2px; z-index: 10;}
-    .anim-stickman .part.head { width: 40px; height: 40px; border: 4px solid #fff; border-radius: 50%; left: 16px; top: 0; background: none;}
-    .anim-stickman .part.body { width: 4px; height: 60px; left: 38px; top: 40px; }
-    .anim-stickman .glove { width: 18px; height: 18px; border-radius: 50%; top: 60px; left: 60px;}
-    .anim-stickman.p1 .glove { background: var(--p1-color); }
-    .anim-stickman.p2 .glove { background: var(--p2-color); }
-    .anim-stickman.p1 .shorts { background: var(--p1-color); width: 20px; height: 25px; left: 30px; top: 90px; }
-    .anim-stickman.p2 .shorts { background: var(--p2-color); width: 20px; height: 25px; left: 30px; top: 90px; }
-
-    h1 { font-size: 4.5rem; text-shadow: 0 0 20px #f1c40f; color: #f1c40f; margin-bottom: 50px; z-index: 10;}
-    .btn { background: #2ecc71; border: none; border-radius: 8px; padding: 15px 40px; font-size: 1.5rem; color: #fff; cursor: pointer; margin: 10px; transition: transform 0.2s, background 0.2s; z-index: 10; width: 250px; text-align: center; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.3);}
-    .btn:hover { background: #27ae60; transform: scale(1.05); }
-    .btn.secondary { background: #95a5a6; }
-    .btn.secondary:hover { background: #7f8c8d; }
-
-    /* --- 遊戲界面 --- */
-    #game-screen { 
-        justify-content: space-between; padding: 20px 0; box-sizing: border-box; 
-        background: radial-gradient(circle at center 30%, #2c3e50 0%, #050505 80%);
-    }
-    .top-bar { display: flex; justify-content: space-between; width: 90%; max-width: 1100px; margin-top: 10px; z-index: 20;}
-    .player-stats { width: 45%; text-align: center; }
-    .player-name { font-size: 2.2rem; font-weight: bold; margin-bottom: 5px; text-shadow: 0 2px 4px rgba(0,0,0,0.8); }
-    .hp-bar-container { width: 100%; height: 25px; background: #222; border: 3px solid #fff; border-radius: 12px; overflow: hidden; position: relative;}
-    .hp-bar { height: 100%; background: #2ecc71; transition: width 0.3s ease, background-color 0.3s; width: 100%;}
-    .hp-text-inner { position: absolute; width: 100%; text-align: center; left: 0; top: 0; line-height: 25px; color: #fff; font-weight: bold; font-size: 1rem; text-shadow: 0 1px 3px #000;}
-
-    /* 遊戲角色 */
-    .game-stickman { width: 100px; height: 220px; position: relative; transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94); z-index: 15; transform-origin: bottom center;}
-    .game-stickman .part.head { border-color: #fff; border-width: 5px; width: 50px; height: 50px; left: 20px;}
-    .game-stickman .part.body { width: 5px; height: 70px; left: 45px; top: 60px; }
-    .game-stickman .glove { width: 22px; height: 22px; border-radius: 50%; position: absolute; z-index: 20; box-shadow: inset -3px -3px 5px rgba(0,0,0,0.4);}
-    .game-stickman .shorts { width: 26px; height: 35px; position: absolute; left: 35px; top: 120px; border-radius: 3px; z-index: 12;}
-
-    .p1-color { color: var(--p1-color); }
-    .p1-style .glove, .p1-style .shorts { background: var(--p1-color); }
-    .p2-color { color: var(--p2-color); }
-    .p2-style { transform: scaleX(-1); }
-    .p2-style .glove, .p2-style .shorts { background: var(--p2-color); }
-
-    /* 初始站姿 */
-    .p1-style .arm-l { left: 10px; top: 80px; transform: rotate(50deg); width: 40px; }
-    .p1-style .arm-r { left: 45px; top: 80px; transform: rotate(-50deg); width: 40px; }
-    .p1-style .leg-l { left: 10px; top: 160px; transform: rotate(65deg); width: 45px; }
-    .p1-style .leg-r { left: 45px; top: 160px; transform: rotate(-65deg); width: 45px; }
-    .p1-style .glove-l { left: 0px; top: 105px; }
-    .p1-style .glove-r { left: 75px; top: 105px; }
-
-    .p2-style .arm-l { left: 10px; top: 80px; transform: rotate(50deg); width: 40px; }
-    .p2-style .arm-r { left: 45px; top: 80px; transform: rotate(-50deg); width: 40px; }
-    .p2-style .leg-l { left: 10px; top: 160px; transform: rotate(65deg); width: 45px; }
-    .p2-style .leg-r { left: 45px; top: 160px; transform: rotate(-65deg); width: 45px; }
-    .p2-style .glove-l { left: 0px; top: 105px; }
-    .p2-style .glove-r { left: 75px; top: 105px; }
-
-    /* --- 特效與動畫 (核心升級) --- */
-    /* 龍珠集氣特效 */
-    .aura { position: absolute; bottom: 0; left: -30px; width: 160px; height: 0; background: linear-gradient(to top, rgba(255, 215, 0, 0.7), transparent); border-radius: 50%; opacity: 0; filter: blur(10px); z-index: -1; }
-    .charging .aura { animation: kiCharge 1.5s infinite linear; }
-    @keyframes kiCharge { 
-        0% { height: 0; opacity: 0; } 
-        50% { height: 250px; opacity: 1; } 
-        100% { height: 280px; opacity: 0; transform: translateY(-30px); } 
-    }
-
-    /* 攻擊動作 */
-    .anim-jab { transform: translateX(50px); }
-    .anim-heavy { transform: translateX(70px) rotate(-10deg); }
-    .anim-uppercut { transform: translateX(30px) translateY(-60px); } /* 向上跳起 */
-    .anim-uppercut .arm-r { transform: rotate(-100deg); top: 20px;}
-    .anim-uppercut .glove-r { top: -10px; left: 50px; }
-    
-    .anim-scissors { transform: translateY(-80px) translateX(100px) rotate(-90deg); } /* 飛身鉸剪腳 */
-    
-    .p2-style.anim-jab { transform: scaleX(-1) translateX(50px); }
-    .p2-style.anim-heavy { transform: scaleX(-1) translateX(70px) rotate(-10deg); }
-    .p2-style.anim-uppercut { transform: scaleX(-1) translateX(30px) translateY(-60px); }
-    .p2-style.anim-scissors { transform: scaleX(-1) translateY(-80px) translateX(100px) rotate(-90deg); }
-
-    /* 防禦與躲避 */
-    .anim-block { transform: translateX(10px); }
-    .anim-block .arm-l { transform: rotate(100deg) translateY(-20px); }
-    .anim-block .glove-l { left: 15px; top: 60px; }
-    .anim-block .arm-r { transform: rotate(80deg) translateY(-20px); }
-    .anim-block .glove-r { left: 55px; top: 60px; }
-    .anim-duck { transform: translateY(70px) scaleY(0.6); }
-
-    /* 受傷與擊倒 */
-    .anim-hurt { filter: drop-shadow(0 0 10px red); transform: translateX(-30px) rotate(-15deg); }
-    .p2-style.anim-hurt { transform: scaleX(-1) translateX(-30px) rotate(-15deg); }
-    
-    .anim-fall { transform: translateX(-40px) translateY(120px) rotate(-90deg) !important; filter: drop-shadow(0 0 15px red); }
-    .p2-style.anim-fall { transform: scaleX(-1) translateX(-40px) translateY(120px) rotate(-90deg) !important; }
-
-    /* 畫面震動 (打擊感) */
-    @keyframes shake {
-        0%, 100% { transform: translate(0, 0); }
-        25% { transform: translate(6px, 6px); }
-        50% { transform: translate(-6px, -6px); }
-        75% { transform: translate(6px, -6px); }
-    }
-    .shake-screen { animation: shake 0.3s cubic-bezier(.36,.07,.19,.97) both; }
-
-    /* --- 真實擂台背景 --- */
-    .stage { 
-        display: flex; justify-content: space-around; align-items: flex-end; 
-        width: 95%; max-width: 1100px; height: 420px; position: relative; 
-        background: linear-gradient(to top, var(--ring-floor) 0%, rgba(139, 69, 19, 0.4) 100%);
-        border-bottom: 25px solid #552510; box-shadow: 0 10px 20px rgba(0,0,0,0.8);
-    }
-    .ring-ropes { position: absolute; width: 100%; height: 180px; top: 100px; left: 0; z-index: 5; display: flex; flex-direction: column; justify-content: space-between; }
-    .rope { width: 100%; height: 8px; background: var(--ring-rope-color); box-shadow: 0 4px 6px rgba(0,0,0,0.6), inset 0 -2px 2px rgba(0,0,0,0.2); }
-    .pillar { position: absolute; width: 40px; height: 320px; background: #c0392b; bottom: 0; z-index: 6; border-radius: 5px; box-shadow: inset -5px 0 10px rgba(0,0,0,0.5);}
-    .pillar.left { left: 2%; } .pillar.right { right: 2%; background: #2980b9;}
-
-    /* 戰鬥記錄 */
-    .combat-log-container { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); width: 500px; text-align: center; z-index: 30;}
-    .log-entry { font-size: 1.5rem; color: #fff; background: rgba(0,0,0,0.8); padding: 15px; border-radius: 12px; border: 2px solid #f1c40f; box-shadow: 0 5px 15px rgba(0,0,0,0.6); transition: opacity 0.2s; text-shadow: 0 2px 4px #000; line-height: 1.4;}
-    .action-reveal { color: #f1c40f; font-size: 1.8rem; font-weight: bold; margin-bottom: 5px;}
-    .ready-indicator { font-size: 1.2rem; color: #f39c12; margin-top: 5px; height: 30px; font-weight: bold; text-shadow: 0 2px 4px #000;}
-
-    /* 集氣槽 */
-    .energy-container { display: flex; justify-content: center; gap: 8px; margin-top: 15px; }
-    .energy-box { width: 28px; height: 28px; border: 2px solid #fff; border-radius: 5px; background: rgba(0,0,0,0.5); box-shadow: inset 0 0 5px rgba(0,0,0,0.8);}
-    .energy-box.filled { background: #f1c40f; box-shadow: 0 0 15px #f1c40f; border-color: #fff;}
-
-    /* 操作提示 */
-    .controls-panel { width: 95%; max-width: 1100px; display: flex; justify-content: space-between; margin-bottom: 10px; background: rgba(255,255,255,0.1); padding: 15px; border-radius: 12px; box-sizing: border-box; z-index: 20; border: 1px solid rgba(255,255,255,0.2);}
-    .control-block { width: 48%; }
-    .control-block h3 { margin: 0 0 10px 0; text-align: center; font-size: 1.2rem; text-shadow: 0 1px 2px #000;}
-    .key-row { display: flex; justify-content: space-around; flex-wrap: wrap; font-size: 0.85rem; }
-    .key-item { display: flex; flex-direction: column; align-items: center; margin: 3px; width: 68px; text-align: center; }
-    .key-cap { background: #333; border: 2px solid #888; border-radius: 5px; padding: 5px 10px; font-weight: bold; color: #fff; margin-bottom: 4px; box-shadow: 0 2px 0 #111;}
-    .cost-text { font-size: 0.75rem; color: #f1c40f; font-weight: bold; margin-top: 2px;}
-
-    /* 覆蓋層 */
-    .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; display: none; flex-direction: column; align-items: center; justify-content: center; }
-    .overlay.active { display: flex; }
-    
-    .instructions-content { background: #2c3e50; padding: 40px; border-radius: 15px; max-width: 800px; line-height: 1.8; border: 3px solid #f1c40f; font-size: 1.1rem; box-shadow: 0 10px 30px rgba(0,0,0,0.8);}
-    .instructions-content h2 { text-align: center; color: #f1c40f; margin-top: 0; font-size: 2.2rem;}
-
-    /* 統一返回遊戲大廳按鈕（Game Hub） */
-    .hub-back-btn {
-        position: fixed;
-        top: 12px;
-        left: 12px;
-        z-index: 120;
-        box-sizing: border-box;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 7px 13px;
-        border-radius: 999px;
-        background: rgba(12, 14, 20, 0.72);
-        border: 1px solid rgba(255, 255, 255, 0.14);
-        backdrop-filter: blur(10px);
-        -webkit-backdrop-filter: blur(10px);
-        color: #cbd5e1;
-        font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        font-size: 12px;
-        letter-spacing: 0.04em;
-        text-decoration: none;
-        opacity: 0.58;
-        transition: opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-    }
-    .hub-back-btn:hover,
-    .hub-back-btn:focus-visible {
-        opacity: 1;
-        background: rgba(20, 23, 32, 0.92);
-        border-color: rgba(255, 255, 255, 0.28);
-        color: #f8fafc;
-    }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="回合制心理博弈拳擊對決！含 3 位港味 AI、動態表情 SVG 拳手、搞笑頭飾、面對面分屏與雙分頁龍虎榜。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d12'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23f59e0b'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='sans-serif' font-size='26' font-weight='900' fill='%230b0d12'%3EVS%3C/text%3E%3C/svg%3E" />
+  <title>拳擊手大對決 — BY SAM</title>
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
 
-<a href="../../" id="hub-back-btn" class="hub-back-btn" aria-label="返回遊戲大廳" title="返回遊戲大廳">
-    <span aria-hidden="true">←</span>
-    <span>返回大廳</span>
-</a>
+  <!-- ================= 主選單畫面 ================= -->
+  <section id="menu-screen" class="screen active" aria-label="主選單">
+    <a href="../../" id="hub-back-btn" class="hub-back-btn" aria-label="返回遊戲大廳" title="返回遊戲大廳">
+      <span aria-hidden="true">←</span>
+      <span>返回大廳</span>
+    </a>
+    <button type="button" id="menu-audio-btn" class="menu-audio-btn" aria-label="切換音效">
+      <span class="audio-icon">🔊</span>
+      <span class="audio-label">音效開</span>
+    </button>
 
-<div id="menu-screen" class="screen active">
-    <div class="bg-fight-animation">
-        <div class="anim-stickman p1 p1-style">
-            <div class="part head"></div><div class="part body"></div>
-            <div class="part arm-l"></div><div class="part arm-r"></div>
-            <div class="part shorts"></div><div class="part glove glove-l"></div><div class="part glove glove-r"></div>
-        </div>
-        <div class="anim-stickman p2 p2-style">
-            <div class="part head"></div><div class="part body"></div>
-            <div class="part arm-l"></div><div class="part arm-r"></div>
-            <div class="part shorts"></div><div class="part glove glove-l"></div><div class="part glove glove-r"></div>
-        </div>
+    <div class="menu-hero">
+      <div class="menu-arena" aria-hidden="true">
+        <div class="menu-pillar left"></div>
+        <div class="menu-pillar right"></div>
+        <div class="menu-ropes"><span></span><span></span><span></span></div>
+        <div id="menu-fighter-p1" class="menu-fighter fighter-actor p1" data-expr="attack" data-hat="sunglasses"></div>
+        <div class="menu-vs-badge">VS</div>
+        <div id="menu-fighter-p2" class="menu-fighter fighter-actor p2" data-expr="guard" data-hat="towel"></div>
+      </div>
+
+      <div class="menu-title-block">
+        <span class="menu-eyebrow">HONG KONG BOXING DUEL · BY SAM</span>
+        <h1 class="menu-title">拳擊手大對決</h1>
+        <p class="menu-tagline">集氣博弈、破防讀心、飛身鉸剪腳——睇下邊個先笑到最後！</p>
+      </div>
+
+      <div class="menu-actions">
+        <button type="button" id="btn-open-ai" class="btn btn-primary">🤖 挑戰 AI</button>
+        <button type="button" id="btn-open-pvp" class="btn btn-blue">👥 本地雙人</button>
+        <button type="button" id="btn-open-leaderboard" class="btn btn-gold">🏆 龍虎榜</button>
+        <button type="button" id="btn-open-instructions" class="btn btn-secondary">📜 遊戲說明</button>
+      </div>
     </div>
-    <h1>拳擊手大對決</h1>
-    <button class="btn" onclick="startGame('ai')">🤖 挑戰 AI</button>
-    <button class="btn" onclick="startGame('pvp')">👥 本地雙人</button>
-    <button class="btn secondary" onclick="showOverlay('instructions')">📜 遊戲說明</button>
-</div>
+  </section>
 
-<div id="game-screen" class="screen">
-    <div class="top-bar">
-        <div class="player-stats p1-color">
-            <div class="player-name">Player 1</div> 
-            <div class="hp-bar-container">
-                <div id="p1-hp-bar" class="hp-bar"></div>
-                <div class="hp-text-inner"><span id="p1-hp-text">120/120</span> HP</div>
+  <!-- ================= 對戰畫面 ================= -->
+  <section id="game-screen" class="screen" aria-label="拳擊對戰舞台">
+    <!-- 頂部工具列 -->
+    <nav class="game-nav-bar" aria-label="對戰工具列">
+      <div class="nav-group">
+        <a href="../../" id="game-hub-btn" class="nav-pill" title="返回遊戲合集大廳">← <span class="hide-sm">大廳</span></a>
+        <button type="button" id="btn-game-home" class="nav-pill" title="返回主介面">🏠 <span class="hide-sm">主介面</span></button>
+        <button type="button" id="btn-game-pause" class="nav-pill" title="暫停 (Esc)">⏸ <span class="hide-sm">暫停</span></button>
+      </div>
+
+      <div class="round-center-pill">
+        <span id="round-display">R1</span>
+        <span id="timer-badge" class="timer-badge hidden">⏱ <span id="timer-value">3.0</span>s</span>
+      </div>
+
+      <div class="nav-group">
+        <button type="button" id="btn-toggle-f2f" class="nav-pill hidden" title="切換面對面分屏模式">🔄 <span class="hide-sm">分屏</span></button>
+        <button type="button" id="btn-game-audio" class="nav-pill" aria-label="切換音效">
+          <span class="audio-icon">🔊</span>
+          <span class="audio-label hide-sm">音效開</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- 標準模式頂部雙血條 -->
+    <header class="top-bar">
+      <div id="p1-stats-card" class="player-stats p1-stats">
+        <div class="stats-head">
+          <div class="player-name p1-color" id="p1-name-display">Player 1</div>
+          <span id="p1-ready" class="ready-badge"></span>
+        </div>
+        <div class="hp-bar-container">
+          <div id="p1-hp-bar" class="hp-bar"></div>
+          <div class="hp-text-inner"><span id="p1-hp-text">120/120</span> HP</div>
+        </div>
+        <div class="stats-subrow">
+          <div class="energy-container" id="p1-energy"></div>
+          <span id="p1-guard-warn" class="guard-warn-tag"></span>
+        </div>
+      </div>
+
+      <div class="vs-divider">VS</div>
+
+      <div id="p2-stats-card" class="player-stats p2-stats">
+        <div class="stats-head">
+          <div class="player-name p2-color" id="p2-name-display">屋邨阿伯</div>
+          <span id="p2-ready" class="ready-badge"></span>
+        </div>
+        <div class="hp-bar-container">
+          <div id="p2-hp-bar" class="hp-bar p2-fill"></div>
+          <div class="hp-text-inner"><span id="p2-hp-text">120/120</span> HP</div>
+        </div>
+        <div class="stats-subrow">
+          <div class="energy-container" id="p2-energy"></div>
+          <span id="p2-guard-warn" class="guard-warn-tag"></span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 擂台舞台（overflow: hidden 邊界控制） -->
+    <main class="stage" id="boxing-stage">
+      <div class="stage-crowd" aria-hidden="true"></div>
+      <div class="stage-spotlight" aria-hidden="true"></div>
+      <div id="pillar-left" class="pillar left" aria-hidden="true"></div>
+      <div id="pillar-right" class="pillar right" aria-hidden="true"></div>
+      <div class="ring-ropes" aria-hidden="true">
+        <div class="rope"></div>
+        <div class="rope"></div>
+        <div class="rope"></div>
+      </div>
+
+      <div class="combat-log-container">
+        <div id="combat-log" class="log-entry">擂台鐘聲響起！準備回合 1</div>
+      </div>
+
+      <div id="cutin-overlay" class="cutin-overlay" aria-hidden="true">
+        <div id="cutin-banner" class="cutin-banner">奪命鉸剪腳！</div>
+      </div>
+
+      <div id="char-p1" class="fighter-actor p1 is-idle" data-expr="idle" data-hat="none"></div>
+      <div id="char-p2" class="fighter-actor p2 is-idle" data-expr="idle" data-hat="none"></div>
+
+      <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
+    </main>
+
+    <!-- 操作面板（7 欄單行／手機 4+3／面對面 180° 分屏） -->
+    <footer id="controls-panel" class="controls-panel">
+      <section id="p1-control-block" class="control-block p1-block" aria-label="P1 操作區">
+        <div class="control-head">
+          <h3 class="p1-color" id="p1-control-title">Player 1 操作</h3>
+          <div class="dock-hud">
+            <div class="dock-hp-wrap">
+              <div id="p1-dock-hp-bar" class="dock-hp-fill"></div>
+              <div id="p1-dock-hp-text" class="dock-hp-txt">120</div>
             </div>
-            <div class="energy-container" id="p1-energy"></div>
-            <div id="p1-ready" class="ready-indicator"></div>
+            <div id="p1-dock-energy" class="dock-energy"></div>
+          </div>
+          <span id="p1-dock-ready" class="ready-badge"></span>
         </div>
-        <div class="player-stats p2-color">
-            <div class="player-name" id="p2-name-display">CPU</div> 
-            <div class="hp-bar-container">
-                <div id="p2-hp-bar" class="hp-bar" style="background: #2ecc71;"></div>
-                <div class="hp-text-inner"><span id="p2-hp-text">120/120</span> HP</div>
+        <div id="p1-move-grid" class="move-grid"></div>
+      </section>
+
+      <section id="p2-control-block" class="control-block p2-block" aria-label="P2 操作區">
+        <div class="control-head">
+          <h3 class="p2-color" id="p2-control-title">Player 2 操作</h3>
+          <div class="dock-hud">
+            <div class="dock-hp-wrap">
+              <div id="p2-dock-hp-bar" class="dock-hp-fill"></div>
+              <div id="p2-dock-hp-text" class="dock-hp-txt">120</div>
             </div>
-            <div class="energy-container" id="p2-energy"></div>
-            <div id="p2-ready" class="ready-indicator"></div>
+            <div id="p2-dock-energy" class="dock-energy"></div>
+          </div>
+          <span id="p2-dock-ready" class="ready-badge"></span>
         </div>
+        <div id="p2-move-grid" class="move-grid"></div>
+      </section>
+    </footer>
+  </section>
+
+  <!-- ================= 開戰設定彈窗（入名、頭飾、AI 性格、開關） ================= -->
+  <div id="setup-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="setup-title">🤖 挑戰 AI 設定</h2>
+        <button type="button" class="modal-close" data-close="setup-modal" aria-label="關閉">✕</button>
+      </div>
+
+      <datalist id="past-players-list"></datalist>
+
+      <div id="setup-players-grid" class="setup-grid">
+        <div class="setup-box p1-box">
+          <label class="setup-label" for="input-p1-name">藍方 P1 名稱（輸入同名會自動繼承戰績）</label>
+          <input id="input-p1-name" class="setup-input" type="text" maxlength="16" list="past-players-list" placeholder="例如：阿明" autocomplete="off" />
+          <div id="p1-name-chips" class="name-chips"></div>
+          <span class="setup-label">選擇搞笑頭飾</span>
+          <div id="p1-hat-grid" class="hat-grid"></div>
+        </div>
+
+        <div id="setup-p2-box" class="setup-box p2-box">
+          <label class="setup-label" for="input-p2-name">紅方 P2 名稱（輸入同名會自動繼承戰績）</label>
+          <input id="input-p2-name" class="setup-input" type="text" maxlength="16" list="past-players-list" placeholder="例如：陳大文" autocomplete="off" />
+          <div id="p2-name-chips" class="name-chips"></div>
+          <span class="setup-label">選擇搞笑頭飾</span>
+          <div id="p2-hat-grid" class="hat-grid"></div>
+        </div>
+      </div>
+
+      <div id="setup-ai-section" class="setup-box">
+        <span class="setup-label">選擇港味 AI 對手</span>
+        <div id="ai-persona-grid" class="ai-cards"></div>
+      </div>
+
+      <div class="setup-switches">
+        <label class="switch-row">
+          <input type="checkbox" id="toggle-timer" />
+          <span>⏱ 啟用 3 秒出招倒數計時（超時視為發呆）</span>
+        </label>
+        <label class="switch-row" id="row-toggle-f2f">
+          <input type="checkbox" id="toggle-f2f" />
+          <span>🔄 面對面分屏模式（P2 操作區旋轉 180°）</span>
+        </label>
+      </div>
+
+      <p id="setup-error" class="setup-error hidden"></p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close="setup-modal">取消</button>
+        <button type="button" id="btn-confirm-start" class="btn btn-primary">🔔 敲鐘開打！</button>
+      </div>
     </div>
+  </div>
 
-    <div class="stage" id="boxing-stage">
-        <div class="pillar left"></div>
-        <div class="pillar right"></div>
-        <div class="ring-ropes">
-            <div class="rope"></div><div class="rope"></div><div class="rope"></div>
+  <!-- ================= 雙分頁龍虎榜彈窗 ================= -->
+  <div id="leaderboard-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="lb-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="lb-title">🏆 龍虎榜</h2>
+        <button type="button" class="modal-close" data-close="leaderboard-modal" aria-label="關閉">✕</button>
+      </div>
+
+      <div class="lb-tabs" role="tablist" aria-label="榜單模式切換">
+        <button type="button" id="lb-tab-pvp" class="lb-tab is-active" data-lb-mode="pvp" role="tab" aria-selected="true">👥 真人 PK 榜</button>
+        <button type="button" id="lb-tab-ai" class="lb-tab" data-lb-mode="ai" role="tab" aria-selected="false">🤖 挑戰 AI 榜</button>
+      </div>
+
+      <p class="lb-hint">排序公式：綜合分數 = 勝場 × 勝率（同分依次比總勝場 → 勝率 → 最高連勝）。兩個榜單獨立計算、互不混算。</p>
+
+      <div id="lb-content" class="lb-table-wrap"></div>
+
+      <div class="lb-footer">
+        <div class="nav-group">
+          <button type="button" id="btn-clear-lb-tab" class="btn btn-danger btn-sm">🗑️ 清除當前分頁</button>
+          <button type="button" id="btn-clear-lb-all" class="btn btn-secondary btn-sm">清除全部紀錄</button>
         </div>
-        
-        <div class="combat-log-container">
-            <div id="combat-log" class="log-entry">擂台鐘聲響起！<br>準備回合 1</div>
-        </div>
-        
-        <div id="char-p1" class="game-stickman p1-style">
-            <div class="aura"></div> <div class="part head"></div><div class="part body"></div>
-            <div class="part arm-l"></div><div class="part arm-r"></div>
-            <div class="part leg-l"></div><div class="part leg-r"></div>
-            <div class="part shorts"></div>
-            <div class="part glove glove-l"></div><div class="part glove glove-r"></div>
-        </div>
-        
-        <div id="char-p2" class="game-stickman p2-style">
-            <div class="aura"></div>
-            <div class="part head"></div><div class="part body"></div>
-            <div class="part arm-l"></div><div class="part arm-r"></div>
-            <div class="part leg-l"></div><div class="part leg-r"></div>
-            <div class="part shorts"></div>
-            <div class="part glove glove-l"></div><div class="part glove glove-r"></div>
-        </div>
+        <button type="button" class="btn btn-secondary btn-sm" data-close="leaderboard-modal">關閉</button>
+      </div>
     </div>
+  </div>
 
-    <div class="controls-panel">
-        <div class="control-block p1-color">
-            <h3>Player 1 操作</h3>
-            <div class="key-row">
-                <div class="key-item"><div class="key-cap">Q</div><span>集氣</span><span class="cost-text">+1氣</span></div>
-                <div class="key-item"><div class="key-cap">W</div><span>刺拳</span><span class="cost-text">15傷/0氣</span></div>
-                <div class="key-item"><div class="key-cap">E</div><span>重拳</span><span class="cost-text">倒地/1氣</span></div>
-                <div class="key-item"><div class="key-cap">R</div><span>上勾拳</span><span class="cost-text">跳打/2氣</span></div>
-                <div class="key-item"><div class="key-cap">A</div><span>鉸剪腳</span><span class="cost-text">秒殺/4氣</span></div>
-                <div class="key-item"><div class="key-cap">S</div><span>防禦</span><span class="cost-text">擋拳</span></div>
-                <div class="key-item"><div class="key-cap">D</div><span>蹲下</span><span class="cost-text">擋腳</span></div>
-            </div>
-        </div>
-        <div class="control-block p2-color" id="p2-controls-hint">
-            <h3>Player 2 操作</h3>
-            <div class="key-row">
-                <div class="key-item"><div class="key-cap">U</div><span>集氣</span><span class="cost-text">+1氣</span></div>
-                <div class="key-item"><div class="key-cap">I</div><span>刺拳</span><span class="cost-text">15傷/0氣</span></div>
-                <div class="key-item"><div class="key-cap">O</div><span>重拳</span><span class="cost-text">倒地/1氣</span></div>
-                <div class="key-item"><div class="key-cap">P</div><span>上勾拳</span><span class="cost-text">跳打/2氣</span></div>
-                <div class="key-item"><div class="key-cap">J</div><span>鉸剪腳</span><span class="cost-text">秒殺/4氣</span></div>
-                <div class="key-item"><div class="key-cap">K</div><span>防禦</span><span class="cost-text">擋拳</span></div>
-                <div class="key-item"><div class="key-cap">L</div><span>蹲下</span><span class="cost-text">擋腳</span></div>
-            </div>
-        </div>
+  <!-- ================= 暫停選單 ================= -->
+  <div id="pause-menu" class="overlay" role="dialog" aria-modal="true" aria-label="暫停選單">
+    <div class="modal-card compact">
+      <div class="modal-header" style="justify-content: center;">
+        <h2>⏸ 暫停中</h2>
+      </div>
+      <div class="modal-actions" style="flex-direction: column;">
+        <button type="button" id="btn-resume" class="btn btn-primary">🔙 返回對戰</button>
+        <button type="button" id="btn-pause-restart" class="btn btn-gold">🔄 再打一局</button>
+        <button type="button" id="btn-pause-instructions" class="btn btn-secondary">📜 遊戲說明</button>
+        <button type="button" id="btn-pause-home" class="btn btn-secondary">🏠 返回主介面</button>
+      </div>
     </div>
-</div>
+  </div>
 
-<div id="pause-menu" class="overlay">
-    <h1 style="color: white; font-size: 4rem;">暫停中</h1>
-    <button class="btn" onclick="resumeGame()">🔙 返回遊戲</button> 
-    <button class="btn" onclick="restartGame()">🔄 重來</button>     
-    <button class="btn secondary" onclick="showOverlay('instructions')">📜 遊戲說明</button> 
-    <button class="btn secondary" onclick="goHome()">🏠 主介面</button> 
-</div>
-
-<div id="instructions" class="overlay">
-    <div class="instructions-content">
-        <h2>📜 拳擊戰術指南</h2>
-        <ul>
-            <li>這是一場回合制的心理對決。集氣、進攻與防守缺一不可。</li>
-            <li>招式優先度：<b>刺拳 < 重拳 < 上勾拳 < 奪命鉸剪腳</b>。高優先度攻擊可完全抵消低優先度。</li>
-            <li><b>抵消機制</b>：若雙方出<b>完全一樣</b>的攻擊招式，將互相抵消，皆不受傷。</li>
-            <li>招式詳解：
-                <ul>
-                    <li>⚡ <b>刺拳 (0氣/15傷)</b>：最快但最弱。</li>
-                    <li>💥 <b>重拳 (1氣/25傷)</b>：可將對手擊倒在地。</li>
-                    <li>💫 <b>上勾拳 (2氣/40傷)</b>：向上跳起攻擊，將對手重擊倒地。</li>
-                    <li>😱 <b>奪命鉸剪腳 (4氣/秒殺)</b>：飛身旋轉踢！防禦無效，<b>只能被「蹲下」躲避</b>。</li>
-                    <li>🛡️ <b>防禦</b>：防刺拳、重拳、上勾拳。防不了鉸剪腳。</li>
-                    <li>⬇️ <b>蹲下躲避</b>：<b>只防鉸剪腳</b>。擋不了其他拳頭。</li>
-                    <li>🔋 <b>集氣</b>：集滿才能出大招。</li>
-                </ul>
-            </li>
-        </ul>
-        <center><button class="btn" onclick="hideOverlay('instructions')" style="margin-top:20px;">我準備好了</button></center>
+  <!-- ================= 遊戲說明 ================= -->
+  <div id="instructions" class="overlay" role="dialog" aria-modal="true" aria-labelledby="inst-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="inst-title">📜 拳擊戰術指南</h2>
+        <button type="button" class="modal-close" data-close="instructions" aria-label="關閉">✕</button>
+      </div>
+      <ul class="instructions-list">
+        <li><b>基本數值</b>：雙方 <b>120 HP</b>，氣上限 <b>5 格</b>（低血量只會有流汗與瘀青視覺效果，無任何加傷或加氣加成）。</li>
+        <li><b>招式優先度</b>：刺拳（0氣／15傷） &lt; 重拳（1氣／25傷） &lt; 上勾拳（2氣／40傷） &lt; 奪命鉸剪腳（4氣／秒殺）。</li>
+        <li><b>同招互撞</b>：雙方出完全相同攻擊招會抵消並 0 傷害；<b>雙「奪命鉸剪腳」</b>會觸發半空「人體風火輪」，同樣 0 傷害！</li>
+        <li><b>集氣斷氣</b>：集氣時被<b>刺拳</b>打中會扣 15 血但<b>依然 +1 氣</b>；若被<b>重拳／上勾拳</b>擊倒則<b>震散當回合集氣</b>。</li>
+        <li><b>連續防禦破防</b>：連防第 2 回合護盾會出現裂紋警告；連防第 3 回合<b>手軟破防</b>，無法擋住攻擊！</li>
+        <li><b>奪命鉸剪腳反制</b>：防禦擋唔住，<b>只可以用「蹲下」閃避</b>（成功閃避對手會直接撞落角柱眼冒金星）。</li>
+        <li><b>雙模式操作</b>：電腦支援 P1（<code>Q/W/E/R/A/S/D</code>）與 P2（<code>U/I/O/P/J/K/L</code>）；手機與 iPad 可直接點擊招式按鈕，並支援「面對面 180° 分屏」盲選鎖定與「3 秒倒數計時器」。</li>
+        <li><b>雙榜龍虎榜</b>：「真人 PK 榜」與「挑戰 AI 榜」分開獨立記錄，輸入過往用過嘅同名會自動繼承戰績。</li>
+      </ul>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary" data-close="instructions">明白晒，開波！</button>
+      </div>
     </div>
-</div>
+  </div>
 
-<div id="game-over" class="overlay">
-    <h1 id="win-text" style="font-size: 5rem; color: #f1c40f;">P1 勝利！</h1>
-    <button class="btn" onclick="restartGame()">再玩一局</button>
-    <button class="btn secondary" onclick="goHome()">返回主介面</button>
-</div>
+  <!-- ================= 賽後結算戰績卡 ================= -->
+  <div id="game-over" class="overlay" role="dialog" aria-modal="true" aria-label="比賽結束">
+    <div class="modal-card compact">
+      <h2 id="go-win-text" class="go-win-text">P1 勝利！</h2>
+      <div class="go-title-badge">
+        <span id="go-title-main" class="go-title-main">街頭拳王</span>
+        <span id="go-title-sub" class="go-title-sub">技術壓制・實至名歸</span>
+      </div>
+      <div id="go-stats-grid" class="go-stats-grid"></div>
+      <div id="share-toast" class="share-toast" aria-live="polite"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-copy-share" class="btn btn-gold">📋 一鍵複製戰績</button>
+        <button type="button" id="btn-go-rematch" class="btn btn-primary">🔄 再玩一局</button>
+        <button type="button" id="btn-go-lb" class="btn btn-blue">🏆 睇龍虎榜</button>
+        <button type="button" id="btn-go-home" class="btn btn-secondary">🏠 返回主介面</button>
+      </div>
+    </div>
+  </div>
 
-<script>
-    const MAX_HP = 120;
-    const MAX_ENERGY = 5;
-    
-    // 定義招式對應的專屬動畫 class
-    const ACTIONS = {
-        CHARGE: { id: 0, name: '集氣', cost: 0, dmg: 0, type: 'utility', anim: 'charging' },
-        JAB: { id: 1, name: '刺拳', cost: 0, dmg: 15, type: 'attack', priority: 1, anim: 'anim-jab', knockdown: false },
-        HEAVY: { id: 2, name: '重拳', cost: 1, dmg: 25, type: 'attack', priority: 2, anim: 'anim-heavy', knockdown: true },
-        UPPERCUT: { id: 3, name: '上勾拳', cost: 2, dmg: 40, type: 'attack', priority: 3, anim: 'anim-uppercut', knockdown: true },
-        SCISSORS: { id: 4, name: '奪命鉸剪腳', cost: 4, dmg: 120, type: 'attack', priority: 4, anim: 'anim-scissors', knockdown: true },
-        GUARD: { id: 5, name: '防禦', cost: 0, dmg: 0, type: 'defend', anim: 'anim-block' },
-        DUCK: { id: 6, name: '蹲下', cost: 0, dmg: 0, type: 'dodge', anim: 'anim-duck' }
-    };
-
-    const KEY_MAP = {
-        'q': { p: 1, a: ACTIONS.CHARGE }, 'w': { p: 1, a: ACTIONS.JAB }, 'e': { p: 1, a: ACTIONS.HEAVY }, 'r': { p: 1, a: ACTIONS.UPPERCUT }, 'a': { p: 1, a: ACTIONS.SCISSORS }, 's': { p: 1, a: ACTIONS.GUARD }, 'd': { p: 1, a: ACTIONS.DUCK },
-        'u': { p: 2, a: ACTIONS.CHARGE }, 'i': { p: 2, a: ACTIONS.JAB }, 'o': { p: 2, a: ACTIONS.HEAVY }, 'p': { p: 2, a: ACTIONS.UPPERCUT }, 'j': { p: 2, a: ACTIONS.SCISSORS }, 'k': { p: 2, a: ACTIONS.GUARD }, 'l': { p: 2, a: ACTIONS.DUCK }
-    };
-
-    let state = { mode: 'pvp', isPaused: false, isGameOver: false, isResolving: false, round: 1, p1: { hp: MAX_HP, energy: 0, action: null }, p2: { hp: MAX_HP, energy: 0, action: null } };
-
-    function switchScreen(screenId) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('active')); document.getElementById(screenId).classList.add('active'); }
-    function showOverlay(id) { document.getElementById(id).classList.add('active'); }
-    function hideOverlay(id) { document.getElementById(id).classList.remove('active'); }
-
-    function startGame(selectedMode) {
-        state.mode = selectedMode;
-        document.getElementById('p2-name-display').innerText = state.mode === 'ai' ? 'CPU' : 'Player 2';
-        document.getElementById('p2-controls-hint').style.display = state.mode === 'ai' ? 'none' : 'block';
-        restartGame();
-        switchScreen('game-screen');
-    }
-
-    function goHome() { hideOverlay('pause-menu'); hideOverlay('game-over'); switchScreen('menu-screen'); }
-
-    function restartGame() {
-        state.p1 = { hp: MAX_HP, energy: 0, action: null };
-        state.p2 = { hp: MAX_HP, energy: 0, action: null };
-        state.round = 1; state.isPaused = false; state.isGameOver = false; state.isResolving = false;
-        hideOverlay('pause-menu'); hideOverlay('game-over');
-        clearAnimations();
-        logMsg("擂台鐘聲響起！<br>準備回合 1");
-        updateUI();
-    }
-
-    function resumeGame() { state.isPaused = false; hideOverlay('pause-menu'); }
-
-    window.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') {
-            if (document.getElementById('game-screen').classList.contains('active') && !state.isGameOver) {
-                if (state.isPaused) resumeGame(); else { state.isPaused = true; showOverlay('pause-menu'); }
-            }
-            return;
-        }
-        if (state.isPaused || state.isGameOver || state.isResolving) return;
-
-        const input = KEY_MAP[e.key.toLowerCase()];
-        if (input) handlePlayerInput(input.p, input.a);
-    });
-
-    function handlePlayerInput(playerNum, action) {
-        if (action.cost > (playerNum === 1 ? state.p1.energy : state.p2.energy)) return; // 氣不足
-
-        if (playerNum === 1) { state.p1.action = action; document.getElementById('p1-ready').innerText = "🥊 READY"; } 
-        else if (state.mode === 'pvp') { state.p2.action = action; document.getElementById('p2-ready').innerText = "🥊 READY"; }
-
-        if (state.mode === 'ai' && playerNum === 1 && state.p1.action) decideAIAction();
-        if (state.p1.action && state.p2.action) resolveTurn();
-    }
-
-    function decideAIAction() {
-        let validActions = Object.values(ACTIONS).filter(a => a.cost <= state.p2.energy);
-        let chosenAction;
-
-        if (state.p1.energy >= ACTIONS.SCISSORS.cost && validActions.includes(ACTIONS.DUCK)) {
-            let rnd = Math.random();
-            if (rnd < 0.65) chosenAction = ACTIONS.DUCK; else if (rnd < 0.85) chosenAction = ACTIONS.CHARGE;
-        }
-        if (!chosenAction) {
-            let rnd = Math.random();
-            if (state.p2.energy >= ACTIONS.SCISSORS.cost && rnd < 0.8) chosenAction = ACTIONS.SCISSORS;
-            else if (rnd < 0.3) chosenAction = ACTIONS.CHARGE;
-        }
-        if (!chosenAction) chosenAction = validActions[Math.floor(Math.random() * validActions.length)];
-
-        state.p2.action = chosenAction;
-        document.getElementById('p2-ready').innerText = "🥊 READY";
-    }
-
-    function triggerScreenShake() {
-        const stage = document.getElementById('boxing-stage');
-        stage.classList.remove('shake-screen');
-        void stage.offsetWidth; // Trigger reflow
-        stage.classList.add('shake-screen');
-    }
-
-    function resolveTurn() {
-        state.isResolving = true;
-        let a1 = state.p1.action;
-        let a2 = state.p2.action;
-        let p1DmgTaken = 0, p2DmgTaken = 0;
-        
-        // 資訊完全透明：先展示雙方動作
-        let revealText = `<div class='action-reveal'>P1 [${a1.name}] VS P2 [${a2.name}]</div>`;
-        let resultText = "";
-
-        state.p1.energy -= a1.cost;
-        state.p2.energy -= a2.cost;
-
-        // 判定邏輯
-        if (a1.id === a2.id && a1.type === 'attack') {
-            resultText = "兩強相遇，不相伯仲！互相抵消。";
-        } else {
-            // P1 攻擊 P2
-            if (a1.type === 'attack') {
-                let p2Defended = false;
-                if (a2.id === ACTIONS.GUARD.id && [ACTIONS.JAB.id, ACTIONS.HEAVY.id, ACTIONS.UPPERCUT.id].includes(a1.id)) p2Defended = true;
-                else if (a2.id === ACTIONS.DUCK.id && a1.id === ACTIONS.SCISSORS.id) p2Defended = true;
-                
-                if (!p2Defended && a2.type === 'attack' && a2.priority > a1.priority) p2Defended = true;
-                if (!p2Defended) p2DmgTaken = a1.dmg;
-            }
-            // P2 攻擊 P1
-            if (a2.type === 'attack') {
-                let p1Defended = false;
-                if (a1.id === ACTIONS.GUARD.id && [ACTIONS.JAB.id, ACTIONS.HEAVY.id, ACTIONS.UPPERCUT.id].includes(a2.id)) p1Defended = true;
-                else if (a1.id === ACTIONS.DUCK.id && a2.id === ACTIONS.SCISSORS.id) p1Defended = true;
-                
-                if (!p1Defended && a1.type === 'attack' && a1.priority > a2.priority) p1Defended = true;
-                if (!p1Defended) p1DmgTaken = a2.dmg;
-            }
-        }
-
-        // 集氣
-        if (a1.id === ACTIONS.CHARGE.id) state.p1.energy = Math.min(MAX_ENERGY, state.p1.energy + 1);
-        if (a2.id === ACTIONS.CHARGE.id) state.p2.energy = Math.min(MAX_ENERGY, state.p2.energy + 1);
-
-        // 播放雙方主動動畫 (不管是否抵消，都會做出動作)
-        playAnimation('char-p1', a1.anim);
-        playAnimation('char-p2', a2.anim);
-
-        // 扣血與受擊/倒地動畫覆蓋
-        let screenShakeNeeded = false;
-        
-        if (p1DmgTaken > 0) {
-            state.p1.hp = Math.max(0, state.p1.hp - p1DmgTaken);
-            playAnimation('char-p1', a2.knockdown ? 'anim-fall' : 'anim-hurt');
-            if(a2.knockdown) screenShakeNeeded = true;
-            resultText += `P1 受到 ${p1DmgTaken} 點傷害！<br>`;
-        }
-        if (p2DmgTaken > 0) {
-            state.p2.hp = Math.max(0, state.p2.hp - p2DmgTaken);
-            playAnimation('char-p2', a1.knockdown ? 'anim-fall' : 'anim-hurt');
-            if(a1.knockdown) screenShakeNeeded = true;
-            resultText += `P2 受到 ${p2DmgTaken} 點傷害！<br>`;
-        }
-        
-        if(p1DmgTaken === 0 && p2DmgTaken === 0 && resultText === "") {
-            resultText = "雙方均未受到傷害。";
-        }
-
-        if (screenShakeNeeded) triggerScreenShake();
-
-        logMsg(revealText + resultText);
-        updateUI();
-
-        // 1.5秒後重置回合
-        setTimeout(() => {
-            clearAnimations();
-            state.p1.action = null; state.p2.action = null;
-            document.getElementById('p1-ready').innerText = ""; document.getElementById('p2-ready').innerText = "";
-            
-            checkWin();
-            if (!state.isGameOver) {
-                state.round++;
-                setTimeout(() => logMsg(`準備回合 ${state.round}`), 200);
-            }
-            state.isResolving = false;
-        }, 1500);
-    }
-
-    // UI 更新 (含血條變色)
-    function updateUI() {
-        updatePlayerHPUI('p1', state.p1.hp);
-        updatePlayerHPUI('p2', state.p2.hp);
-        renderEnergy('p1-energy', state.p1.energy);
-        renderEnergy('p2-energy', state.p2.energy);
-    }
-
-    function updatePlayerHPUI(playerPrefix, currentHp) {
-        let percent = (currentHp / MAX_HP) * 100;
-        let hpBar = document.getElementById(`${playerPrefix}-hp-bar`);
-        document.getElementById(`${playerPrefix}-hp-text`).innerText = `${currentHp}/${MAX_HP}`;
-        hpBar.style.width = `${percent}%`;
-        
-        // 血條變色邏輯
-        if(percent > 50) hpBar.style.backgroundColor = "#2ecc71"; // 綠
-        else if(percent > 20) hpBar.style.backgroundColor = "#f1c40f"; // 黃
-        else hpBar.style.backgroundColor = "#e74c3c"; // 紅
-    }
-
-    function renderEnergy(containerId, currentEnergy) {
-        let container = document.getElementById(containerId);
-        container.innerHTML = '';
-        for (let i = 0; i < MAX_ENERGY; i++) {
-            let div = document.createElement('div');
-            div.className = 'energy-box' + (i < currentEnergy ? ' filled' : '');
-            container.appendChild(div);
-        }
-    }
-
-    function logMsg(msg) { document.getElementById('combat-log').innerHTML = msg; }
-
-    function playAnimation(charId, animClass) {
-        let char = document.getElementById(charId);
-        // 保留基礎方向與外觀，移除舊有動作
-        char.className = `game-stickman ${charId === 'char-p1' ? 'p1-style' : 'p2-style'}`;
-        
-        // 如果是集氣，讓子元素 .aura 發光，否則直接加在主體上
-        if(animClass === 'charging') {
-            char.classList.add('charging');
-        } else if (animClass) {
-            char.classList.add(animClass);
-        }
-    }
-
-    function clearAnimations() {
-        document.getElementById('char-p1').className = 'game-stickman p1-style';
-        document.getElementById('char-p2').className = 'game-stickman p2-style';
-    }
-
-    function checkWin() {
-        if (state.p1.hp <= 0 && state.p2.hp <= 0) endGame("不分勝負！");
-        else if (state.p1.hp <= 0) endGame(state.mode === 'ai' ? "CPU 獲勝！" : "P2 勝利！");
-        else if (state.p2.hp <= 0) endGame("🥊 P1 勝利！🎉");
-    }
-
-    function endGame(msg) {
-        state.isGameOver = true;
-        document.getElementById('win-text').innerText = msg;
-        setTimeout(() => showOverlay('game-over'), 800);
-    }
-</script>
+  <script src="./data.js"></script>
+  <script src="./audio.js"></script>
+  <script src="./fighters.js"></script>
+  <script src="./game.js"></script>
 </body>
 </html>
