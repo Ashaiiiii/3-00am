@@ -1,0 +1,62 @@
+/**
+ * Game Hub 遊戲清單設定檔
+ * ---------------------------------------------------------------------------
+ * 每個項目對應 ./games/<id>/ 子資料夾下的獨立遊戲。
+ * 之後新增遊戲只需：
+ *   1. 將遊戲放入 ./games/<id>/index.html（所有素材必須使用相對路徑）
+ *   2. 於下方 window.GAMES 陣列新增一筆設定
+ *   3. 確保該遊戲的 localStorage / sessionStorage Key 皆以 `<id>_` 開頭（例如 `my-game_save`）
+ *
+ * 欄位說明：
+ *   - id            {string}   唯一英文代號（小寫英數與連字號），亦對應資料夾名稱
+ *   - order         {number}   大廳排序順序（數字越小越靠前）
+ *   - title         {string}   遊戲中文／主標題
+ *   - subtitle      {string}   副標題或英文名（選填）
+ *   - description   {string}   一至兩句遊戲簡介
+ *   - tags          {string[]} 類型標籤（大廳篩選列會自動彙整）
+ *   - players       {string}   支援人數／模式說明
+ *   - path          {string}   遊戲入口相對路徑（建議保留結尾 `/`）
+ *   - storagePrefix {string}   該遊戲保留的瀏覽器存檔前綴（防撞名規範）
+ *   - cover         {string}   封面圖相對路徑；留空則由大廳自動繪製海報
+ *   - artTheme      {string}   無封面圖時的內建海報主題（例如 "boxing"、"default"）
+ *   - accent        {string}   海報裝飾強調色（十六進位色碼）
+ *   - badge         {string}   封面右上角簡短標記（例如 "03:00"、"VS"）
+ *   - createdAt     {string}   收錄月份（YYYY-MM）
+ */
+
+window.GAMES = [
+  {
+    id: "phone0300",
+    order: 1,
+    title: "凌晨三點的手機",
+    subtitle: "03:00 AM — THE OTHER TIMELINE",
+    description:
+      "深夜 03:00，手機突然收到來自異時間線的訊息與異常相片。在七天倒數與跨 App 線索間辨別真偽，揭開「1209 靜默事故」的 14 種結局。",
+    tags: ["懸疑推理", "手機模擬", "多結局"],
+    players: "單人體驗",
+    path: "./games/phone0300/",
+    storagePrefix: "phone0300_",
+    cover: "./games/phone0300/images/pier_rain.jpg",
+    artTheme: "midnight",
+    accent: "#dc2626",
+    badge: "03:00",
+    createdAt: "2026-01"
+  },
+  {
+    id: "boxing-duel",
+    order: 2,
+    title: "拳擊手大對決",
+    subtitle: "BOXING DUEL · BY SAM",
+    description:
+      "回合制心理博弈拳擊對決！運用集氣、刺拳、重拳、上勾拳、防禦、蹲下與必殺「奪命鉸剪腳」見招拆招，支援挑戰 AI 與本地雙人對戰。",
+    tags: ["格鬥博弈", "回合制", "本地雙人"],
+    players: "1P vs AI / 2P",
+    path: "./games/boxing-duel/",
+    storagePrefix: "boxing-duel_",
+    cover: "",
+    artTheme: "boxing",
+    accent: "#d97706",
+    badge: "VS",
+    createdAt: "2026-12"
+  }
+];
