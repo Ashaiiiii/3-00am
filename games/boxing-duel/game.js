@@ -1032,11 +1032,14 @@
   function applyLayoutMode() {
     const screen = $("game-screen");
     const panel = $("controls-panel");
+    const p1Block = $("p1-control-block");
     const p2Block = $("p2-control-block");
     const f2fBtn = $("btn-toggle-f2f");
 
     const isPvp = state.mode === "pvp";
     panel.classList.toggle("single-player", !isPvp);
+    p1Block.classList.toggle("is-pvp", isPvp);
+    p2Block.classList.toggle("is-pvp", isPvp);
     p2Block.classList.toggle("hidden", !isPvp);
     f2fBtn.classList.toggle("hidden", !isPvp);
     f2fBtn.classList.toggle("is-active", state.faceToFace);
@@ -1061,6 +1064,12 @@
     state.isGameOver = false;
     state.isResolving = false;
 
+    setReadyBadge(1, "", false);
+    setReadyBadge(2, "", false);
+    setPanelLocked(1, false);
+    setPanelLocked(2, false);
+    clearMoveButtonFocus();
+
     hideOverlay("pause-menu");
     hideOverlay("game-over");
     hideOverlay("instructions");
@@ -1077,6 +1086,11 @@
     clearScheduledTimers();
     clearFx();
     state.isPaused = false;
+    setReadyBadge(1, "", false);
+    setReadyBadge(2, "", false);
+    setPanelLocked(1, false);
+    setPanelLocked(2, false);
+    clearMoveButtonFocus();
     hideOverlay("pause-menu");
     hideOverlay("game-over");
     hideOverlay("instructions");
@@ -1108,7 +1122,36 @@
     A.playClick();
   }
 
-  // ---------- 輸入處理 ----------
+  // ---------- 輸入處理與真人 PK 防穿橋遮罩 ----------
+  function clearMoveButtonFocus() {
+    const active = document.activeElement;
+    if (!active || typeof active.blur !== "function") return;
+    if (
+      (active.classList && active.classList.contains("move-btn")) ||
+      (active.closest && active.closest("#controls-panel"))
+    ) {
+      active.blur();
+    }
+  }
+
+  function setPanelLocked(playerNum, locked, subtitleText) {
+    const block = $(playerNum === 1 ? "p1-control-block" : "p2-control-block");
+    const curtain = $(playerNum === 1 ? "p1-lock-curtain" : "p2-lock-curtain");
+    const sub = $(playerNum === 1 ? "p1-lock-sub" : "p2-lock-sub");
+    const grid = $(playerNum === 1 ? "p1-move-grid" : "p2-move-grid");
+    const isLocked = Boolean(locked);
+
+    if (block) block.classList.toggle("is-locked", isLocked);
+    if (curtain) curtain.setAttribute("aria-hidden", isLocked ? "false" : "true");
+    if (sub) sub.textContent = subtitleText || "等待對手出招…";
+    if (grid) {
+      grid.querySelectorAll(".move-btn").forEach((btn) => {
+        btn.disabled = isLocked;
+        if (isLocked) btn.classList.remove("is-selected");
+      });
+    }
+  }
+
   function setReadyBadge(playerNum, text, visible) {
     const ids = playerNum === 1 ? ["p1-ready", "p1-dock-ready"] : ["p2-ready", "p2-dock-ready"];
     ids.forEach((id) => {
@@ -1132,6 +1175,8 @@
     if (playerNum === 2 && state.mode !== "pvp") return;
 
     const actor = playerNum === 1 ? state.p1 : state.p2;
+    if (state.mode === "pvp" && actor.action) return;
+
     if (action.cost > actor.energy) {
       const btn = sourceBtn || document.querySelector(`.move-btn[data-player="${playerNum}"][data-action-id="${action.id}"]`);
       flashInsufficient(btn);
@@ -1142,12 +1187,28 @@
     A.playLock();
     actor.action = action;
 
-    // 盲選鎖定：PvP／面對面模式隱藏所選招式防偷睇
-    const lockLabel = state.mode === "pvp" ? "🔒 已鎖定" : `✅ ${action.short}`;
-    setReadyBadge(playerNum, lockLabel, true);
+    if (state.mode === "pvp") {
+      // 真正盲選防穿橋：即時 blur 按鈕、唔亮任何選取色、蓋上完全不透明「🔒 已鎖定」遮罩
+      if (sourceBtn && typeof sourceBtn.blur === "function") sourceBtn.blur();
+      clearMoveButtonFocus();
+      setPanelLocked(playerNum, true, "等待對手出招…");
+      setReadyBadge(playerNum, "🔒 已鎖定", true);
+      updateMoveButtonStates();
+
+      if (state.p1.action && state.p2.action) {
+        setPanelLocked(1, true, "⚡ 開牌結算中…");
+        setPanelLocked(2, true, "⚡ 開牌結算中…");
+        stopTurnTimer();
+        resolveTurn();
+      }
+      return;
+    }
+
+    // 單人挑戰 AI 模式保留正常按鈕點擊回饋
+    setReadyBadge(playerNum, `✅ ${action.short}`, true);
     updateMoveButtonStates();
 
-    if (state.mode === "ai" && playerNum === 1) {
+    if (playerNum === 1) {
       state.p2.action = decideAIAction();
       setReadyBadge(2, "🔒 已鎖定", true);
     }
@@ -1200,6 +1261,12 @@
     const token = state.matchSessionId;
     const a1 = state.p1.action;
     const a2 = state.p2.action;
+
+    if (state.mode === "pvp") {
+      clearMoveButtonFocus();
+      setPanelLocked(1, true, "⚡ 開牌結算中…");
+      setPanelLocked(2, true, "⚡ 開牌結算中…");
+    }
 
     // 記錄玩家最近出招習慣供「九龍城讀心王」追蹤
     state.p1History.push({
@@ -1515,6 +1582,9 @@
       setReadyBadge(2, "", false);
       state.p1.action = null;
       state.p2.action = null;
+      setPanelLocked(1, false);
+      setPanelLocked(2, false);
+      clearMoveButtonFocus();
 
       if (checkWin()) {
         state.isResolving = false;
@@ -1729,7 +1799,7 @@
       const enough = actor.energy >= act.cost;
       btn.classList.toggle("is-insufficient", !enough);
       btn.classList.toggle("is-ready-ult", act.id === D.ACTIONS.SCISSORS.id && enough);
-      btn.classList.toggle("is-selected", actor.action && actor.action.id === act.id && (state.mode === "ai" || !state.faceToFace));
+      btn.classList.toggle("is-selected", state.mode === "ai" && Boolean(actor.action && actor.action.id === act.id));
     });
   }
 

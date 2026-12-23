@@ -1346,6 +1346,77 @@ button {
   transform: scale(0.95);
 }
 
+.move-area {
+  position: relative;
+  border-radius: 10px;
+}
+
+.control-block.is-pvp .move-btn:focus,
+.control-block.is-pvp .move-btn:focus-visible,
+.control-block.is-pvp .move-btn:active {
+  outline: none;
+  box-shadow: none;
+  border-color: rgba(255, 255, 255, 0.16);
+  background: #1f2635;
+  transform: none;
+}
+
+.control-block.is-locked .move-grid {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.lock-curtain {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border-radius: 10px;
+  background: #101521;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  text-align: center;
+  padding: 6px 12px;
+  user-select: none;
+  pointer-events: auto;
+}
+
+.lock-curtain.p1-curtain {
+  background: #0f172a;
+  border-color: rgba(96, 165, 250, 0.65);
+}
+
+.lock-curtain.p2-curtain {
+  background: #1c1014;
+  border-color: rgba(248, 113, 113, 0.65);
+}
+
+.control-block.is-locked .lock-curtain {
+  display: flex;
+  animation: curtainPop 0.14s ease-out;
+}
+
+@keyframes curtainPop {
+  from { opacity: 0.6; transform: scale(0.985); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.lock-curtain-main {
+  font-size: clamp(1.05rem, 2.4vw, 1.35rem);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+.lock-curtain-sub {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #cbd5e1;
+}
+
 .move-btn.is-selected {
   background: rgba(250, 204, 21, 0.25);
   border-color: var(--gold);

@@ -148,7 +148,13 @@
           </div>
           <span id="p1-dock-ready" class="ready-badge"></span>
         </div>
-        <div id="p1-move-grid" class="move-grid"></div>
+        <div class="move-area">
+          <div id="p1-move-grid" class="move-grid"></div>
+          <div id="p1-lock-curtain" class="lock-curtain p1-curtain" aria-live="polite" aria-hidden="true">
+            <div class="lock-curtain-main">🔒 已鎖定</div>
+            <div id="p1-lock-sub" class="lock-curtain-sub">等待對手出招…</div>
+          </div>
+        </div>
       </section>
 
       <section id="p2-control-block" class="control-block p2-block" aria-label="P2 操作區">
@@ -163,7 +169,13 @@
           </div>
           <span id="p2-dock-ready" class="ready-badge"></span>
         </div>
-        <div id="p2-move-grid" class="move-grid"></div>
+        <div class="move-area">
+          <div id="p2-move-grid" class="move-grid"></div>
+          <div id="p2-lock-curtain" class="lock-curtain p2-curtain" aria-live="polite" aria-hidden="true">
+            <div class="lock-curtain-main">🔒 已鎖定</div>
+            <div id="p2-lock-sub" class="lock-curtain-sub">等待對手出招…</div>
+          </div>
+        </div>
       </section>
     </footer>
   </section>
