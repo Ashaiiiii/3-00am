@@ -392,6 +392,15 @@
         `夠膽就開多局分高下！`
       ].join("\n");
     }
+    if (info.mode === "ai" && info.playerLost) {
+      return [
+        `🥊《拳擊手大對決》${modeLabel} 戰報！`,
+        `💀 ${info.p1Name} 俾 ${info.aiName} K.O. 咗！`,
+        `🏷️ 你的稱號：【${info.title}】`,
+        `📊 撐咗 ${info.turns} 回合｜你的傷害 ${info.stats.dmgDealt || 0} HP｜讀心 ${info.stats.mindReadHits || 0} 次｜集氣 ${info.stats.charges || 0} 次`,
+        `唔服氣，陣間一定要再挑機報仇！`
+      ].join("\n");
+    }
     const streakLine =
       info.winnerStreak >= 2 ? `🔥 目前 ${info.winnerStreak} 連勝中！` : "🎯 啱啱開齋贏咗呢場！";
     return [

@@ -1400,8 +1400,8 @@ button {
 }
 
 @keyframes curtainPop {
-  from { opacity: 0.6; transform: scale(0.985); }
-  to { opacity: 1; transform: scale(1); }
+  from { transform: scale(0.985); }
+  to { transform: scale(1); }
 }
 
 .lock-curtain-main {
@@ -1415,6 +1415,30 @@ button {
   font-size: 0.76rem;
   font-weight: 600;
   color: #cbd5e1;
+}
+
+.control-block.is-pvp .move-btn.is-selected {
+  background: #1f2635;
+  border-color: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+
+@media (hover: none) {
+  .control-block.is-pvp .move-btn:hover:not(:disabled) {
+    background: #1f2635;
+    border-color: rgba(255, 255, 255, 0.16);
+    transform: none;
+  }
+}
+
+.move-btn:disabled {
+  cursor: default;
+  pointer-events: none;
+}
+
+.control-block.is-locked .move-btn.is-ready-ult {
+  animation: none;
+  box-shadow: none;
 }
 
 .move-btn.is-selected {
@@ -1483,7 +1507,11 @@ button {
    ========================================================================== */
 #game-screen.face-to-face {
   padding: calc(4px + env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
-  gap: 4px;
+  gap: 6px;
+}
+
+#game-screen.face-to-face .combat-log-container {
+  top: 18px;
 }
 
 #game-screen.face-to-face .top-bar {
@@ -1546,6 +1574,15 @@ button {
   display: flex;
 }
 
+#pause-menu.overlay {
+  z-index: 220;
+}
+
+#leaderboard-modal.overlay,
+#instructions.overlay {
+  z-index: 240;
+}
+
 .modal-card {
   width: 100%;
   max-width: 680px;
@@ -1585,7 +1622,12 @@ button {
   color: #e5e7eb;
   width: 34px;
   height: 34px;
+  padding: 0;
+  flex-shrink: 0;
   border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 1rem;
 }
 

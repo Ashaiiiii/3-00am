@@ -421,17 +421,25 @@
     }
   }
 
-  function spawnFloatText(side, text, variant) {
-    const layer = $("fx-layer");
-    if (!layer) return;
-    const c = getFighterCenter(side);
-    const el = document.createElement("div");
-    el.className = `fx-float-text ${variant || "dmg"}`;
-    el.style.left = `${c.x}px`;
-    el.style.top = `${Math.max(58, c.y - 24)}px`;
-    el.textContent = text;
-    layer.appendChild(el);
-    window.setTimeout(() => el.remove(), 950);
+  function spawnFloatText(side, text, variant, opts) {
+    const o = opts || {};
+    const dx = o.dx || 0;
+    const dy = o.dy || 0;
+    const delay = o.delay || 0;
+    const render = () => {
+      const layer = $("fx-layer");
+      if (!layer) return;
+      const c = getFighterCenter(side);
+      const el = document.createElement("div");
+      el.className = `fx-float-text ${variant || "dmg"}`;
+      el.style.left = `${c.x + dx}px`;
+      el.style.top = `${Math.max(58, c.y - 24 + dy)}px`;
+      el.textContent = text;
+      layer.appendChild(el);
+      window.setTimeout(() => el.remove(), 950);
+    };
+    if (delay > 0) schedule(state.matchSessionId, render, delay);
+    else render();
   }
 
   function spawnBubbleEmoji(side, emoji) {
@@ -1099,16 +1107,22 @@
   }
 
   function pauseGame() {
-    if (state.isGameOver || !$("game-screen").classList.contains("active")) return;
+    if (!$("game-screen").classList.contains("active")) return;
     state.isPaused = true;
     stopTurnTimer();
+    const resumeBtn = $("btn-resume");
+    if (resumeBtn) resumeBtn.textContent = state.isGameOver ? "🏆 返回結算卡" : "🔙 返回對戰";
     showOverlay("pause-menu");
   }
 
   function resumeGame() {
     state.isPaused = false;
     hideOverlay("pause-menu");
-    if (!state.isResolving && !state.isGameOver && (!state.p1.action || !state.p2.action)) {
+    if (state.isGameOver) {
+      showOverlay("game-over");
+      return;
+    }
+    if (!state.isResolving && (!state.p1.action || !state.p2.action)) {
       startTurnTimer();
     }
   }
@@ -1428,6 +1442,9 @@
 
     // 動作與護盾演出
     const playImpactFx = () => {
+      // 開牌即清走上一回合血條旁嘅「🔒 已鎖定」標籤
+      setReadyBadge(1, "", false);
+      setReadyBadge(2, "", false);
       // 護盾狀態
       F.setGuardVisual($("char-p1"), out.p1GuardBroken ? "broken" : out.p1GuardCrackWarn ? "cracked" : a1.id === D.ACTIONS.GUARD.id ? "normal" : "none");
       F.setGuardVisual($("char-p2"), out.p2GuardBroken ? "broken" : out.p2GuardCrackWarn ? "cracked" : a2.id === D.ACTIONS.GUARD.id ? "normal" : "none");
@@ -1495,23 +1512,24 @@
         // 音效與打擊回饋
         if (a1.id === D.ACTIONS.CHARGE.id && !out.p1ChargeBroken) {
           A.playCharge(state.p1.energy);
-          spawnFloatText(1, "+1 氣", "heal");
+          spawnFloatText(1, "+1 氣", "heal", out.p1DmgTaken > 0 ? { dx: -32, dy: -22, delay: 180 } : undefined);
         }
         if (a2.id === D.ACTIONS.CHARGE.id && !out.p2ChargeBroken) {
           A.playCharge(state.p2.energy);
-          spawnFloatText(2, "+1 氣", "heal");
+          spawnFloatText(2, "+1 氣", "heal", out.p2DmgTaken > 0 ? { dx: 32, dy: -22, delay: 180 } : undefined);
         }
 
         if (out.p1GuardBroken || out.p2GuardBroken) A.playGuardBreak();
 
         [
-          { side: 1, dmg: out.p1DmgTaken, atk: a2, broke: out.p1GuardBroken, defended: out.p1Defended, chargeBroken: out.p1ChargeBroken },
-          { side: 2, dmg: out.p2DmgTaken, atk: a1, broke: out.p2GuardBroken, defended: out.p2Defended, chargeBroken: out.p2ChargeBroken }
+          { side: 1, dmg: out.p1DmgTaken, atk: a2, broke: out.p1GuardBroken, defended: out.p1Defended, chargeBroken: out.p1ChargeBroken, keptCharge: out.p1ChargeKeptOnJab },
+          { side: 2, dmg: out.p2DmgTaken, atk: a1, broke: out.p2GuardBroken, defended: out.p2Defended, chargeBroken: out.p2ChargeBroken, keptCharge: out.p2ChargeKeptOnJab }
         ].forEach((r) => {
           if (r.dmg > 0) {
             const isCrit = r.atk.id === D.ACTIONS.UPPERCUT.id || r.atk.id === D.ACTIONS.SCISSORS.id || r.broke;
-            spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, isCrit ? "crit" : "dmg");
-            if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info");
+            const dmgOpts = r.keptCharge ? { dx: r.side === 1 ? 26 : -26, dy: 6 } : undefined;
+            spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, isCrit ? "crit" : "dmg", dmgOpts);
+            if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info", { dx: r.side === 1 ? -28 : 28, dy: -26, delay: 180 });
             spawnBurst(r.side, isCrit ? 8 : 4, r.atk.knockdown ? "star" : "sweat", isCrit ? "#facc15" : "#38bdf8");
 
             if (r.atk.id === D.ACTIONS.SCISSORS.id) {
@@ -1584,6 +1602,9 @@
       state.p2.action = null;
       setPanelLocked(1, false);
       setPanelLocked(2, false);
+      document.querySelectorAll(".move-btn").forEach((btn) => {
+        btn.classList.remove("is-selected", "shake-denied");
+      });
       clearMoveButtonFocus();
 
       if (checkWin()) {
@@ -1646,6 +1667,7 @@
   function finishMatch(winnerSide) {
     state.isGameOver = true;
     stopTurnTimer();
+    updateMoveButtonStates();
     A.playKO();
 
     if (winnerSide === 1) {
@@ -1690,9 +1712,12 @@
     const isDraw = winnerSide === 0;
     const winnerName = winnerSide === 1 ? state.p1.name : state.p2.name;
     const loserName = winnerSide === 1 ? state.p2.name : state.p1.name;
-    const featuredTitleObj = winnerSide === 2 ? p2TitleObj : p1TitleObj;
-    const featuredStats = winnerSide === 2 ? state.p2.stats : state.p1.stats;
-    const winnerStreak = winnerSide === 2 ? streaks.p2Streak : streaks.p1Streak;
+
+    // 單人模式統一顯示玩家本人戰績與稱號，避免「傷害係 AI、連勝係玩家」
+    const isAiMode = state.mode === "ai";
+    const cardTitleObj = isAiMode ? p1TitleObj : (winnerSide === 2 ? p2TitleObj : p1TitleObj);
+    const cardStats = isAiMode ? state.p1.stats : (winnerSide === 2 ? state.p2.stats : state.p1.stats);
+    const cardStreak = isAiMode ? streaks.p1Streak : (winnerSide === 2 ? streaks.p2Streak : streaks.p1Streak);
 
     logMsg(
       isDraw
@@ -1701,33 +1726,56 @@
     );
 
     $("go-win-text").textContent = isDraw ? "🤝 不分勝負！" : `🥊 ${winnerName} 勝利！🎉`;
-    $("go-title-main").textContent = `🏷️ ${featuredTitleObj.title}`;
-    $("go-title-sub").textContent = featuredTitleObj.subtitle;
+    $("go-title-main").textContent = `🏷️ ${cardTitleObj.title}`;
+    $("go-title-sub").textContent = isAiMode
+      ? `${state.p1.name} · ${cardTitleObj.subtitle}`
+      : cardTitleObj.subtitle;
 
     const statsGrid = $("go-stats-grid");
-    const displayStreak = state.mode === "ai" ? streaks.p1Streak : winnerStreak;
-    statsGrid.innerHTML = [
-      { l: "目前連勝", v: `${displayStreak} 連勝` },
-      { l: "回合數", v: `${state.round} 回合` },
-      { l: "讀心成功", v: `${featuredStats.mindReadHits} 次` },
-      { l: "閃避鉸剪腳", v: `${featuredStats.scissorsDodged} 次` },
-      { l: "總集氣次數", v: `${featuredStats.charges} 次` },
-      { l: "總造成傷害", v: `${featuredStats.dmgDealt} HP` }
-    ].map((s) => `<div class="go-stat-box"><span class="go-stat-label">${s.l}</span><span class="go-stat-val">${s.v}</span></div>`).join("");
+    const statItems = isAiMode
+      ? [
+          { l: "你的目前連勝", v: `${cardStreak} 連勝` },
+          { l: "本局回合數", v: `${state.round} 回合` },
+          { l: "你的讀心成功", v: `${cardStats.mindReadHits} 次` },
+          { l: "你閃避鉸剪腳", v: `${cardStats.scissorsDodged} 次` },
+          { l: "你的總集氣", v: `${cardStats.charges} 次` },
+          { l: "你的總傷害", v: `${cardStats.dmgDealt} HP` }
+        ]
+      : isDraw
+        ? [
+            { l: "本局結果", v: "和局" },
+            { l: "本局回合數", v: `${state.round} 回合` },
+            { l: "互撞次數", v: `${state.p1.stats.clashes} 次` },
+            { l: `${state.p1.name} 傷害`, v: `${state.p1.stats.dmgDealt} HP` },
+            { l: `${state.p2.name} 傷害`, v: `${state.p2.stats.dmgDealt} HP` },
+            { l: "雙方總集氣", v: `${state.p1.stats.charges + state.p2.stats.charges} 次` }
+          ]
+        : [
+            { l: `${winnerName} 連勝`, v: `${cardStreak} 連勝` },
+            { l: "本局回合數", v: `${state.round} 回合` },
+            { l: "勝方讀心成功", v: `${cardStats.mindReadHits} 次` },
+            { l: "勝方閃避鉸剪腳", v: `${cardStats.scissorsDodged} 次` },
+            { l: "勝方總集氣", v: `${cardStats.charges} 次` },
+            { l: "勝方總傷害", v: `${cardStats.dmgDealt} HP` }
+          ];
+    statsGrid.innerHTML = statItems
+      .map((s) => `<div class="go-stat-box"><span class="go-stat-label">${escHtml(s.l)}</span><span class="go-stat-val">${escHtml(s.v)}</span></div>`)
+      .join("");
 
     lastShareText = D.buildShareText({
       mode: state.mode,
-      aiName: state.mode === "ai" ? state.p2.name : "",
+      aiName: isAiMode ? state.p2.name : "",
+      playerLost: isAiMode && winnerSide === 2,
       isDraw,
       p1Name: state.p1.name,
       p2Name: state.p2.name,
       winnerName,
       loserName,
-      title: featuredTitleObj.title,
-      winnerStreak: displayStreak,
+      title: cardTitleObj.title,
+      winnerStreak: cardStreak,
       turns: state.round,
-      stats: featuredStats,
-      winnerStats: featuredStats
+      stats: cardStats,
+      winnerStats: cardStats
     });
 
     $("share-toast").textContent = "";
@@ -1790,15 +1838,26 @@
   }
 
   function updateMoveButtonStates() {
+    const isKoLock = state.isGameOver || state.p1.hp <= 0 || state.p2.hp <= 0;
+    if (isKoLock) clearMoveButtonFocus();
     document.querySelectorAll(".move-btn").forEach((btn) => {
       const pNum = Number(btn.getAttribute("data-player"));
       const aId = Number(btn.getAttribute("data-action-id"));
       const act = D.ACTION_BY_ID[aId];
       const actor = pNum === 1 ? state.p1 : state.p2;
       if (!act || !actor) return;
+      if (isKoLock) {
+        btn.disabled = true;
+        btn.classList.add("is-insufficient");
+        btn.classList.remove("is-ready-ult", "is-selected", "shake-denied");
+        return;
+      }
+      const block = $(pNum === 1 ? "p1-control-block" : "p2-control-block");
+      const panelLocked = Boolean(block && block.classList.contains("is-locked"));
       const enough = actor.energy >= act.cost;
+      btn.disabled = panelLocked;
       btn.classList.toggle("is-insufficient", !enough);
-      btn.classList.toggle("is-ready-ult", act.id === D.ACTIONS.SCISSORS.id && enough);
+      btn.classList.toggle("is-ready-ult", !panelLocked && act.id === D.ACTIONS.SCISSORS.id && enough);
       btn.classList.toggle("is-selected", state.mode === "ai" && Boolean(actor.action && actor.action.id === act.id));
     });
   }
@@ -1947,7 +2006,6 @@
     $("btn-copy-share").addEventListener("click", copyShareText);
     $("btn-go-rematch").addEventListener("click", restartGame);
     $("btn-go-lb").addEventListener("click", () => {
-      hideOverlay("game-over");
       openLeaderboard(state.mode === "ai" ? "ai" : "pvp");
     });
     $("btn-go-home").addEventListener("click", goHome);
@@ -1981,7 +2039,7 @@
         if ($("setup-modal").classList.contains("active")) { hideOverlay("setup-modal"); return; }
         if ($("leaderboard-modal").classList.contains("active")) { hideOverlay("leaderboard-modal"); return; }
         if ($("instructions").classList.contains("active")) { hideOverlay("instructions"); return; }
-        if ($("game-screen").classList.contains("active") && !state.isGameOver) {
+        if ($("game-screen").classList.contains("active")) {
           if (state.isPaused) resumeGame();
           else pauseGame();
         }
