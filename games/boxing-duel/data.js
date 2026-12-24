@@ -1,13 +1,13 @@
 /* ==========================================================================
-   《拳擊手大對決》 — 資料、招式、AI 性格、港式旁白與稱號系統
-   window.BoxingData
+   《拳擊手大對決》 — 資料、招式、AI 性格、地道港式旁白與稱號系統
+   window.BoxingData（零 Emoji、無 AI 排比腔）
    ========================================================================== */
 (function () {
   "use strict";
 
   const MAX_HP = 120;
   const MAX_ENERGY = 5;
-  const LOW_HP_THRESHOLD = 36; // 僅作視覺警示（出汗／紅光），絕無數值加成
+  const LOW_HP_THRESHOLD = 36; // 僅作視覺警示（出汗／瘀青），無任何數值加成
   const TURN_TIMER_SECONDS = 3;
 
   const ACTIONS = {
@@ -16,7 +16,7 @@
       code: "CHARGE",
       name: "集氣",
       short: "集氣",
-      icon: "🔋",
+      icon: "",
       cost: 0,
       dmg: 0,
       type: "utility",
@@ -29,59 +29,59 @@
       code: "JAB",
       name: "刺拳",
       short: "刺拳",
-      icon: "⚡",
+      icon: "",
       cost: 0,
       dmg: 15,
       type: "attack",
       priority: 1,
       knockdown: false,
-      hint: "15傷/0氣"
+      hint: "15傷 / 0氣"
     },
     HEAVY: {
       id: 2,
       code: "HEAVY",
       name: "重拳",
       short: "重拳",
-      icon: "💥",
+      icon: "",
       cost: 1,
       dmg: 25,
       type: "attack",
       priority: 2,
       knockdown: true,
-      hint: "25傷/1氣"
+      hint: "25傷 / 1氣"
     },
     UPPERCUT: {
       id: 3,
       code: "UPPERCUT",
       name: "上勾拳",
       short: "上勾拳",
-      icon: "💫",
+      icon: "",
       cost: 2,
       dmg: 40,
       type: "attack",
       priority: 3,
       knockdown: true,
-      hint: "40傷/2氣"
+      hint: "40傷 / 2氣"
     },
     SCISSORS: {
       id: 4,
       code: "SCISSORS",
       name: "奪命鉸剪腳",
       short: "鉸剪腳",
-      icon: "✂️",
+      icon: "",
       cost: 4,
       dmg: 120,
       type: "attack",
       priority: 4,
       knockdown: true,
-      hint: "秒殺/4氣"
+      hint: "秒殺 / 4氣"
     },
     GUARD: {
       id: 5,
       code: "GUARD",
       name: "防禦",
       short: "防禦",
-      icon: "🛡️",
+      icon: "",
       cost: 0,
       dmg: 0,
       type: "defend",
@@ -94,7 +94,7 @@
       code: "DUCK",
       name: "蹲下",
       short: "蹲下",
-      icon: "⬇️",
+      icon: "",
       cost: 0,
       dmg: 0,
       type: "dodge",
@@ -107,7 +107,7 @@
       code: "IDLE",
       name: "發呆",
       short: "發呆",
-      icon: "😶",
+      icon: "",
       cost: 0,
       dmg: 0,
       type: "idle",
@@ -144,11 +144,11 @@
   });
 
   const HEADWEAR = [
-    { id: "none", name: "無配件", icon: "🥊" },
-    { id: "sunglasses", name: "墨鏡", icon: "🕶️" },
-    { id: "afro", name: "爆炸頭", icon: "🦱" },
-    { id: "towel", name: "白毛巾頭帶", icon: "🧖" },
-    { id: "helmet", name: "頭盔", icon: "⛑️" }
+    { id: "none", name: "無配件", icon: "" },
+    { id: "sunglasses", name: "墨鏡", icon: "" },
+    { id: "afro", name: "爆炸頭", icon: "" },
+    { id: "towel", name: "白毛巾頭帶", icon: "" },
+    { id: "helmet", name: "頭盔", icon: "" }
   ];
 
   const HEADWEAR_MAP = HEADWEAR.reduce((acc, h) => {
@@ -162,9 +162,9 @@
       name: "屋邨阿伯",
       difficulty: "輕鬆",
       badge: "輕鬆",
-      icon: "👴",
+      icon: "",
       defaultHat: "towel",
-      desc: "晨運順便打兩拳！偏愛出刺拳、間中失神，但唔會喺你未夠 4 氣時無腦連蹲。",
+      desc: "落樓晨運順手打兩轉，鍾意篤刺拳，未夠 4 氣唔會無啦啦猛蹲。",
       styleTag: "uncle"
     },
     {
@@ -172,9 +172,9 @@
       name: "旺角蠱惑仔",
       difficulty: "進階",
       badge: "進階",
-      icon: "😎",
+      icon: "",
       defaultHat: "sunglasses",
-      desc: "眼利睇死你啲氣量！未夠 4 氣絕唔亂蹲，儲到 3–4 氣即刻重招壓制或防你大招。",
+      desc: "成日𥄫實你幾多格氣，未夠 4 氣唔亂蹲，儲到 3 氣就搶住壓你。",
       styleTag: "rascal"
     },
     {
@@ -182,9 +182,9 @@
       name: "九龍城讀心王",
       difficulty: "地獄",
       badge: "地獄",
-      icon: "🧠",
+      icon: "",
       defaultHat: "helmet",
-      desc: "記實你最近 3 回合嘅出招同氣量習慣，動態調權重專登反制你！",
+      desc: "記實你最近 3 回合點出招，專捉你手勢反打。",
       styleTag: "mindreader"
     }
   ];
@@ -196,114 +196,114 @@
 
   const COMMENTARY = {
     roundStart: [
-      "「叮叮叮！」{p1} 對決 {p2}，開波啦各位街坊！",
-      "擂台鐘聲響起！睇下 {p1} 同 {p2} 今局邊個先食拳！",
-      "拳套綁實、口臭準備！{p1} vs {p2} 正式開打！"
+      "敲鐘開打！{p1} 對 {p2}，睇邊個先瞓低。",
+      "鐘響啦，{p1} 同 {p2} 埋身肉搏！",
+      "拳套綁實未？{p1} 打 {p2}，正式開打！"
     ],
     chargeNormal: [
-      "{atk} 企定定谷氣，隔籬阿嬸都感覺到陣殺氣！",
-      "{atk} 大叫一聲「哈啊——」成功偷到 +1 氣！",
-      "{atk} 趁機運功，拳套開始閃金光！"
+      "{atk} 企喺度死谷，硬袋多 1 格氣。",
+      "{atk} 大啖氣谷落去，成身起咗層光。",
+      "{atk} 趁你唔郁偷雞 +1 氣。"
     ],
     mutualCharge: [
-      "兩位同時谷氣互望！你哋係打拳定練緊龜派氣功？",
-      "全場鴉雀無聲，{p1} 同 {p2} 齊齊運功發電，電燈都閃咗一下！",
-      "雙人集氣！「咦，你又谷？」「係呀，你又谷？」"
+      "兩個齊齊企喺度谷氣，打拳定煲緊湯？",
+      "{p1} 同 {p2} 望住大家運氣，場館盞燈都閃咗吓。",
+      "「你又谷？」「見你谷咪跟囉。」"
     ],
     chargeWithJab: [
-      "{def} 硬食刺拳 (-15 HP) 面不改容，照樣成功 +1 氣！夠薑！",
-      "「啪！」{atk} 刺拳打中，但 {def} 頂住痛照袋 +1 氣，血換氣值唔值？",
-      "輕飄飄一記刺拳震唔散 {def} 嘅鬥志！扣 15 血但照 +1 氣！"
+      "{def} 硬食刺拳扣 15 血，不過照袋 +1 氣。",
+      "啪一聲打中 {def}，點知佢頂住照儲到氣。",
+      "刺拳太輕啦，{def} 扣咗 15 血依然成功 +1 氣。"
     ],
     chargeBroken: [
-      "「轟！」{def} 集緊氣俾 {atk} 重擊打飛，嗰格氣直接震到散晒！",
-      "貪心集氣出事啦！{def} 被打到個人彈起，今個回合白谷一場！",
-      "斷氣成功！{def} 啲氣仲未入丹田就俾 {atk} 打返出嚟！"
+      "轟一聲打飛！{def} 嗰格氣俾 {atk} 震散咗。",
+      "貪心谷氣出事啦，{def} 俾人打到彈起，白谷一轉。",
+      "斷氣！{def} 未谷完就食咗 {atk} 記重招。"
     ],
     jabHit: [
-      "{atk} 閃電刺拳篤中 {def} 個鼻，扣 {dmg} HP！",
-      "「啪！」{def} 俾 {atk} 篤咗一下，感覺似俾蚊咬但好煩！",
-      "唔使氣又快手，{atk} 偷襲 {def} 得手 (-{dmg})！"
+      "{atk} 啪一聲篤中 {def}，扣 {dmg} 血。",
+      "唔使氣都照偷到你一下，{def} 蝕咗 {dmg} HP。",
+      "快拳到手，{atk} 刮走 {def} {dmg} 血。"
     ],
     heavyHit: [
-      "{atk} 一記重拳「咚！」轟埋 {def} 下巴，直接瞓低扣 {dmg} HP！",
-      "大巴大巴車埋去！{def} 俾 {atk} 重拳打到見晒星星！",
-      "好重手呀大佬！{def} 個頭即刻甩一甩，扣 {dmg} HP！"
+      "{atk} 擺盡條腰轟埋去，咚一聲扣 {def} {dmg} 血！",
+      "好重手！{def} 個頭俾 {atk} 轟到甩咗咁滯，-{dmg}。",
+      "一記重拳收 {def} 皮咁款，直接扣 {dmg} HP。"
     ],
     uppercutHit: [
-      "「升龍上勾拳！」{atk} 一拳托到 {def} 離地飛起，重傷 -{dmg} HP！",
-      "哎呀痛到我都縮一縮！{def} 中咗 {atk} 滿分上勾拳，-{dmg} HP！",
-      "打到下巴都差啲甩骹！全場為 {atk} 呢記上勾拳嘩然！"
+      "{atk} 撈起記上勾拳，{def} 離地飛起 -{dmg} HP！",
+      "下巴都就快甩骹，{def} 硬食上勾拳扣 {dmg} 血。",
+      "呢記上勾拳夠晒狠，全場睇到嘩嘩聲！"
     ],
     guardBlock: [
-      "「砰！」{def} 舉實雙手硬接 {atk} 嘅拳，穩如泰山！",
-      "想偷雞？{def} 早有準備，雙手護頭完全無傷！",
-      "護盾擋得實一實，{atk} 呢拳好似打落鐵門咁！"
+      "{def} 雙手拍實，頂住咗 {atk} 呢拳。",
+      "想偷雞？{def} 早有防備，一滴血都無扣。",
+      "打中個架勢好似拍落鐵閘，{atk} 呢下無效。"
     ],
     guardCrackWarn: [
-      "⚠️ {def} 連續第 2 回合死守！隻手開始震，護盾出現裂紋啦！",
-      "⚠️ 警告！{def} 再縮多一回合就要「手軟破防」㗎啦！",
-      "⚠️ 觀眾噓聲四起：「{def} 你隻龜殼就快爆啦，快啲出拳！」"
+      "留意啦，{def} 連防第 2 轉，護盾裂開咗。",
+      "{def} 再縮多回合就要手軟破防。",
+      "場邊有人大叫：「{def} 你縮到幾時，出拳啦！」"
     ],
     guardBreak: [
-      "💥 手軟破防！{def} 連防 3 回合雙手癱軟，硬食 {atk} 全額 {dmg} 傷害！",
-      "💥 「咔嚓！」{def} 護盾爆到碎晒，想擋都舉唔起隻手啦！",
-      "💥 龜縮過度出事！{def} 破防中晒 {atk} 呢記 -{dmg} HP！"
+      "破防！{def} 連擋 3 轉雙手發軟，食足 {atk} {dmg} 傷害。",
+      "咔嚓一聲護盾爆晒，{def} 硬食呢記 -{dmg} HP。",
+      "縮得太耐出事，{def} 破防直接扣 {dmg} 血。"
     ],
     mutualGuard: [
-      "兩個齊齊縮埋變咗隻烏龜，全場觀眾忍唔住打喊露！",
-      "「你又擋？」「我以為你出重拳嘛！」空氣突然安靜……",
-      "雙重防禦！兩位不如落台飲返杯涼茶傾吓偈算啦！"
+      "兩隻烏龜互望，台下觀眾開始打喊露。",
+      "你又擋我又擋，不如落台飲杯凍檸茶傾。",
+      "雙重死守，呢轉白白晒咗。"
     ],
     mutualDuck: [
-      "兩個齊齊蹲低！你哋喺擂台地下搵緊隱形眼鏡呀？",
-      "蹲得咁整齊，係咪一齊做緊屋邨伸展操？",
-      "全場黑人問號：到底邊個先出腳，兩個都縮晒落地！"
+      "兩個齊齊蹲低，喺帆布度搵緊毫子？",
+      "一齊縮落地，唔知以為做緊熱身操。",
+      "大家都驚鉸剪腳，齊齊蹲低大眼瞪細眼。"
     ],
     sameAttackClash: [
-      "叮噹！兩邊同時出【{move}】正面硬撼，火花四濺各自彈開！",
-      "心有靈犀呀！雙【{move}】互撞完全抵消，拳套都震到發麻！",
-      "不相伯仲！雙【{move}】激撞擦出火花，雙方 0 傷害！"
+      "噹一聲！兩邊同時出{move}，硬撼抵消無傷。",
+      "諗法撞晒，雙{move}正面撞埋一齊彈開。",
+      "互撞擦出火花，呢轉 0 傷害。"
     ],
     scissorsHit: [
-      "💀 奪命鉸剪腳一擊即中！{def} 直接變咗旋轉陀螺 KO！",
-      "💀 絕技命中！全場尖叫，{atk} 一記飛身鉸剪腳送 {def} 番屋企！",
-      "💀 「剪——！」{def} 唔記得蹲下，成個人俾 {atk} 夾到收工！"
+      "奪命鉸剪腳夾實收工，{def} 直接撻低！",
+      "飛身剪中！{atk} 一記鉸剪腳送 {def} 瞓地。",
+      "無蹲低就要食，{def} 成個人俾 {atk} 甩落台。"
     ],
     scissorsWhiffPillar: [
-      "🤣 精彩閃避！{def} 秒蹲避開，{atk} 飛過頭「哐噹」撞爆角落鐵柱！",
-      "🤣 社死現場！{atk} 4 格氣大招空大，直飛角柱眼冒金星！",
-      "🤣 哎呀撞到鐵柱都凹咗！{def} 蹲低笑到碌地，{atk} 白蝕 4 氣！"
+      "{def} 蹲得夠快，{atk} 撲空哐噹撞落角柱。",
+      "4 格氣空大！{atk} 成個人插落鐵柱，眼冒金星。",
+      "呢吓好瘀，{atk} 飛過頭撞柱，{def} 蹲低笑到收唔到聲。"
     ],
     mutualScissorsPinwheel: [
-      "🌪️ 世紀名場面！雙「奪命鉸剪腳」半空合體變【人體風火輪】！互相抵消，0 傷害！",
-      "🌪️ 兩個飛上天轉到變咗電風扇！火花爆滿全場，結果大家絲毫無損！",
-      "🌪️ 擂台物理引擎都睇呆咗！雙鉸剪腳互剪抵消，0 傷害但笑足三年！"
+      "兩條友同時出鉸剪腳，半空攬埋變風火輪，0 傷害！",
+      "飛上天轉成咁，結果大家一滴血都無扣。",
+      "雙鉸剪腳互剪抵消，拳館開業以嚟最荒謬一幕。"
     ],
     idleSingle: [
-      "😴 {def} 發緊呆魂遊太虛，完全唔記得郁！",
-      "⏰ 夠鐘啦！{def} 望住天花板發呆，唔打就等捱打啦！",
-      "😴 {def} 突然斷線思考人生，門戶大開！"
+      "{def} 企定發呆，完全唔記得撳掣。",
+      "夠鐘啦，{def} 望住天花板無出招。",
+      "{def} 突然斷線，門戶大開等捱打。"
     ],
     mutualIdle: [
-      "兩位同時發呆企定定，裁判問：「你哋仲打唔打㗎？」",
-      "時間到，兩個一齊 Hang 機，觀眾以為條片 Pause 咗！"
+      "兩個一齊夠鐘無出招，拳證都唔知點判。",
+      "雙雙 Hang 機，全場靜過圖書館。"
     ],
     hatKnockedOff: [
-      "😂 哎呀！{def} 頂【{hat}】俾打飛咗出半空！",
-      "😂 大力到連【{hat}】都唔要啦，跌落地板彈兩下！"
+      "{def} 頂{hat}打到飛起，跌落地板彈兩下。",
+      "力度大到連{hat}都甩咗出嚟。"
     ],
     whiteTowel: [
-      "🏳️ 場邊教練睇唔過眼，直接飛條白毛巾入嚟投降啦！",
-      "🏳️ 頂唔順啦！教練怒擲白毛巾：「夠鐘番屋企敷冰啦！」"
+      "場邊頂唔順，掟條白毛巾入嚟投降啦。",
+      "教練飛毛巾：「唔好再打，返屋企敷冰先。」"
     ],
     winKo: [
-      "🏆 K.O.！{winner} 強勢贏低 {loser}，全場起立拍爛手掌！",
-      "🏆 比賽結束！{winner} 笑到最後，{loser} 要唔要即刻挑機？"
+      "敲鐘收工！{winner} 擊倒 {loser} 贏得呢局。",
+      "結果已定，{winner} 贏低 {loser}！"
     ],
     drawKo: [
-      "🤝 雙雙瞓低！{p1} 同 {p2} 和局收場，難分高下！",
-      "🤝 世紀雙倒！兩邊一齊睇天花板，今局平手！"
+      "雙雙瞓低，{p1} 同 {p2} 打成和局。",
+      "兩邊同時瞓低，呢局無贏家。"
     ]
   };
 
@@ -325,91 +325,91 @@
   function evaluateMatchTitle(stats, outcome) {
     const s = stats || {};
     if (s.mutualScissors >= 1) {
-      return { title: "風火輪拍檔", subtitle: "雙鉸剪腳半空合體見證者" };
+      return { title: "風火輪拍檔", subtitle: "半空雙鉸剪腳見證人" };
     }
     if (outcome === "win") {
       if (s.scissorsLanded >= 1) {
-        return { title: "奪命鉸剪神", subtitle: "一腳收工・全場跪拜" };
+        return { title: "奪命鉸剪神", subtitle: "一腳收工，對手無得避" };
       }
       if (s.scissorsDodged >= 1) {
-        return { title: "神級蹲王", subtitle: "睇穿大招送對手撞柱" };
+        return { title: "蹲低老手", subtitle: "睇穿大招送人撞柱" };
       }
       if (s.guardBreakCaused >= 1) {
-        return { title: "破防拆屋手", subtitle: "專拆龜殼毫不留情" };
+        return { title: "拆殼拳手", subtitle: "專破死龜殼" };
       }
       if (s.turns <= 3) {
-        return { title: "一拳超人", subtitle: "火速收工・對手未熱完身" };
+        return { title: "三回合收工", subtitle: "人哋未熱完身已經瞓低" };
       }
       if (s.mindReadHits >= 2) {
-        return { title: "讀心神算", subtitle: "對手諗緊咩你一清二楚" };
+        return { title: "讀心老鬼", subtitle: "對手諗乜你估到晒" };
       }
       if (s.uppercutsLanded >= 2) {
-        return { title: "下巴粉碎機", subtitle: "升龍拳連環伺候" };
+        return { title: "下巴剋星", subtitle: "上勾拳唔使錢咁撈" };
       }
       if (s.clashes >= 2) {
-        return { title: "火星對撞王", subtitle: "拳來拳往火花四濺" };
+        return { title: "對撼狂魔", subtitle: "硬碰硬唔肯讓步" };
       }
       if (s.charges >= 5) {
-        return { title: "集氣發電廠", subtitle: "成座核電站行緊路" };
+        return { title: "發電廠長", subtitle: "成身都係電，谷氣唔手軟" };
       }
       if (s.wasLowHp) {
-        return { title: "殘血翻盤王", subtitle: "冷汗直流依然反殺" };
+        return { title: "硬命反殺", subtitle: "差少少瞓低照樣贏返" };
       }
-      return { title: "街頭拳王", subtitle: "技術壓制・實至名歸" };
+      return { title: "街頭打手", subtitle: "穩紮穩打贏呢局" };
     }
     if (outcome === "lose") {
       if (s.scissorsTaken >= 1) {
-        return { title: "鉸剪腳苦主", subtitle: "下次記住撳「蹲下」呀！" };
+        return { title: "鉸剪腳苦主", subtitle: "下次記住撳蹲下啦" };
       }
       if (s.scissorsWhiffed >= 1) {
-        return { title: "空大撞柱王", subtitle: "4 格氣送角柱一個擁抱" };
+        return { title: "撞柱常客", subtitle: "4 格氣送咗俾條鐵柱" };
       }
       if (s.idleTurns >= 2) {
-        return { title: "發呆木頭人", subtitle: "裁判以為你瞓著咗" };
+        return { title: "發呆木頭", subtitle: "拳證以為你企喺度瞓著" };
       }
       if (s.guardBreaksTaken >= 1 || s.maxGuardStreak >= 3) {
-        return { title: "烏龜防禦王", subtitle: "縮得太耐直接手軟破防" };
+        return { title: "烏龜王", subtitle: "擋足三轉直接破防" };
       }
       if (s.chargesBroken >= 2) {
-        return { title: "斷氣慈善家", subtitle: "次次谷完氣都即刻被打散" };
+        return { title: "斷氣善長", subtitle: "次次谷完氣都即刻被打散" };
       }
       if (s.charges >= 4 && s.dmgDealt <= 30) {
-        return { title: "集氣發電廠", subtitle: "谷到飽一飽但無出過招" };
+        return { title: "齋谷唔打", subtitle: "儲滿晒氣都唔肯出拳" };
       }
-      return { title: "捱打沙包", subtitle: "志在參與・即刻挑機報仇" };
+      return { title: "捱打沙包", subtitle: "再打一局報返呢口氣" };
     }
-    return { title: "勢均力敵", subtitle: "難分勝負・再戰一局" };
+    return { title: "五五開", subtitle: "兩邊一齊瞓低，下次再分" };
   }
 
   function buildShareText(info) {
     const modeLabel = info.mode === "pvp" ? "真人 PK" : `挑戰 ${info.aiName || "AI"}`;
     if (info.isDraw) {
       return [
-        `🥊《拳擊手大對決》${modeLabel} 戰報！`,
-        `${info.p1Name} vs ${info.p2Name} 打到雙雙瞓低【和局】！`,
-        `🏆 稱號：${info.title}`,
-        `⚡ 交手 ${info.turns} 回合｜互撞 ${info.stats.clashes || 0} 次`,
-        `夠膽就開多局分高下！`
+        `《拳擊手大對決》${modeLabel} 戰報`,
+        `${info.p1Name} vs ${info.p2Name} 打到雙雙瞓低（和局）`,
+        `稱號：${info.title}`,
+        `交手 ${info.turns} 回合 / 互撞 ${info.stats.clashes || 0} 次`,
+        "夠膽再開一局分高下。"
       ].join("\n");
     }
     if (info.mode === "ai" && info.playerLost) {
       return [
-        `🥊《拳擊手大對決》${modeLabel} 戰報！`,
-        `💀 ${info.p1Name} 俾 ${info.aiName} K.O. 咗！`,
-        `🏷️ 你的稱號：【${info.title}】`,
-        `📊 撐咗 ${info.turns} 回合｜你的傷害 ${info.stats.dmgDealt || 0} HP｜讀心 ${info.stats.mindReadHits || 0} 次｜集氣 ${info.stats.charges || 0} 次`,
-        `唔服氣，陣間一定要再挑機報仇！`
+        `《拳擊手大對決》${modeLabel} 戰報`,
+        `${info.p1Name} 敗俾 ${info.aiName}。`,
+        `你的稱號：${info.title}`,
+        `撐咗 ${info.turns} 回合 / 傷害 ${info.stats.dmgDealt || 0} HP / 讀心 ${info.stats.mindReadHits || 0} 次 / 集氣 ${info.stats.charges || 0} 次`,
+        "唔服氣，陣間再打過！"
       ].join("\n");
     }
     const streakLine =
-      info.winnerStreak >= 2 ? `🔥 目前 ${info.winnerStreak} 連勝中！` : "🎯 啱啱開齋贏咗呢場！";
+      info.winnerStreak >= 2 ? `連勝：${info.winnerStreak} 場` : "啱啱開齋贏咗呢局";
     return [
-      `🥊《拳擊手大對決》${modeLabel} 戰報！`,
-      `👑 ${info.winnerName} K.O. 咗 ${info.loserName}！`,
-      `🏷️ 獲頒稱號：【${info.title}】`,
+      `《拳擊手大對決》${modeLabel} 戰報`,
+      `${info.winnerName} 擊倒 ${info.loserName}！`,
+      `稱號：${info.title}`,
       streakLine,
-      `📊 ${info.turns} 回合收工｜讀心成功 ${info.winnerStats.mindReadHits || 0} 次｜閃鉸剪腳 ${info.winnerStats.scissorsDodged || 0} 次｜集氣 ${info.winnerStats.charges || 0} 次`,
-      `喂 ${info.loserName}，夠唔夠膽即刻再打過？`
+      `${info.turns} 回合收工 / 讀心 ${info.winnerStats.mindReadHits || 0} 次 / 閃鉸剪腳 ${info.winnerStats.scissorsDodged || 0} 次 / 集氣 ${info.winnerStats.charges || 0} 次`,
+      `喂 ${info.loserName}，夠唔夠膽即刻再打？`
     ].join("\n");
   }
 

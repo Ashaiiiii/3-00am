@@ -3,12 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0d12" />
+  <meta name="theme-color" content="#16110e" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="回合制心理博弈拳擊對決！含 3 位港味 AI、動態表情 SVG 拳手、搞笑頭飾、面對面分屏與雙分頁龍虎榜。" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0d12'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23f59e0b'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='sans-serif' font-size='26' font-weight='900' fill='%230b0d12'%3EVS%3C/text%3E%3C/svg%3E" />
-  <title>拳擊手大對決 — BY SAM</title>
+  <meta name="description" content="回合制心理博弈拳擊對決。3 位港味 AI、港漫粗線條拳手、搞笑頭飾、面對面分屏與雙分頁龍虎榜。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' fill='%23ffcc00' stroke='%23090807' stroke-width='4'/%3E%3Ctext x='32' y='42' text-anchor='middle' font-family='sans-serif' font-size='28' font-weight='900' fill='%23090807'%3EVS%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@700;900&display=swap" rel="stylesheet" />
+  <title>拳擊手大對決 — 九龍擂台</title>
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
@@ -16,16 +19,24 @@
   <!-- ================= 主選單畫面 ================= -->
   <section id="menu-screen" class="screen active" aria-label="主選單">
     <a href="../../" id="hub-back-btn" class="hub-back-btn" aria-label="返回遊戲大廳" title="返回遊戲大廳">
-      <span aria-hidden="true">←</span>
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
       <span>返回大廳</span>
     </a>
     <button type="button" id="menu-audio-btn" class="menu-audio-btn" aria-label="切換音效">
-      <span class="audio-icon">🔊</span>
+      <span class="audio-icon" aria-hidden="true"></span>
       <span class="audio-label">音效開</span>
     </button>
 
     <div class="menu-hero">
       <div class="menu-arena" aria-hidden="true">
+        <div id="menu-crowd" class="menu-crowd"></div>
+        <div class="menu-spotlights">
+          <div class="spot-beam left"></div>
+          <div class="spot-beam right"></div>
+        </div>
+        <div class="menu-wall-sign">
+          <span class="sign-main">九龍擂台</span>
+        </div>
         <div class="menu-pillar left"></div>
         <div class="menu-pillar right"></div>
         <div class="menu-ropes"><span></span><span></span><span></span></div>
@@ -35,45 +46,71 @@
       </div>
 
       <div class="menu-title-block">
-        <span class="menu-eyebrow">HONG KONG BOXING DUEL · BY SAM</span>
         <h1 class="menu-title">拳擊手大對決</h1>
-        <p class="menu-tagline">集氣博弈、破防讀心、飛身鉸剪腳——睇下邊個先笑到最後！</p>
+        <p class="menu-tagline">一撳定生死，睇邊個先瞓低。</p>
       </div>
 
       <div class="menu-actions">
-        <button type="button" id="btn-open-ai" class="btn btn-primary">🤖 挑戰 AI</button>
-        <button type="button" id="btn-open-pvp" class="btn btn-blue">👥 本地雙人</button>
-        <button type="button" id="btn-open-leaderboard" class="btn btn-gold">🏆 龍虎榜</button>
-        <button type="button" id="btn-open-instructions" class="btn btn-secondary">📜 遊戲說明</button>
+        <button type="button" id="btn-open-ai" class="btn btn-primary">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><rect x="4" y="8" width="16" height="12"/><line x1="12" y1="3" x2="12" y2="8"/><circle cx="9" cy="14" r="1.5" fill="currentColor"/><circle cx="15" cy="14" r="1.5" fill="currentColor"/></svg>
+          <span>挑戰 AI</span>
+        </button>
+        <button type="button" id="btn-open-pvp" class="btn btn-blue">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><circle cx="8" cy="8" r="3.5"/><circle cx="16" cy="8" r="3.5"/><path d="M2,20 L5,14 L11,14 L12,17"/><path d="M22,20 L19,14 L13,14 L12,17"/></svg>
+          <span>本地雙人</span>
+        </button>
+        <button type="button" id="btn-open-leaderboard" class="btn btn-gold">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><path d="M6,4 H18 V10 A6,6 0 0 1 6,10 Z"/><line x1="12" y1="16" x2="12" y2="20"/><line x1="7" y1="20" x2="17" y2="20"/><path d="M6,6 H3 V9 A3,3 0 0 0 6,12"/><path d="M18,6 H21 V9 A3,3 0 0 1 18,12"/></svg>
+          <span>龍虎榜</span>
+        </button>
+        <button type="button" id="btn-open-instructions" class="btn btn-secondary">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><rect x="4" y="3" width="16" height="18"/><line x1="8" y1="8" x2="16" y2="8"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="8" y1="16" x2="13" y2="16"/></svg>
+          <span>遊戲說明</span>
+        </button>
       </div>
     </div>
   </section>
 
   <!-- ================= 對戰畫面 ================= -->
   <section id="game-screen" class="screen" aria-label="拳擊對戰舞台">
-    <!-- 頂部工具列 -->
+    <!-- 頂部工具列（三欄等寬 Grid 確保 R1 牌真正水平置中） -->
     <nav class="game-nav-bar" aria-label="對戰工具列">
-      <div class="nav-group">
-        <a href="../../" id="game-hub-btn" class="nav-pill" title="返回遊戲合集大廳">← <span class="hide-sm">大廳</span></a>
-        <button type="button" id="btn-game-home" class="nav-pill" title="返回主介面">🏠 <span class="hide-sm">主介面</span></button>
-        <button type="button" id="btn-game-pause" class="nav-pill" title="暫停 (Esc)">⏸ <span class="hide-sm">暫停</span></button>
+      <div class="nav-group nav-left">
+        <a href="../../" id="game-hub-btn" class="nav-pill" title="返回遊戲合集大廳">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          <span class="hide-sm">大廳</span>
+        </a>
+        <button type="button" id="btn-game-home" class="nav-pill" title="返回主介面">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><polyline points="3 11 12 4 21 11"/><rect x="6" y="11" width="12" height="9"/></svg>
+          <span class="hide-sm">主介面</span>
+        </button>
+        <button type="button" id="btn-game-pause" class="nav-pill" title="暫停 (Esc)">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4.5" height="14"/><rect x="13.5" y="5" width="4.5" height="14"/></svg>
+          <span class="hide-sm">暫停</span>
+        </button>
       </div>
 
       <div class="round-center-pill">
         <span id="round-display">R1</span>
-        <span id="timer-badge" class="timer-badge hidden">⏱ <span id="timer-value">3.0</span>s</span>
+        <span id="timer-badge" class="timer-badge hidden">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="13" r="8"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="13" x2="15" y2="15"/><line x1="9" y1="2" x2="15" y2="2"/></svg>
+          <span id="timer-value">3.0</span>s
+        </span>
       </div>
 
-      <div class="nav-group">
-        <button type="button" id="btn-toggle-f2f" class="nav-pill hidden" title="切換面對面分屏模式">🔄 <span class="hide-sm">分屏</span></button>
+      <div class="nav-group nav-right">
+        <button type="button" id="btn-toggle-f2f" class="nav-pill hidden" title="切換面對面分屏模式">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><rect x="4" y="3" width="16" height="8"/><rect x="4" y="13" width="16" height="8"/></svg>
+          <span class="hide-sm">分屏</span>
+        </button>
         <button type="button" id="btn-game-audio" class="nav-pill" aria-label="切換音效">
-          <span class="audio-icon">🔊</span>
+          <span class="audio-icon" aria-hidden="true"></span>
           <span class="audio-label hide-sm">音效開</span>
         </button>
       </div>
     </nav>
 
-    <!-- 標準模式頂部雙血條 -->
+    <!-- 標準模式頂部斜切雙血條（含殘影拖尾與刻度） -->
     <header class="top-bar">
       <div id="p1-stats-card" class="player-stats p1-stats">
         <div class="stats-head">
@@ -81,8 +118,10 @@
           <span id="p1-ready" class="ready-badge"></span>
         </div>
         <div class="hp-bar-container">
+          <div id="p1-hp-trail" class="hp-bar-trail"></div>
           <div id="p1-hp-bar" class="hp-bar"></div>
-          <div class="hp-text-inner"><span id="p1-hp-text">120/120</span> HP</div>
+          <div class="hp-bar-ticks" aria-hidden="true"></div>
+          <div class="hp-text-inner"><span id="p1-hp-text">120/120HP</span></div>
         </div>
         <div class="stats-subrow">
           <div class="energy-container" id="p1-energy"></div>
@@ -98,8 +137,10 @@
           <span id="p2-ready" class="ready-badge"></span>
         </div>
         <div class="hp-bar-container">
+          <div id="p2-hp-trail" class="hp-bar-trail p2-fill"></div>
           <div id="p2-hp-bar" class="hp-bar p2-fill"></div>
-          <div class="hp-text-inner"><span id="p2-hp-text">120/120</span> HP</div>
+          <div class="hp-bar-ticks" aria-hidden="true"></div>
+          <div class="hp-text-inner"><span id="p2-hp-text">120/120HP</span></div>
         </div>
         <div class="stats-subrow">
           <div class="energy-container" id="p2-energy"></div>
@@ -110,8 +151,15 @@
 
     <!-- 擂台舞台（overflow: hidden 邊界控制） -->
     <main class="stage" id="boxing-stage">
-      <div class="stage-crowd" aria-hidden="true"></div>
-      <div class="stage-spotlight" aria-hidden="true"></div>
+      <div id="stage-crowd" class="stage-crowd" aria-hidden="true"></div>
+      <div class="gym-wall-sign" aria-hidden="true">
+        <span class="sign-main">九龍擂台</span>
+        <span class="sign-sub">香港地下拳館</span>
+      </div>
+      <div class="stage-spotlights" aria-hidden="true">
+        <div class="spot-beam left"></div>
+        <div class="spot-beam right"></div>
+      </div>
       <div id="pillar-left" class="pillar left" aria-hidden="true"></div>
       <div id="pillar-right" class="pillar right" aria-hidden="true"></div>
       <div class="ring-ropes" aria-hidden="true">
@@ -119,17 +167,18 @@
         <div class="rope"></div>
         <div class="rope"></div>
       </div>
+      <div class="ring-canvas-floor" aria-hidden="true"></div>
 
       <div class="combat-log-container">
-        <div id="combat-log" class="log-entry">擂台鐘聲響起！準備回合 1</div>
+        <div id="combat-log" class="log-entry">敲鐘準備，第一回合！</div>
       </div>
 
       <div id="speedlines-overlay" class="speedlines-overlay" aria-hidden="true"></div>
 
       <div id="floor-crack-overlay" class="floor-crack-overlay" aria-hidden="true">
         <svg viewBox="0 0 220 90" width="220" height="90" xmlns="http://www.w3.org/2000/svg">
-          <ellipse cx="110" cy="48" rx="74" ry="18" fill="rgba(0,0,0,0.52)"/>
-          <g stroke="#0a0605" stroke-width="3.2" stroke-linecap="round" fill="none">
+          <ellipse cx="110" cy="48" rx="74" ry="18" fill="rgba(9,8,7,0.68)"/>
+          <g stroke="#090807" stroke-width="3.6" stroke-linecap="square" fill="none">
             <path d="M110,48 L42,24 M42,24 L18,32 M64,32 L54,14"/>
             <path d="M110,48 L22,52 M66,50 L44,70"/>
             <path d="M110,48 L56,82 M84,65 L110,74"/>
@@ -137,9 +186,9 @@
             <path d="M110,48 L194,62 M152,55 L178,78"/>
             <path d="M110,48 L192,26 M156,36 L176,16"/>
             <path d="M110,48 L108,14 M109,28 L136,18"/>
-            <path d="M84,39 Q110,31 136,40 Q144,50 132,60 Q110,66 86,58 Q74,48 84,39 Z" stroke-width="2.2"/>
+            <path d="M84,39 Q110,31 136,40 Q144,50 132,60 Q110,66 86,58 Q74,48 84,39 Z" stroke-width="2.4"/>
           </g>
-          <g stroke="rgba(255,220,170,0.35)" stroke-width="1.2" fill="none">
+          <g stroke="#f5efe6" stroke-width="1.2" opacity="0.32" fill="none">
             <path d="M110,49 L44,26 M110,49 L190,28 M110,49 L192,64 M110,49 L58,83"/>
           </g>
         </svg>
@@ -149,7 +198,7 @@
         <div id="cutin-banner" class="cutin-banner">奪命鉸剪腳！</div>
       </div>
 
-      <div id="finisher-banner" class="finisher-banner" aria-hidden="true">💥 絕殺！鉸剪腳 K.O.!!</div>
+      <div id="finisher-banner" class="finisher-banner" aria-hidden="true">絕殺！鉸剪腳 K.O.!!</div>
 
       <div id="char-p1" class="fighter-actor p1 is-idle" data-expr="idle" data-hat="none"></div>
       <div id="char-p2" class="fighter-actor p2 is-idle" data-expr="idle" data-hat="none"></div>
@@ -161,11 +210,13 @@
     <footer id="controls-panel" class="controls-panel">
       <section id="p1-control-block" class="control-block p1-block" aria-label="P1 操作區">
         <div class="control-head">
-          <h3 class="p1-color" id="p1-control-title">Player 1 操作</h3>
+          <h3 class="p1-color" id="p1-control-title">Player 1（藍方）</h3>
           <div class="dock-hud">
             <div class="dock-hp-wrap">
+              <div id="p1-dock-hp-trail" class="hp-bar-trail"></div>
               <div id="p1-dock-hp-bar" class="dock-hp-fill"></div>
-              <div id="p1-dock-hp-text" class="dock-hp-txt">120</div>
+              <div class="hp-bar-ticks" aria-hidden="true"></div>
+              <div id="p1-dock-hp-text" class="dock-hp-txt">120/120HP</div>
             </div>
             <div id="p1-dock-energy" class="dock-energy"></div>
           </div>
@@ -174,19 +225,24 @@
         <div class="move-area">
           <div id="p1-move-grid" class="move-grid"></div>
           <div id="p1-lock-curtain" class="lock-curtain p1-curtain" aria-live="polite" aria-hidden="true">
-            <div class="lock-curtain-main">🔒 已鎖定</div>
-            <div id="p1-lock-sub" class="lock-curtain-sub">等待對手出招…</div>
+            <div class="lock-curtain-main">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" aria-hidden="true"><rect x="5" y="11" width="14" height="10" fill="currentColor"/><path d="M8,11 V7 A4,4 0 0 1 16,7 V11"/></svg>
+              <span>已鎖定</span>
+            </div>
+            <div id="p1-lock-sub" class="lock-curtain-sub">等緊對手出招</div>
           </div>
         </div>
       </section>
 
       <section id="p2-control-block" class="control-block p2-block" aria-label="P2 操作區">
         <div class="control-head">
-          <h3 class="p2-color" id="p2-control-title">Player 2 操作</h3>
+          <h3 class="p2-color" id="p2-control-title">Player 2（紅方）</h3>
           <div class="dock-hud">
             <div class="dock-hp-wrap">
-              <div id="p2-dock-hp-bar" class="dock-hp-fill"></div>
-              <div id="p2-dock-hp-text" class="dock-hp-txt">120</div>
+              <div id="p2-dock-hp-trail" class="hp-bar-trail p2-fill"></div>
+              <div id="p2-dock-hp-bar" class="dock-hp-fill p2-fill"></div>
+              <div class="hp-bar-ticks" aria-hidden="true"></div>
+              <div id="p2-dock-hp-text" class="dock-hp-txt">120/120HP</div>
             </div>
             <div id="p2-dock-energy" class="dock-energy"></div>
           </div>
@@ -195,8 +251,11 @@
         <div class="move-area">
           <div id="p2-move-grid" class="move-grid"></div>
           <div id="p2-lock-curtain" class="lock-curtain p2-curtain" aria-live="polite" aria-hidden="true">
-            <div class="lock-curtain-main">🔒 已鎖定</div>
-            <div id="p2-lock-sub" class="lock-curtain-sub">等待對手出招…</div>
+            <div class="lock-curtain-main">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" aria-hidden="true"><rect x="5" y="11" width="14" height="10" fill="currentColor"/><path d="M8,11 V7 A4,4 0 0 1 16,7 V11"/></svg>
+              <span>已鎖定</span>
+            </div>
+            <div id="p2-lock-sub" class="lock-curtain-sub">等緊對手出招</div>
           </div>
         </div>
       </section>
@@ -207,9 +266,9 @@
   <div id="setup-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="setup-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="setup-title">🤖 挑戰 AI 設定</h2>
+        <h2 id="setup-title">挑戰 AI 設定</h2>
         <button type="button" class="modal-close" data-close="setup-modal" aria-label="關閉">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true">
             <line x1="6" y1="6" x2="18" y2="18"></line>
             <line x1="18" y1="6" x2="6" y2="18"></line>
           </svg>
@@ -220,35 +279,35 @@
 
       <div id="setup-players-grid" class="setup-grid">
         <div class="setup-box p1-box">
-          <label class="setup-label" for="input-p1-name">藍方 P1 名稱（輸入同名會自動繼承戰績）</label>
+          <label class="setup-label" for="input-p1-name">藍方 P1 名稱（用返舊名會自動累加戰績）</label>
           <input id="input-p1-name" class="setup-input" type="text" maxlength="16" list="past-players-list" placeholder="例如：阿明" autocomplete="off" />
           <div id="p1-name-chips" class="name-chips"></div>
-          <span class="setup-label">選擇搞笑頭飾</span>
+          <span class="setup-label">揀返件頭飾</span>
           <div id="p1-hat-grid" class="hat-grid"></div>
         </div>
 
         <div id="setup-p2-box" class="setup-box p2-box">
-          <label class="setup-label" for="input-p2-name">紅方 P2 名稱（輸入同名會自動繼承戰績）</label>
+          <label class="setup-label" for="input-p2-name">紅方 P2 名稱（用返舊名會自動累加戰績）</label>
           <input id="input-p2-name" class="setup-input" type="text" maxlength="16" list="past-players-list" placeholder="例如：陳大文" autocomplete="off" />
           <div id="p2-name-chips" class="name-chips"></div>
-          <span class="setup-label">選擇搞笑頭飾</span>
+          <span class="setup-label">揀返件頭飾</span>
           <div id="p2-hat-grid" class="hat-grid"></div>
         </div>
       </div>
 
       <div id="setup-ai-section" class="setup-box">
-        <span class="setup-label">選擇港味 AI 對手</span>
+        <span class="setup-label">揀個港味 AI 對手</span>
         <div id="ai-persona-grid" class="ai-cards"></div>
       </div>
 
       <div class="setup-switches">
         <label class="switch-row">
           <input type="checkbox" id="toggle-timer" />
-          <span>⏱ 啟用 3 秒出招倒數計時（超時視為發呆）</span>
+          <span>啟用 3 秒出招倒數（超時當發呆）</span>
         </label>
         <label class="switch-row" id="row-toggle-f2f">
           <input type="checkbox" id="toggle-f2f" />
-          <span>🔄 面對面分屏模式（P2 操作區旋轉 180°）</span>
+          <span>面對面分屏模式（P2 操作區旋轉 180°）</span>
         </label>
       </div>
 
@@ -256,7 +315,7 @@
 
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" data-close="setup-modal">取消</button>
-        <button type="button" id="btn-confirm-start" class="btn btn-primary">🔔 敲鐘開打！</button>
+        <button type="button" id="btn-confirm-start" class="btn btn-primary">敲鐘開打</button>
       </div>
     </div>
   </div>
@@ -265,30 +324,39 @@
   <div id="leaderboard-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="lb-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="lb-title">🏆 龍虎榜</h2>
-        <button type="button" class="modal-close" data-close="leaderboard-modal" aria-label="關閉">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
-            <line x1="6" y1="6" x2="18" y2="18"></line>
-            <line x1="18" y1="6" x2="6" y2="18"></line>
-          </svg>
-        </button>
+        <h2 id="lb-title">龍虎榜</h2>
+        <div class="modal-header-actions">
+          <div class="lb-formula-wrap">
+            <button type="button" id="btn-lb-formula" class="lb-formula-btn" aria-label="排序公式說明" aria-expanded="false" aria-controls="lb-formula-popover">?</button>
+            <div id="lb-formula-popover" class="lb-formula-popover hidden" role="tooltip">
+              <strong>排序方式</strong><br />
+              綜合分數 = 勝場 × 勝率。<br />
+              同分依次比較：總勝場 → 勝率 → 最高連勝。<br />
+              真人 PK 榜同挑戰 AI 榜分開獨立計算。
+            </div>
+          </div>
+          <button type="button" class="modal-close" data-close="leaderboard-modal" aria-label="關閉">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true">
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+            </svg>
+          </button>
+        </div>
       </div>
 
       <div class="lb-tabs" role="tablist" aria-label="榜單模式切換">
-        <button type="button" id="lb-tab-pvp" class="lb-tab is-active" data-lb-mode="pvp" role="tab" aria-selected="true">👥 真人 PK 榜</button>
-        <button type="button" id="lb-tab-ai" class="lb-tab" data-lb-mode="ai" role="tab" aria-selected="false">🤖 挑戰 AI 榜</button>
+        <button type="button" id="lb-tab-pvp" class="lb-tab is-active" data-lb-mode="pvp" role="tab" aria-selected="true">真人 PK 榜</button>
+        <button type="button" id="lb-tab-ai" class="lb-tab" data-lb-mode="ai" role="tab" aria-selected="false">挑戰 AI 榜</button>
       </div>
-
-      <p class="lb-hint">排序公式：綜合分數 = 勝場 × 勝率（同分依次比總勝場 → 勝率 → 最高連勝）。兩個榜單獨立計算、互不混算。</p>
 
       <div id="lb-content" class="lb-table-wrap"></div>
 
       <div id="lb-admin-bar" class="lb-admin-bar hidden" aria-hidden="true">
-        <span class="lb-admin-label">🔐 管理員模式（關閉即自動鎖定）</span>
+        <span class="lb-admin-label">管理員模式（關閉即自動鎖定）</span>
         <div class="nav-group">
-          <button type="button" id="btn-clear-lb-tab" class="btn btn-danger btn-sm">🗑️ 清除當前分頁</button>
+          <button type="button" id="btn-clear-lb-tab" class="btn btn-danger btn-sm">清除當前分頁</button>
           <button type="button" id="btn-clear-lb-all" class="btn btn-secondary btn-sm">清除全部紀錄</button>
-          <button type="button" id="btn-lock-admin" class="btn btn-secondary btn-sm">🔒 鎖定</button>
+          <button type="button" id="btn-lock-admin" class="btn btn-secondary btn-sm">鎖定</button>
         </div>
       </div>
 
@@ -310,9 +378,9 @@
   <div id="admin-auth-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="admin-auth-title">
     <div class="modal-card compact">
       <div class="modal-header">
-        <h2 id="admin-auth-title">🔐 管理員驗證</h2>
+        <h2 id="admin-auth-title">管理員驗證</h2>
         <button type="button" class="modal-close" data-close="admin-auth-modal" aria-label="關閉">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true">
             <line x1="6" y1="6" x2="18" y2="18"></line>
             <line x1="18" y1="6" x2="6" y2="18"></line>
           </svg>
@@ -331,41 +399,81 @@
   <div id="pause-menu" class="overlay" role="dialog" aria-modal="true" aria-label="暫停選單">
     <div class="modal-card compact">
       <div class="modal-header" style="justify-content: center;">
-        <h2>⏸ 暫停中</h2>
+        <h2>暫停中</h2>
       </div>
       <div class="modal-actions" style="flex-direction: column;">
-        <button type="button" id="btn-resume" class="btn btn-primary">🔙 返回對戰</button>
-        <button type="button" id="btn-pause-restart" class="btn btn-gold">🔄 再打一局</button>
-        <button type="button" id="btn-pause-instructions" class="btn btn-secondary">📜 遊戲說明</button>
-        <button type="button" id="btn-pause-home" class="btn btn-secondary">🏠 返回主介面</button>
+        <button type="button" id="btn-resume" class="btn btn-primary">返回對戰</button>
+        <button type="button" id="btn-pause-restart" class="btn btn-gold">再打一局</button>
+        <button type="button" id="btn-pause-instructions" class="btn btn-secondary">遊戲說明</button>
+        <button type="button" id="btn-pause-home" class="btn btn-secondary">返回主介面</button>
       </div>
     </div>
   </div>
 
-  <!-- ================= 遊戲說明 ================= -->
+  <!-- ================= 遊戲說明（圖解版：剋制鏈＋招式卡片＋鍵帽） ================= -->
   <div id="instructions" class="overlay" role="dialog" aria-modal="true" aria-labelledby="inst-title">
-    <div class="modal-card">
+    <div class="modal-card inst-modal">
       <div class="modal-header">
-        <h2 id="inst-title">📜 拳擊戰術指南</h2>
+        <h2 id="inst-title">拳館規矩同招式圖解</h2>
         <button type="button" class="modal-close" data-close="instructions" aria-label="關閉">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true">
             <line x1="6" y1="6" x2="18" y2="18"></line>
             <line x1="18" y1="6" x2="6" y2="18"></line>
           </svg>
         </button>
       </div>
-      <ul class="instructions-list">
-        <li><b>基本數值</b>：雙方 <b>120 HP</b>，氣上限 <b>5 格</b>（低血量只會有流汗與瘀青視覺效果，無任何加傷或加氣加成）。</li>
-        <li><b>招式優先度</b>：刺拳（0氣／15傷） &lt; 重拳（1氣／25傷） &lt; 上勾拳（2氣／40傷） &lt; 奪命鉸剪腳（4氣／秒殺）。</li>
-        <li><b>同招互撞</b>：雙方出完全相同攻擊招會抵消並 0 傷害；<b>雙「奪命鉸剪腳」</b>會觸發半空「人體風火輪」，同樣 0 傷害！</li>
-        <li><b>集氣斷氣</b>：集氣時被<b>刺拳</b>打中會扣 15 血但<b>依然 +1 氣</b>；若被<b>重拳／上勾拳</b>擊倒則<b>震散當回合集氣</b>。</li>
-        <li><b>連續防禦破防</b>：連防第 2 回合護盾會出現裂紋警告；連防第 3 回合<b>手軟破防</b>，無法擋住攻擊！</li>
-        <li><b>奪命鉸剪腳反制</b>：防禦擋唔住，<b>只可以用「蹲下」閃避</b>（成功閃避對手會直接撞落角柱眼冒金星）。</li>
-        <li><b>雙模式操作</b>：電腦支援 P1（<code>Q/W/E/R/A/S/D</code>）與 P2（<code>U/I/O/P/J/K/L</code>）；手機與 iPad 可直接點擊招式按鈕，並支援「面對面 180° 分屏」盲選鎖定與「3 秒倒數計時器」。</li>
-        <li><b>雙榜龍虎榜</b>：「真人 PK 榜」與「挑戰 AI 榜」分開獨立記錄，輸入過往用過嘅同名會自動繼承戰績。</li>
-      </ul>
+
+      <div class="inst-rules-strip">
+        <div class="inst-chip"><strong>120 HP</strong><span>開場血量</span></div>
+        <div class="inst-chip"><strong>上限 5 格</strong><span>集氣上限</span></div>
+        <div class="inst-chip"><strong>無殘血加傷</strong><span>低血量只係視覺</span></div>
+        <div class="inst-chip is-warn"><strong>連防 3 轉破防</strong><span>第 2 轉盾會裂</span></div>
+      </div>
+
+      <div class="inst-section">
+        <div class="inst-sec-title">出招優先度（大食細）</div>
+        <div class="inst-priority-chain">
+          <div class="prio-node">刺拳<small>0氣 / 15傷</small></div>
+          <span class="prio-arrow">&lt;</span>
+          <div class="prio-node">重拳<small>1氣 / 25傷</small></div>
+          <span class="prio-arrow">&lt;</span>
+          <div class="prio-node">上勾拳<small>2氣 / 40傷</small></div>
+          <span class="prio-arrow">&lt;</span>
+          <div class="prio-node is-ult">鉸剪腳<small>4氣 / 秒殺</small></div>
+        </div>
+      </div>
+
+      <div class="inst-counter-grid">
+        <div class="counter-card">
+          <strong>防禦 vs 拳擊</strong>
+          <span>擋得住刺拳、重拳、上勾拳，連擋 3 轉手軟破防；擋唔住鉸剪腳。</span>
+        </div>
+        <div class="counter-card">
+          <strong>蹲下 vs 鉸剪腳</strong>
+          <span>防禦無用，只可以撳蹲下閃。成功閃過，對手會飛撞角柱。</span>
+        </div>
+        <div class="counter-card">
+          <strong>集氣斷氣分別</strong>
+          <span>俾刺拳打中扣 15 血但照 +1 氣；俾重拳或上勾拳打飛就震散唔加氣。</span>
+        </div>
+        <div class="counter-card">
+          <strong>同招互撞</strong>
+          <span>相同攻擊招抵消 0 傷害；雙方同時鉸剪腳會變半空風火輪（0 傷）。</span>
+        </div>
+      </div>
+
+      <div class="inst-section">
+        <div class="inst-sec-title">七招圖解同鍵位（藍方 Q–D / 紅方 U–L）</div>
+        <div id="instructions-moves-grid" class="inst-moves-grid"></div>
+      </div>
+
+      <div class="inst-footer-note">
+        <span>支援手機／iPad 點掣、180° 面對面盲選分屏同 3 秒倒數。</span>
+        <span>真人 PK 榜同挑戰 AI 榜分開計，輸入舊名自動累加戰績。</span>
+      </div>
+
       <div class="modal-actions">
-        <button type="button" class="btn btn-primary" data-close="instructions">明白晒，開波！</button>
+        <button type="button" class="btn btn-primary" data-close="instructions">明白晒，開打！</button>
       </div>
     </div>
   </div>
@@ -374,18 +482,18 @@
   <div id="game-over" class="overlay" role="dialog" aria-modal="true" aria-label="比賽結束">
     <div class="modal-card compact">
       <h2 id="go-win-text" class="go-win-text">P1 勝利！</h2>
-      <div id="go-finisher-badge" class="go-finisher-badge hidden">✂️ 鉸剪腳絕殺</div>
+      <div id="go-finisher-badge" class="go-finisher-badge hidden">鉸剪腳絕殺</div>
       <div class="go-title-badge">
-        <span id="go-title-main" class="go-title-main">街頭拳王</span>
-        <span id="go-title-sub" class="go-title-sub">技術壓制・實至名歸</span>
+        <span id="go-title-main" class="go-title-main">街頭打手</span>
+        <span id="go-title-sub" class="go-title-sub">穩紮穩打贏呢局</span>
       </div>
       <div id="go-stats-grid" class="go-stats-grid"></div>
       <div id="share-toast" class="share-toast" aria-live="polite"></div>
       <div class="modal-actions">
-        <button type="button" id="btn-copy-share" class="btn btn-gold">📋 一鍵複製戰績</button>
-        <button type="button" id="btn-go-rematch" class="btn btn-primary">🔄 再玩一局</button>
-        <button type="button" id="btn-go-lb" class="btn btn-blue">🏆 睇龍虎榜</button>
-        <button type="button" id="btn-go-home" class="btn btn-secondary">🏠 返回主介面</button>
+        <button type="button" id="btn-copy-share" class="btn btn-gold">一鍵複製戰績</button>
+        <button type="button" id="btn-go-rematch" class="btn btn-primary">再打一局</button>
+        <button type="button" id="btn-go-lb" class="btn btn-blue">睇龍虎榜</button>
+        <button type="button" id="btn-go-home" class="btn btn-secondary">返回主介面</button>
       </div>
     </div>
   </div>

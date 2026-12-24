@@ -458,36 +458,88 @@
     }
   }
 
+  let displayedHp = { p1: D.MAX_HP, p2: D.MAX_HP };
+  let crowdCheerTimeout = null;
+
+  function triggerCrowdCheer(durationMs) {
+    const crowd = $("stage-crowd");
+    if (!crowd) return;
+    crowd.classList.add("is-cheering");
+    if (crowdCheerTimeout) window.clearTimeout(crowdCheerTimeout);
+    crowdCheerTimeout = window.setTimeout(() => {
+      crowdCheerTimeout = null;
+      const el = $("stage-crowd");
+      if (el) el.classList.remove("is-cheering");
+    }, durationMs || 950);
+  }
+
+  function clampFxX(x) {
+    const stage = $("boxing-stage");
+    const w = stage ? stage.clientWidth : 600;
+    return Math.max(46, Math.min(w - 46, x));
+  }
+
   function spawnFloatText(side, text, variant, opts) {
     const o = opts || {};
     const dx = o.dx || 0;
     const dy = o.dy || 0;
     const delay = o.delay || 0;
+    const anchor = o.anchor || null;
     const render = () => {
       const layer = $("fx-layer");
       if (!layer) return;
-      const c = getFighterCenter(side);
+      const c = anchor || getFighterCenter(side);
       const el = document.createElement("div");
       el.className = `fx-float-text ${variant || "dmg"}`;
-      el.style.left = `${c.x + dx}px`;
-      el.style.top = `${Math.max(58, c.y - 24 + dy)}px`;
+      el.style.left = `${clampFxX(c.x + dx)}px`;
+      el.style.top = `${Math.max(60, c.y - 24 + dy)}px`;
       el.textContent = text;
       layer.appendChild(el);
-      window.setTimeout(() => el.remove(), 950);
+      window.setTimeout(() => el.remove(), 960);
     };
     if (delay > 0) schedule(state.matchSessionId, render, delay);
     else render();
   }
 
-  function spawnBubbleEmoji(side, emoji) {
+  function spawnComicSfx(side, text, variant, opts) {
+    const o = opts || {};
+    const layer = $("fx-layer");
+    if (!layer) return;
+    const c = o.anchor || getFighterCenter(side);
+    const x = clampFxX(c.x + (o.dx || 0));
+    const y = Math.max(68, c.y + (o.dy || -14));
+
+    if (o.withBurst) {
+      spawnProp("comic_burst", x, y, {
+        color: o.burstColor || "#ffcc00",
+        vx: 0,
+        vy: 0,
+        gravity: 0,
+        vr: 18,
+        scale: o.burstScale || 1.05,
+        bounce: false,
+        life: 0.42
+      });
+    }
+
+    const el = document.createElement("div");
+    el.className = `fx-comic-sfx ${variant || "sfx-heavy"}`;
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.textContent = text;
+    layer.appendChild(el);
+    window.setTimeout(() => el.remove(), 650);
+  }
+
+  function spawnBubbleCallout(side, propType, label) {
     const layer = $("fx-layer");
     if (!layer) return;
     const c = getFighterCenter(side);
     const el = document.createElement("div");
-    el.className = "fx-bubble-emoji";
-    el.style.left = `${c.x}px`;
-    el.style.top = `${Math.max(54, c.y - 42)}px`;
-    el.textContent = emoji;
+    el.className = "fx-bubble-callout";
+    el.style.left = `${clampFxX(c.x)}px`;
+    el.style.top = `${Math.max(58, c.y - 42)}px`;
+    el.innerHTML = `${F.createPropSvg(propType)}<span>${escHtml(label)}</span>`;
     layer.appendChild(el);
     window.setTimeout(() => el.remove(), 1000);
   }
@@ -794,17 +846,22 @@
   }
 
   // ---------- 3 秒倒數計時器 ----------
-  function stopTurnTimer() {
+  function stopTurnTimer(hideBadge) {
     if (timerInterval) {
       window.clearInterval(timerInterval);
       timerInterval = null;
     }
     const badge = $("timer-badge");
-    if (badge) badge.classList.remove("is-urgent");
+    if (badge) {
+      badge.classList.remove("is-urgent");
+      if (hideBadge || state.isGameOver || state.p1.hp <= 0 || state.p2.hp <= 0) {
+        badge.classList.add("hidden");
+      }
+    }
   }
 
   function startTurnTimer() {
-    stopTurnTimer();
+    stopTurnTimer(false);
     const badge = $("timer-badge");
     const valEl = $("timer-value");
     if (!state.timerEnabled || state.isPaused || state.isGameOver || state.isResolving) {
@@ -819,7 +876,7 @@
     const token = state.matchSessionId;
     timerInterval = window.setInterval(() => {
       if (token !== state.matchSessionId || state.isPaused || state.isGameOver || state.isResolving) {
-        stopTurnTimer();
+        stopTurnTimer(state.isGameOver);
         return;
       }
       timerRemaining = Math.max(0, timerRemaining - 0.1);
@@ -831,7 +888,7 @@
       }
       if (timerRemaining <= 1.2 && badge) badge.classList.add("is-urgent");
       if (timerRemaining <= 0) {
-        stopTurnTimer();
+        stopTurnTimer(false);
         A.playCountdownTick(true);
         if (!state.p1.action) state.p1.action = D.ACTIONS.IDLE;
         if (!state.p2.action) {
@@ -845,8 +902,9 @@
   // ---------- 畫面與按鈕初始化 ----------
   function syncAudioButtons() {
     const muted = A.isMuted();
+    const iconHtml = F.getUiIconSvg(muted ? "sound-off" : "sound-on");
     document.querySelectorAll(".audio-icon").forEach((el) => {
-      el.textContent = muted ? "🔇" : "🔊";
+      el.innerHTML = iconHtml;
     });
     document.querySelectorAll(".audio-label").forEach((el) => {
       el.textContent = muted ? "靜音" : "音效開";
@@ -881,6 +939,27 @@
     });
   }
 
+  function buildInstructionsMoves() {
+    const grid = $("instructions-moves-grid");
+    if (!grid) return;
+    grid.innerHTML = D.ACTION_ORDER.map((act, idx) => `
+      <div class="inst-move-card">
+        ${F.getActionIconSvg(act.code)}
+        <span class="inst-move-name">${escHtml(act.short)}</span>
+        <span class="inst-move-hint">${escHtml(act.hint)}</span>
+        <span class="inst-move-keys"><span class="kp1">${D.P1_KEYS[idx]}</span><span class="kp2">${D.P2_KEYS[idx]}</span></span>
+      </div>
+    `).join("");
+  }
+
+  function mountCrowdSvgs() {
+    const html = F.createCrowdSvg();
+    const mc = $("menu-crowd");
+    const sc = $("stage-crowd");
+    if (mc) mc.innerHTML = html;
+    if (sc) sc.innerHTML = html;
+  }
+
   function createMoveButton(playerNum, act, keyLabel) {
     const btn = document.createElement("button");
     btn.type = "button";
@@ -889,8 +968,9 @@
     btn.setAttribute("data-action-id", String(act.id));
     btn.innerHTML = `
       <span class="key-cap">${keyLabel}</span>
-      <span class="move-name">${act.icon} ${act.short}</span>
-      <span class="cost-text">${act.hint}</span>
+      ${F.getActionIconSvg(act.code)}
+      <span class="move-name">${escHtml(act.short)}</span>
+      <span class="cost-text">${escHtml(act.hint)}</span>
     `;
     btn.addEventListener("click", () => {
       A.unlock();
@@ -1003,7 +1083,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "hat-btn" + (h.id === selectedId ? " is-active" : "");
-      btn.innerHTML = `<span>${h.icon}</span><span>${h.name}</span>`;
+      btn.innerHTML = `${F.getHeadwearIconSvg(h.id)}<span>${escHtml(h.name)}</span>`;
       btn.addEventListener("click", () => {
         A.playClick();
         onPick(h.id);
@@ -1034,30 +1114,23 @@
   function renderAiCards() {
     const wrap = $("ai-persona-grid");
     if (!wrap) return;
-    wrap.innerHTML = "";
-    D.AI_PERSONAS.forEach((p) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "ai-card" + (setupDraft.aiId === p.id ? " is-active" : "");
-      btn.innerHTML = `
-        <div class="ai-card-top">
-          <span>${p.icon} ${escHtml(p.name)}</span>
-          <span class="ai-diff">${escHtml(p.badge)}</span>
+    wrap.innerHTML = D.AI_PERSONAS.map((p) => `
+      <button type="button" class="ai-card${setupDraft.aiId === p.id ? " is-active" : ""}" data-ai-id="${escHtml(p.id)}">
+        <div class="ai-card-head">
+          <div class="ai-avatar-box">${F.getAiAvatarSvg(p.id)}</div>
+          <div class="ai-card-meta">
+            <span class="ai-card-name">${escHtml(p.name)}</span>
+            <span class="ai-diff diff-${escHtml(p.id)}">${escHtml(p.badge)}</span>
+          </div>
         </div>
         <div class="ai-desc">${escHtml(p.desc)}</div>
-      `;
-      btn.addEventListener("click", () => {
-        A.playClick();
-        setupDraft.aiId = p.id;
-        renderAiCards();
-      });
-      wrap.appendChild(btn);
-    });
+      </button>
+    `).join("");
   }
 
   function openSetupModal(mode) {
     setupMode = mode;
-    $("setup-title").textContent = mode === "ai" ? "🤖 挑戰 AI 設定" : "👥 本地雙人設定";
+    $("setup-title").textContent = mode === "ai" ? "挑戰 AI 設定" : "本地雙人設定";
     $("setup-ai-section").classList.toggle("hidden", mode !== "ai");
     $("setup-p2-box").classList.toggle("hidden", mode !== "pvp");
     $("setup-players-grid").classList.toggle("one-col", mode !== "pvp");
@@ -1164,8 +1237,16 @@
     clearFx();
     resetFinisherOverlays();
 
+    const crowd = $("stage-crowd");
+    if (crowd) crowd.classList.remove("is-cheering");
+    if (crowdCheerTimeout) {
+      window.clearTimeout(crowdCheerTimeout);
+      crowdCheerTimeout = null;
+    }
+
     state.p1 = createFighterState(state.p1.name, state.p1.hatId);
     state.p2 = createFighterState(state.p2.name, state.p2.hatId);
+    displayedHp = { p1: D.MAX_HP, p2: D.MAX_HP };
     state.round = 1;
     state.p1History = [];
     state.isPaused = false;
@@ -1183,8 +1264,8 @@
     hideOverlay("instructions");
 
     mountGameFighters();
-    updateUI();
-    logMsg(`<div class="action-reveal">回合 1 · 開波！</div><div class="commentary-line">${escHtml(D.say("roundStart", { p1: state.p1.name, p2: state.p2.name }))}</div>`);
+    updateUI(true);
+    logMsg(`<div class="action-reveal">回合 1 · 敲鐘開打</div><div class="commentary-line">${escHtml(D.say("roundStart", { p1: state.p1.name, p2: state.p2.name }))}</div>`);
     A.playBell(2);
     startTurnTimer();
   }
@@ -1192,9 +1273,12 @@
   function goHome() {
     state.matchSessionId += 1;
     clearScheduledTimers();
+    stopTurnTimer(true);
     clearFx();
     resetFinisherOverlays();
     lockAdminMode();
+    const crowd = $("stage-crowd");
+    if (crowd) crowd.classList.remove("is-cheering");
     state.isPaused = false;
     setReadyBadge(1, "", false);
     setReadyBadge(2, "", false);
@@ -1211,9 +1295,9 @@
   function pauseGame() {
     if (!$("game-screen").classList.contains("active")) return;
     state.isPaused = true;
-    stopTurnTimer();
+    stopTurnTimer(state.isGameOver);
     const resumeBtn = $("btn-resume");
-    if (resumeBtn) resumeBtn.textContent = state.isGameOver ? "🏆 返回結算卡" : "🔙 返回對戰";
+    if (resumeBtn) resumeBtn.textContent = state.isGameOver ? "返回結算卡" : "返回對戰";
     showOverlay("pause-menu");
   }
 
@@ -1259,7 +1343,7 @@
 
     if (block) block.classList.toggle("is-locked", isLocked);
     if (curtain) curtain.setAttribute("aria-hidden", isLocked ? "false" : "true");
-    if (sub) sub.textContent = subtitleText || "等待對手出招…";
+    if (sub) sub.textContent = subtitleText || "等緊對手出招";
     if (grid) {
       grid.querySelectorAll(".move-btn").forEach((btn) => {
         btn.disabled = isLocked;
@@ -1304,33 +1388,33 @@
     actor.action = action;
 
     if (state.mode === "pvp") {
-      // 真正盲選防穿橋：即時 blur 按鈕、唔亮任何選取色、蓋上完全不透明「🔒 已鎖定」遮罩
+      // 真正盲選防穿橋：即時 blur 按鈕、唔亮任何選取色、蓋上完全不透明「已鎖定」遮罩
       if (sourceBtn && typeof sourceBtn.blur === "function") sourceBtn.blur();
       clearMoveButtonFocus();
-      setPanelLocked(playerNum, true, "等待對手出招…");
-      setReadyBadge(playerNum, "🔒 已鎖定", true);
+      setPanelLocked(playerNum, true, "等緊對手出招");
+      setReadyBadge(playerNum, "已鎖定", true);
       updateMoveButtonStates();
 
       if (state.p1.action && state.p2.action) {
-        setPanelLocked(1, true, "⚡ 開牌結算中…");
-        setPanelLocked(2, true, "⚡ 開牌結算中…");
-        stopTurnTimer();
+        setPanelLocked(1, true, "開牌結算中");
+        setPanelLocked(2, true, "開牌結算中");
+        stopTurnTimer(false);
         resolveTurn();
       }
       return;
     }
 
     // 單人挑戰 AI 模式保留正常按鈕點擊回饋
-    setReadyBadge(playerNum, `✅ ${action.short}`, true);
+    setReadyBadge(playerNum, `已選 ${action.short}`, true);
     updateMoveButtonStates();
 
     if (playerNum === 1) {
       state.p2.action = decideAIAction();
-      setReadyBadge(2, "🔒 已鎖定", true);
+      setReadyBadge(2, "已鎖定", true);
     }
 
     if (state.p1.action && state.p2.action) {
-      stopTurnTimer();
+      stopTurnTimer(false);
       resolveTurn();
     }
   }
@@ -1386,15 +1470,15 @@
     const a1 = state.p1.action;
     const a2 = state.p2.action;
 
-    // 喺鏡頭拉近前先量好雙方中心距離，供鉸剪腳與地面裂紋精準對位
+    // 喺鏡頭拉近或受擊位移前量好雙方中心，供鉸剪腳、裂紋同錯開飄字精準對位
     updateFighterTargetDistances();
     const preCenter1 = getFighterCenter(1);
     const preCenter2 = getFighterCenter(2);
 
     if (state.mode === "pvp") {
       clearMoveButtonFocus();
-      setPanelLocked(1, true, "⚡ 開牌結算中…");
-      setPanelLocked(2, true, "⚡ 開牌結算中…");
+      setPanelLocked(1, true, "開牌結算中");
+      setPanelLocked(2, true, "開牌結算中");
     }
 
     // 記錄玩家最近出招習慣供「九龍城讀心王」追蹤
@@ -1478,7 +1562,10 @@
     }
 
     const willKo = state.p1.hp <= 0 || state.p2.hp <= 0;
+    if (willKo) stopTurnTimer(true);
+
     const hasHeavy = a1.id === D.ACTIONS.HEAVY.id || a2.id === D.ACTIONS.HEAVY.id;
+    const hasUpper = a1.id === D.ACTIONS.UPPERCUT.id || a2.id === D.ACTIONS.UPPERCUT.id;
     const hasScissors = a1.id === D.ACTIONS.SCISSORS.id || a2.id === D.ACTIONS.SCISSORS.id;
     const isScissorsFinisher =
       !out.isMutualScissors &&
@@ -1490,23 +1577,14 @@
       out.p2DmgTaken >= 25 ||
       out.p1GuardBroken ||
       out.p2GuardBroken;
-    const isBigTurn =
-      willKo ||
-      out.isMutualScissors ||
-      out.p1DodgedScissors ||
-      out.p2DodgedScissors ||
-      out.isClash ||
-      a1.id === D.ACTIONS.UPPERCUT.id ||
-      a2.id === D.ACTIONS.UPPERCUT.id ||
-      hasScissors;
 
-    // 節奏控制：普通招 0.5–0.7s；重拳 0.92s 蓄力揮拳；大招／互撞／KO 配合頓幀與特寫
-    let resolveMs = 600;
-    if (willKo) resolveMs = hasHeavy ? 1320 : 1200;
-    else if (isBigTurn) resolveMs = hasScissors ? 1420 : 1220;
-    else if (hasHeavy || isHeavyTurn) resolveMs = 1020;
+    let resolveMs = 780;
+    if (willKo) resolveMs = hasHeavy ? 1420 : 1260;
+    else if (hasScissors || out.isMutualScissors || out.p1DodgedScissors || out.p2DodgedScissors) resolveMs = 1480;
+    else if (out.isClash || hasUpper) resolveMs = 1240;
+    else if (hasHeavy || isHeavyTurn) resolveMs = 1120;
 
-    // 旁白文案組裝
+    // 旁白文案組裝（零 Emoji）
     const lines = [];
     if (out.isMutualScissors) {
       lines.push(D.say("mutualScissorsPinwheel", { p1: state.p1.name, p2: state.p2.name }));
@@ -1559,21 +1637,31 @@
 
     if (out.p1GuardCrackWarn) lines.push(D.say("guardCrackWarn", { def: state.p1.name }));
     if (out.p2GuardCrackWarn) lines.push(D.say("guardCrackWarn", { def: state.p2.name }));
-    if (out.p1GuardBroken && out.p1DmgTaken === 0) lines.push(`💥 ${state.p1.name} 連防 3 回合手軟破防，護盾當場爆碎！`);
-    if (out.p2GuardBroken && out.p2DmgTaken === 0) lines.push(`💥 ${state.p2.name} 連防 3 回合手軟破防，護盾當場爆碎！`);
+    if (out.p1GuardBroken && out.p1DmgTaken === 0) lines.push(`${state.p1.name} 連防 3 回合手軟破防，護盾爆碎！`);
+    if (out.p2GuardBroken && out.p2DmgTaken === 0) lines.push(`${state.p2.name} 連防 3 回合手軟破防，護盾爆碎！`);
 
-    // 專屬特效生成小工具
     const stageEl = $("boxing-stage");
     const floorY = stageEl ? stageEl.clientHeight - 24 : 300;
+    const renderRevealHeader = (subLine) => {
+      logMsg(
+        `<div class="action-reveal">${escHtml(state.p1.name)}［${a1.name}］ 對決 ${escHtml(state.p2.name)}［${a2.name}］</div>` +
+        `<div class="commentary-line">${escHtml(subLine || "出招！")}</div>`
+      );
+    };
     const renderTurnLog = () => {
       logMsg(
-        `<div class="action-reveal">${escHtml(state.p1.name)}［${a1.name}］ VS ${escHtml(state.p2.name)}［${a2.name}］</div>` +
+        `<div class="action-reveal">${escHtml(state.p1.name)}［${a1.name}］ 對決 ${escHtml(state.p2.name)}［${a2.name}］</div>` +
         `<div class="commentary-line">${escHtml(lines.join(" "))}</div>`
       );
     };
+    const syncDisplayedHpAndUi = () => {
+      displayedHp.p1 = state.p1.hp;
+      displayedHp.p2 = state.p2.hp;
+      updateUI();
+    };
 
     const spawnChargeFx = (side) => {
-      const c = getFighterCenter(side);
+      const c = side === 1 ? preCenter1 : preCenter2;
       for (let i = 0; i < 7; i++) {
         spawnProp("pebble", c.x + (Math.random() - 0.5) * 96, floorY - 4, {
           vx: (Math.random() - 0.5) * 28,
@@ -1600,7 +1688,7 @@
     };
 
     const spawnJabStreak = (side) => {
-      const c = getFighterCenter(side);
+      const c = side === 1 ? preCenter1 : preCenter2;
       const dir = side === 1 ? 1 : -1;
       spawnProp("jab_streak", c.x + dir * 34, c.y - 6, {
         vx: dir * 560,
@@ -1615,7 +1703,7 @@
     };
 
     const spawnHeavyArc = (side) => {
-      const c = getFighterCenter(side);
+      const c = side === 1 ? preCenter1 : preCenter2;
       const dir = side === 1 ? 1 : -1;
       spawnProp("heavy_arc", c.x + dir * 64, c.y - 8, {
         vx: dir * 65,
@@ -1631,7 +1719,7 @@
 
     const spawnImpactProps = (side, atk, isLethalHit, centerOverride) => {
       const victim = side === 1 ? state.p1 : state.p2;
-      const c = centerOverride || getFighterCenter(side);
+      const c = centerOverride || (side === 1 ? preCenter1 : preCenter2);
       const dir = side === 1 ? -1 : 1;
       if (atk.id === D.ACTIONS.UPPERCUT.id || atk.id === D.ACTIONS.SCISSORS.id || isLethalHit) {
         spawnProp("mouthguard", c.x, c.y, { vx: dir * 180, vy: -240, life: 1.8 });
@@ -1642,11 +1730,10 @@
       if (knockOffHeadwear(side)) {
         const hatName = D.HEADWEAR_MAP[victim.hatId]?.name || "頭飾";
         lines.push(D.say("hatKnockedOff", { def: victim.name, hat: hatName }));
-        renderTurnLog();
       }
     };
 
-    // ---------- 項目 6：奪命鉸剪腳絕殺 KO 專屬特寫演出（約 2.7s） ----------
+    // ---------- 奪命鉸剪腳絕殺 KO 專屬特寫演出（約 2.7s） ----------
     if (isScissorsFinisher) {
       const winnerSide = out.p2DmgTaken > 0 && state.p2.hp <= 0 ? 1 : 2;
       const victimSide = winnerSide === 1 ? 2 : 1;
@@ -1656,6 +1743,7 @@
       const crackEl = $("floor-crack-overlay");
       const finisherBanner = $("finisher-banner");
 
+      stopTurnTimer(true);
       setReadyBadge(1, "", false);
       setReadyBadge(2, "", false);
       F.setGuardVisual($("char-p1"), "none");
@@ -1663,35 +1751,24 @@
 
       if (stageEl) stageEl.classList.add("is-camera-zoom", victimSide === 1 ? "zoom-p1" : "zoom-p2");
       if (speedEl) speedEl.classList.add("is-active");
-      showCutIn("✂️ 絕殺！奪命鉸剪腳!!", 900);
+      showCutIn("絕殺！奪命鉸剪腳！", 900);
       A.playScissorsLaunch();
-      logMsg(
-        `<div class="action-reveal">${escHtml(state.p1.name)}［${a1.name}］ VS ${escHtml(state.p2.name)}［${a2.name}］</div>` +
-        `<div class="commentary-line">全場屏息！！奪命鉸剪腳絕殺出動——！！</div>`
-      );
+      renderRevealHeader("全場屏息，奪命鉸剪腳出手！");
 
-      // 320ms：攻擊方飛身鉸剪腳特寫啟動
       schedule(token, () => {
         setFighterPose(winnerSide, "anim-scissors-finisher", "attack");
         setFighterPose(victimSide, "anim-hurt", "hurt");
       }, 320);
 
-      // 830ms：半空雙腳夾頭 Hitstop 定格
       schedule(token, () => {
         spawnProp("clamp_ring", victimCenter.x, victimCenter.y - 18, {
-          vx: 0,
-          vy: 0,
-          gravity: 0,
-          vr: 240,
-          scale: 1.25,
-          bounce: false,
-          life: 0.45
+          vx: 0, vy: 0, gravity: 0, vr: 240, scale: 1.25, bounce: false, life: 0.45
         });
-        spawnBurst(victimSide, 6, "spark", "#fef08a");
+        spawnComicSfx(victimSide, "夾！", "sfx-clash", { anchor: victimCenter, dy: -46 });
+        spawnBurst(victimSide, 6, "spark", "#ffcc00");
         A.playScissorsClamp();
       }, 830);
 
-      // 1340ms：倒插插地爆裂衝擊波＋大震屏＋絕殺大字
       schedule(token, () => {
         enterDeadState(victimSide, "planted");
         if (crackEl) {
@@ -1700,36 +1777,31 @@
         }
         [-42, 0, 42].forEach((ox) => {
           spawnProp("smoke_puff", victimCenter.x + ox, floorY - 6, {
-            vx: ox * 1.9,
-            vy: -38 - Math.random() * 28,
-            gravity: -40,
-            vr: (Math.random() - 0.5) * 40,
-            scale: ox === 0 ? 1.35 : 0.95,
-            bounce: false,
-            life: 0.85
+            vx: ox * 1.9, vy: -38 - Math.random() * 28, gravity: -40, vr: (Math.random() - 0.5) * 40,
+            scale: ox === 0 ? 1.35 : 0.95, bounce: false, life: 0.85
           });
         });
-        spawnBurst(victimSide, 12, "spark", "#fef08a");
-        spawnBurst(victimSide, 8, "star", "#facc15");
+        spawnBurst(victimSide, 12, "spark", "#ffcc00");
+        spawnBurst(victimSide, 8, "star", "#ffcc00");
         spawnImpactProps(victimSide, D.ACTIONS.SCISSORS, true, victimCenter);
-        spawnFloatText(victimSide, `-${dmgVal} 絕殺!`, "crit");
+        spawnComicSfx(victimSide, "轟！", "sfx-slam", { anchor: victimCenter, dy: -36, withBurst: true, burstColor: "#ff6b00", burstScale: 1.25 });
+        spawnFloatText(victimSide, `-${dmgVal} 絕殺！`, "crit", { anchor: victimCenter, dy: -8 });
         triggerStageShake("mega");
+        triggerCrowdCheer(2200);
         if (finisherBanner) finisherBanner.classList.add("is-active");
         A.playScissorsSlam();
         A.playBell(3);
         A.playCrowd("cheer", 1.4);
         renderTurnLog();
-        updateUI();
+        syncDisplayedHpAndUi();
       }, 1340);
 
-      // 2050ms：拉返鏡頭，勝方慶祝，敗方維持倒插慘況唔會郁
       schedule(token, () => {
         if (stageEl) stageEl.classList.remove("is-camera-zoom", "zoom-p1", "zoom-p2");
         if (speedEl) speedEl.classList.remove("is-active");
         setFighterPose(winnerSide, "anim-win", "win");
       }, 2050);
 
-      // 2700ms：收走絕殺字樣並打開結算視窗（標記「鉸剪腳絕殺」）
       schedule(token, () => {
         if (finisherBanner) finisherBanner.classList.remove("is-active");
         setReadyBadge(1, "", false);
@@ -1748,233 +1820,219 @@
       return;
     }
 
-    // ---------- 一般與非絕殺大招演出 ----------
+    // ---------- 一般與非絕殺大招演出（先出招，命中幀先同步扣血＋表情＋旁白） ----------
     const playImpactFx = () => {
-      // 開牌即清走上一回合血條旁嘅「🔒 已鎖定」標籤
       setReadyBadge(1, "", false);
       setReadyBadge(2, "", false);
-      // 護盾狀態
-      F.setGuardVisual($("char-p1"), out.p1GuardBroken ? "broken" : out.p1GuardCrackWarn ? "cracked" : a1.id === D.ACTIONS.GUARD.id ? "normal" : "none");
-      F.setGuardVisual($("char-p2"), out.p2GuardBroken ? "broken" : out.p2GuardCrackWarn ? "cracked" : a2.id === D.ACTIONS.GUARD.id ? "normal" : "none");
+      renderRevealHeader("埋身過招！");
 
       if (out.isMutualScissors) {
         setFighterPose(1, "anim-pinwheel", "attack");
         setFighterPose(2, "anim-pinwheel", "attack");
-        spawnBurst(1, 10, "spark", "#fde047");
-        spawnBurst(2, 10, "spark", "#fde047");
-        spawnFloatText(1, "0 傷害!", "info");
-        spawnFloatText(2, "風火輪!", "crit");
-        triggerStageShake("heavy");
-        A.playPinwheel();
-      } else if (out.isClash) {
+        schedule(token, () => {
+          spawnBurst(1, 10, "spark", "#ffcc00");
+          spawnBurst(2, 10, "spark", "#ffcc00");
+          spawnComicSfx(1, "噹！", "sfx-clash", { anchor: { x: (preCenter1.x + preCenter2.x) / 2, y: preCenter1.y - 24 }, withBurst: true });
+          spawnFloatText(1, "0 傷害！", "info", { anchor: preCenter1 });
+          spawnFloatText(2, "風火輪！", "crit", { anchor: preCenter2 });
+          triggerStageShake("heavy");
+          triggerCrowdCheer(1300);
+          A.playPinwheel();
+          renderTurnLog();
+          syncDisplayedHpAndUi();
+        }, 160);
+        return;
+      }
+
+      if (out.isClash) {
         setFighterPose(1, animForAction(a1), "attack");
         setFighterPose(2, animForAction(a2), "attack");
         if (a1.id === D.ACTIONS.JAB.id) {
           spawnJabStreak(1);
           spawnJabStreak(2);
         }
-        if (a1.id === D.ACTIONS.HEAVY.id) {
-          schedule(token, () => {
+        const clashDelay = a1.id === D.ACTIONS.HEAVY.id ? 390 : a1.id === D.ACTIONS.UPPERCUT.id ? 220 : 120;
+        schedule(token, () => {
+          if (a1.id === D.ACTIONS.HEAVY.id) {
             spawnHeavyArc(1);
             spawnHeavyArc(2);
-            spawnBurst(1, 7, "spark", "#fbbf24");
-            spawnBurst(2, 7, "spark", "#fbbf24");
-            spawnFloatText(1, "CLASH!", "crit");
-            spawnFloatText(2, "抵消!", "crit");
-            triggerStageShake("heavy");
-            A.playClash();
-          }, 390);
-        } else {
-          spawnBurst(1, 7, "spark", "#fbbf24");
-          spawnBurst(2, 7, "spark", "#fbbf24");
-          spawnFloatText(1, "CLASH!", "crit");
-          spawnFloatText(2, "抵消!", "crit");
-          triggerStageShake("med");
+          }
+          spawnBurst(1, 7, "spark", "#ffcc00");
+          spawnBurst(2, 7, "spark", "#ffcc00");
+          spawnComicSfx(1, "噹！", "sfx-clash", { anchor: { x: (preCenter1.x + preCenter2.x) / 2, y: preCenter1.y - 18 }, withBurst: a1.id !== D.ACTIONS.JAB.id });
+          spawnFloatText(1, "互撞！", "crit", { anchor: preCenter1 });
+          spawnFloatText(2, "抵消！", "crit", { anchor: preCenter2 });
+          triggerStageShake(a1.id === D.ACTIONS.HEAVY.id ? "heavy" : "med");
+          if (a1.id !== D.ACTIONS.JAB.id) triggerCrowdCheer(800);
           A.playClash();
-        }
-      } else if (out.p1DodgedScissors) {
-        setFighterPose(1, "anim-duck", "win");
-        setFighterPose(2, "anim-whiff-pillar", "hurt");
-        spawnFloatText(1, "神閃避!", "heal");
-        spawnFloatText(2, "撞柱呀!!", "crit");
+          renderTurnLog();
+          syncDisplayedHpAndUi();
+        }, clashDelay);
+        return;
+      }
+
+      if (out.p1DodgedScissors || out.p2DodgedScissors) {
+        const dodger = out.p1DodgedScissors ? 1 : 2;
+        const whiffer = dodger === 1 ? 2 : 1;
+        setFighterPose(dodger, "anim-duck", "win");
+        setFighterPose(whiffer, "anim-whiff-pillar", "hurt");
+        spawnFloatText(dodger, "閃開！", "heal", { anchor: dodger === 1 ? preCenter1 : preCenter2 });
         schedule(token, () => {
-          flashPillar(1);
-          spawnBurst(1, 6, "star", "#facc15");
+          flashPillar(dodger);
+          spawnBurst(dodger, 6, "star", "#ffcc00");
+          spawnComicSfx(whiffer, "哐！", "sfx-bonk", { anchor: dodger === 1 ? preCenter1 : preCenter2, dy: -26, withBurst: true, burstColor: "#7cc4ff" });
+          spawnFloatText(whiffer, "撞柱！", "crit", { anchor: dodger === 1 ? preCenter1 : preCenter2, dy: 12 });
+          triggerCrowdCheer(1000);
+          A.playPillarBonk();
+          renderTurnLog();
+          syncDisplayedHpAndUi();
         }, 420);
-        A.playPillarBonk();
-      } else if (out.p2DodgedScissors) {
-        setFighterPose(2, "anim-duck", "win");
-        setFighterPose(1, "anim-whiff-pillar", "hurt");
-        spawnFloatText(2, "神閃避!", "heal");
-        spawnFloatText(1, "撞柱呀!!", "crit");
-        schedule(token, () => {
-          flashPillar(2);
-          spawnBurst(2, 6, "star", "#facc15");
-        }, 420);
-        A.playPillarBonk();
-      } else {
-        // 標準／混合招式動畫
-        const p1HitByHeavy = out.p1DmgTaken > 0 && a2.id === D.ACTIONS.HEAVY.id;
-        const p2HitByHeavy = out.p2DmgTaken > 0 && a1.id === D.ACTIONS.HEAVY.id;
-        const p1DeadNow = state.p1.hp <= 0;
-        const p2DeadNow = state.p2.hp <= 0;
+        return;
+      }
 
-        if (p1DeadNow && !p1HitByHeavy) {
-          enterDeadState(1, "fall");
-        } else if (!p1HitByHeavy) {
-          const p1Anim = out.p1DmgTaken > 0 ? (a2.knockdown ? "anim-fall" : "anim-hurt") : animForAction(a1);
-          const p1Expr = out.p1DmgTaken > 0 ? "hurt" : exprForAction(a1);
-          setFighterPose(1, p1Anim, p1Expr);
-        } else {
-          setFighterPose(1, animForAction(a1), exprForAction(a1));
+      // 標準／混合招式：先播放主動動作，再喺命中幀同步受擊／KO／扣血／旁白
+      setFighterPose(1, animForAction(a1), exprForAction(a1));
+      setFighterPose(2, animForAction(a2), exprForAction(a2));
+
+      if (a1.id === D.ACTIONS.JAB.id) spawnJabStreak(1);
+      if (a2.id === D.ACTIONS.JAB.id) spawnJabStreak(2);
+
+      // 彩蛋向量氣泡
+      if (a1.id === D.ACTIONS.CHARGE.id && a2.id === D.ACTIONS.CHARGE.id) {
+        spawnBubbleCallout(1, "bubble_ki", "齊齊谷氣");
+        spawnBubbleCallout(2, "bubble_ki", "齊齊谷氣");
+      } else if (a1.id === D.ACTIONS.GUARD.id && a2.id === D.ACTIONS.GUARD.id) {
+        spawnBubbleCallout(1, "bubble_turtle", "雙重龜縮");
+        spawnBubbleCallout(2, "bubble_turtle", "雙重龜縮");
+      } else if (a1.id === D.ACTIONS.DUCK.id && a2.id === D.ACTIONS.DUCK.id) {
+        spawnBubbleCallout(1, "bubble_what", "一齊蹲低？");
+        spawnBubbleCallout(2, "bubble_what", "一齊蹲低？");
+      }
+
+      // 護盾初步顯示（若即將破防，於命中幀爆碎）
+      F.setGuardVisual($("char-p1"), a1.id === D.ACTIONS.GUARD.id ? (out.p1GuardCrackWarn ? "cracked" : "normal") : "none");
+      F.setGuardVisual($("char-p2"), a2.id === D.ACTIONS.GUARD.id ? (out.p2GuardCrackWarn ? "cracked" : "normal") : "none");
+
+      // 集氣動畫特效立即啟動
+      if (a1.id === D.ACTIONS.CHARGE.id && !out.p1ChargeBroken) {
+        A.playCharge(state.p1.energy);
+        spawnChargeFx(1);
+      }
+      if (a2.id === D.ACTIONS.CHARGE.id && !out.p2ChargeBroken) {
+        A.playCharge(state.p2.energy);
+        spawnChargeFx(2);
+      }
+
+      const p1HitByHeavy = out.p1DmgTaken > 0 && a2.id === D.ACTIONS.HEAVY.id;
+      const p2HitByHeavy = out.p2DmgTaken > 0 && a1.id === D.ACTIONS.HEAVY.id;
+      const p1HitByUpper = out.p1DmgTaken > 0 && a2.id === D.ACTIONS.UPPERCUT.id;
+      const p2HitByUpper = out.p2DmgTaken > 0 && a1.id === D.ACTIONS.UPPERCUT.id;
+      const heavyBlock = (out.p1Defended && a2.id === D.ACTIONS.HEAVY.id) || (out.p2Defended && a1.id === D.ACTIONS.HEAVY.id);
+
+      const impactDelay = (p1HitByHeavy || p2HitByHeavy || heavyBlock) ? 390 : (p1HitByUpper || p2HitByUpper) ? 240 : 120;
+
+      schedule(token, () => {
+        if (out.p1GuardBroken) F.setGuardVisual($("char-p1"), "broken");
+        if (out.p2GuardBroken) F.setGuardVisual($("char-p2"), "broken");
+        if (out.p1GuardBroken || out.p2GuardBroken) {
+          A.playGuardBreak();
+          triggerCrowdCheer(950);
         }
 
-        if (p2DeadNow && !p2HitByHeavy) {
-          enterDeadState(2, "fall");
-        } else if (!p2HitByHeavy) {
-          const p2Anim = out.p2DmgTaken > 0 ? (a1.knockdown ? "anim-fall" : "anim-hurt") : animForAction(a2);
-          const p2Expr = out.p2DmgTaken > 0 ? "hurt" : exprForAction(a2);
-          setFighterPose(2, p2Anim, p2Expr);
-        } else {
-          setFighterPose(2, animForAction(a2), exprForAction(a2));
-        }
+        // 套用受擊／擊倒／永久死亡表情與動作
+        if (state.p1.hp <= 0) enterDeadState(1, "fall");
+        else if (out.p1DmgTaken > 0) setFighterPose(1, a2.knockdown ? "anim-fall" : "anim-hurt", "hurt");
 
-        // 刺拳：極速破空線
-        if (a1.id === D.ACTIONS.JAB.id && !(out.p1DmgTaken > 0 && !p1HitByHeavy)) spawnJabStreak(1);
-        if (a2.id === D.ACTIONS.JAB.id && !(out.p2DmgTaken > 0 && !p2HitByHeavy)) spawnJabStreak(2);
+        if (state.p2.hp <= 0) enterDeadState(2, "fall");
+        else if (out.p2DmgTaken > 0) setFighterPose(2, a1.knockdown ? "anim-fall" : "anim-hurt", "hurt");
 
-        // 彩蛋氣泡
-        if (a1.id === D.ACTIONS.CHARGE.id && a2.id === D.ACTIONS.CHARGE.id) {
-          spawnBubbleEmoji(1, "⚡");
-          spawnBubbleEmoji(2, "⚡");
-        } else if (a1.id === D.ACTIONS.GUARD.id && a2.id === D.ACTIONS.GUARD.id) {
-          spawnBubbleEmoji(1, "🐢");
-          spawnBubbleEmoji(2, "🐢");
-        } else if (a1.id === D.ACTIONS.DUCK.id && a2.id === D.ACTIONS.DUCK.id) {
-          spawnBubbleEmoji(1, "❓");
-          spawnBubbleEmoji(2, "❓");
-        }
-
-        // 龍珠風格集氣：氣流＋碎石光點＋微震屏＋嗡嗡升音
+        // 刺拳打中集氣對手時，確保「-15」同「+1 氣」兩個飄浮字同時並錯開顯示！
         if (a1.id === D.ACTIONS.CHARGE.id && !out.p1ChargeBroken) {
-          A.playCharge(state.p1.energy);
-          spawnChargeFx(1);
-          spawnFloatText(1, "+1 氣", "heal", out.p1DmgTaken > 0 ? { dx: -32, dy: -22, delay: 180 } : undefined);
+          spawnFloatText(
+            1,
+            "+1 氣",
+            "heal",
+            out.p1DmgTaken > 0 ? { dx: -44, dy: -26, delay: 180, anchor: preCenter1 } : { anchor: preCenter1 }
+          );
         }
         if (a2.id === D.ACTIONS.CHARGE.id && !out.p2ChargeBroken) {
-          A.playCharge(state.p2.energy);
-          spawnChargeFx(2);
-          spawnFloatText(2, "+1 氣", "heal", out.p2DmgTaken > 0 ? { dx: 32, dy: -22, delay: 180 } : undefined);
+          spawnFloatText(
+            2,
+            "+1 氣",
+            "heal",
+            out.p2DmgTaken > 0 ? { dx: 44, dy: -26, delay: 180, anchor: preCenter2 } : { anchor: preCenter2 }
+          );
         }
 
-        if (out.p1GuardBroken || out.p2GuardBroken) A.playGuardBreak();
-
         [
-          { side: 1, atkSide: 2, dmg: out.p1DmgTaken, atk: a2, myAct: a1, myG: out.p1GuardStreak, broke: out.p1GuardBroken, defended: out.p1Defended, chargeBroken: out.p1ChargeBroken, keptCharge: out.p1ChargeKeptOnJab },
-          { side: 2, atkSide: 1, dmg: out.p2DmgTaken, atk: a1, myAct: a2, myG: out.p2GuardStreak, broke: out.p2GuardBroken, defended: out.p2Defended, chargeBroken: out.p2ChargeBroken, keptCharge: out.p2ChargeKeptOnJab }
+          { side: 1, atkSide: 2, dmg: out.p1DmgTaken, atk: a2, myAct: a1, myG: out.p1GuardStreak, broke: out.p1GuardBroken, defended: out.p1Defended, chargeBroken: out.p1ChargeBroken, keptCharge: out.p1ChargeKeptOnJab, anchor: preCenter1 },
+          { side: 2, atkSide: 1, dmg: out.p2DmgTaken, atk: a1, myAct: a2, myG: out.p2GuardStreak, broke: out.p2GuardBroken, defended: out.p2Defended, chargeBroken: out.p2ChargeBroken, keptCharge: out.p2ChargeKeptOnJab, anchor: preCenter2 }
         ].forEach((r) => {
           if (r.dmg > 0) {
             const isCrit = r.atk.id === D.ACTIONS.UPPERCUT.id || r.atk.id === D.ACTIONS.SCISSORS.id || r.broke;
-            const dmgOpts = r.keptCharge ? { dx: r.side === 1 ? 26 : -26, dy: 6 } : undefined;
+            const dmgOpts = r.keptCharge
+              ? { dx: r.side === 1 ? 42 : -42, dy: 10, anchor: r.anchor }
+              : { anchor: r.anchor };
             const isLethal = (r.side === 1 ? state.p1.hp : state.p2.hp) <= 0;
 
+            spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防！" : ""}`, isCrit ? "crit" : "dmg", dmgOpts);
+            if (r.chargeBroken) {
+              spawnFloatText(r.side, "斷氣！", "info", { dx: r.side === 1 ? -40 : 40, dy: -28, delay: 180, anchor: r.anchor });
+            }
+
+            if (r.broke) {
+              spawnComicSfx(r.side, "破！", "sfx-break", { anchor: r.anchor, dy: -36, withBurst: true, burstColor: "#ff4747" });
+            }
+
             if (r.atk.id === D.ACTIONS.HEAVY.id) {
-              // 重拳：對齊 0.92s 蓄力擺拳最高潮（~390ms）先爆閃、重震、打擊聲與受擊
-              schedule(token, () => {
-                spawnHeavyArc(r.atkSide);
-                spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, isCrit ? "crit" : "dmg", dmgOpts);
-                if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info", { dx: r.side === 1 ? -28 : 28, dy: -26, delay: 180 });
-                spawnBurst(r.side, 6, "spark", "#fb923c");
-                spawnBurst(r.side, 5, "sweat", "#38bdf8");
-                A.playHeavy();
-                triggerStageShake("heavy");
-                if (isLethal) enterDeadState(r.side, "fall");
-                else setFighterPose(r.side, "anim-fall", "hurt");
-                spawnImpactProps(r.side, r.atk, isLethal);
-              }, 390);
+              spawnHeavyArc(r.atkSide);
+              if (!r.broke) spawnComicSfx(r.side, "咚！", "sfx-heavy", { anchor: r.anchor, dy: -32, withBurst: true, burstColor: "#ff6b00" });
+              spawnBurst(r.side, 6, "spark", "#ff6b00");
+              spawnBurst(r.side, 5, "sweat", "#4fc3f7");
+              A.playHeavy();
+              triggerStageShake("heavy");
+              triggerCrowdCheer(900);
+              spawnImpactProps(r.side, r.atk, isLethal, r.anchor);
+            } else if (r.atk.id === D.ACTIONS.UPPERCUT.id) {
+              if (!r.broke) spawnComicSfx(r.side, "轟！", "sfx-upper", { anchor: r.anchor, dy: -38, withBurst: true, burstColor: "#ffcc00", burstScale: 1.15 });
+              spawnBurst(r.side, 8, "star", "#ffcc00");
+              A.playUppercut();
+              triggerStageShake("heavy");
+              triggerCrowdCheer(1100);
+              A.playCrowd("cheer", 0.9);
+              spawnImpactProps(r.side, r.atk, isLethal, r.anchor);
             } else if (r.atk.id === D.ACTIONS.SCISSORS.id) {
-              // 非絕殺鉸剪腳：飛身夾頭定格 → 半空翻摔爆塵煙
-              spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, "crit", dmgOpts);
-              const vc = getFighterCenter(r.side);
-              schedule(token, () => {
-                spawnProp("clamp_ring", vc.x, vc.y - 16, {
-                  vx: 0,
-                  vy: 0,
-                  gravity: 0,
-                  vr: 220,
-                  scale: 1.15,
-                  bounce: false,
-                  life: 0.38
-                });
-                spawnBurst(r.side, 6, "spark", "#fde047");
-                A.playScissorsClamp();
-              }, 380);
-              schedule(token, () => {
-                [-32, 32].forEach((ox) => {
-                  spawnProp("smoke_puff", vc.x + ox, floorY - 6, {
-                    vx: ox * 1.4,
-                    vy: -32,
-                    gravity: -35,
-                    vr: 0,
-                    scale: 0.9,
-                    bounce: false,
-                    life: 0.7
-                  });
-                });
-                spawnBurst(r.side, 8, "star", "#facc15");
-                A.playScissorsSlam();
-                A.playCrowd("cheer", 1.1);
-                triggerStageShake("heavy");
-              }, 760);
-              if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info", { dx: r.side === 1 ? -28 : 28, dy: -26, delay: 180 });
-              spawnImpactProps(r.side, r.atk, isLethal);
+              spawnComicSfx(r.side, "轟！", "sfx-slam", { anchor: r.anchor, dy: -34, withBurst: true, burstColor: "#ff6b00" });
+              spawnBurst(r.side, 8, "star", "#ffcc00");
+              A.playScissorsSlam();
+              triggerStageShake("heavy");
+              triggerCrowdCheer(1200);
+              spawnImpactProps(r.side, r.atk, isLethal, r.anchor);
             } else {
-              spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, isCrit ? "crit" : "dmg", dmgOpts);
-              if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info", { dx: r.side === 1 ? -28 : 28, dy: -26, delay: 180 });
-              spawnBurst(r.side, isCrit ? 8 : 4, r.atk.knockdown ? "star" : "sweat", isCrit ? "#facc15" : "#38bdf8");
-
-              if (r.atk.id === D.ACTIONS.UPPERCUT.id) {
-                A.playUppercut();
-                triggerStageShake("heavy");
-                A.playCrowd("cheer", 0.9);
-              } else {
-                A.playJab();
-              }
-
-              if (r.atk.knockdown || isLethal) {
-                spawnImpactProps(r.side, r.atk, isLethal);
-              }
+              if (!r.broke) spawnComicSfx(r.side, "啪！", "sfx-jab", { anchor: r.anchor, dy: -40 });
+              spawnBurst(r.side, 4, "sweat", "#4fc3f7");
+              A.playJab();
+              if (isLethal) spawnImpactProps(r.side, r.atk, true, r.anchor);
             }
           } else if (r.defended && r.atk.type === "attack") {
-            if (r.atk.id === D.ACTIONS.HEAVY.id) {
-              schedule(token, () => {
-                spawnHeavyArc(r.atkSide);
-                spawnFloatText(r.side, "BLOCK!", "info");
-                if (r.myAct.id === D.ACTIONS.GUARD.id) A.playGuard(r.myG);
-                else A.playDodge();
-              }, 390);
-            } else {
-              spawnFloatText(r.side, "BLOCK!", "info");
-              if (r.myAct.id === D.ACTIONS.GUARD.id) A.playGuard(r.myG);
-              else A.playDodge();
-            }
+            if (r.atk.id === D.ACTIONS.HEAVY.id) spawnHeavyArc(r.atkSide);
+            const label = r.myAct.id === D.ACTIONS.GUARD.id ? "擋住！" : r.myAct.id === D.ACTIONS.DUCK.id ? "閃開！" : "壓制！";
+            spawnFloatText(r.side, label, "info", { anchor: r.anchor });
+            if (r.myAct.id === D.ACTIONS.GUARD.id) A.playGuard(r.myG);
+            else A.playDodge();
           }
         });
-      }
 
-      // 更新低血量視覺狀態（純視覺）
-      F.setLowHp($("char-p1"), state.p1.hp > 0 && state.p1.hp <= D.LOW_HP_THRESHOLD);
-      F.setLowHp($("char-p2"), state.p2.hp > 0 && state.p2.hp <= D.LOW_HP_THRESHOLD);
-
-      // 更新旁白與 HUD
-      renderTurnLog();
-      updateUI();
+        F.setLowHp($("char-p1"), state.p1.hp > 0 && state.p1.hp <= D.LOW_HP_THRESHOLD);
+        F.setLowHp($("char-p2"), state.p2.hp > 0 && state.p2.hp <= D.LOW_HP_THRESHOLD);
+        renderTurnLog();
+        syncDisplayedHpAndUi();
+      }, impactDelay);
     };
 
-    // 奪命鉸剪腳（非絕殺）專屬暗屏聚光特寫（170ms 前導）
     if (hasScissors) {
       A.playScissorsLaunch();
-      showCutIn(out.isMutualScissors ? "🌪️ 雙鉸剪腳・風火輪!!" : "✂️ 奪命鉸剪腳!!", 540);
+      showCutIn(out.isMutualScissors ? "雙鉸剪腳・風火輪！" : "奪命鉸剪腳！", 540);
       schedule(token, playImpactFx, 170);
     } else {
       playImpactFx();
@@ -2002,7 +2060,7 @@
       state.round += 1;
       state.isResolving = false;
       updateUI();
-      logMsg(`<div class="action-reveal">準備回合 ${state.round}</div><div class="commentary-line">揀招啦！睇下今轉邊個睇穿邊個！</div>`);
+      logMsg(`<div class="action-reveal">準備回合 ${state.round}</div><div class="commentary-line">揀招啦，睇邊個估中對方。</div>`);
       startTurnTimer();
     }, resolveMs);
   }
@@ -2054,7 +2112,10 @@
     const options = opts || {};
     const isScissorsFinisher = Boolean(options.isScissorsFinisher);
     state.isGameOver = true;
-    stopTurnTimer();
+    stopTurnTimer(true);
+    displayedHp.p1 = state.p1.hp;
+    displayedHp.p2 = state.p2.hp;
+    updateUI();
     updateMoveButtonStates();
     if (!isScissorsFinisher) A.playKO();
 
@@ -2101,23 +2162,33 @@
     const winnerName = winnerSide === 1 ? state.p1.name : state.p2.name;
     const loserName = winnerSide === 1 ? state.p2.name : state.p1.name;
 
-    // 單人模式統一顯示玩家本人戰績與稱號，避免「傷害係 AI、連勝係玩家」
+    // 單人模式統一顯示玩家本人戰績與稱號
     const isAiMode = state.mode === "ai";
+    const playerLostToAi = isAiMode && winnerSide === 2;
     const cardTitleObj = isAiMode ? p1TitleObj : (winnerSide === 2 ? p2TitleObj : p1TitleObj);
     const cardStats = isAiMode ? state.p1.stats : (winnerSide === 2 ? state.p2.stats : state.p1.stats);
     const cardStreak = isAiMode ? streaks.p1Streak : (winnerSide === 2 ? streaks.p2Streak : streaks.p1Streak);
 
     logMsg(
       isDraw
-        ? `<div class="action-reveal">🤝 不分勝負！</div><div class="commentary-line">${escHtml(D.say("drawKo", { p1: state.p1.name, p2: state.p2.name }))}</div>`
-        : `<div class="action-reveal">🏆 ${escHtml(winnerName)} 勝利！</div><div class="commentary-line">${escHtml(D.say("winKo", { winner: winnerName, loser: loserName }) + towelMsg)}</div>`
+        ? `<div class="action-reveal">不分勝負・和局</div><div class="commentary-line">${escHtml(D.say("drawKo", { p1: state.p1.name, p2: state.p2.name }))}</div>`
+        : `<div class="action-reveal">${escHtml(winnerName)} 勝出</div><div class="commentary-line">${escHtml(D.say("winKo", { winner: winnerName, loser: loserName }) + towelMsg)}</div>`
     );
 
     const goFinisherBadge = $("go-finisher-badge");
     if (goFinisherBadge) goFinisherBadge.classList.toggle("hidden", !isScissorsFinisher);
 
-    $("go-win-text").textContent = isDraw ? "🤝 不分勝負！" : `🥊 ${winnerName} 勝利！🎉`;
-    $("go-title-main").textContent = `🏷️ ${cardTitleObj.title}`;
+    const goWinText = $("go-win-text");
+    goWinText.classList.toggle("is-defeat", playerLostToAi);
+    if (isDraw) {
+      goWinText.textContent = "雙雙瞓低・和局！";
+    } else if (playerLostToAi) {
+      goWinText.textContent = `敗陣！${winnerName} 贏咗你`;
+    } else {
+      goWinText.textContent = `${winnerName} 勝利！`;
+    }
+
+    $("go-title-main").textContent = cardTitleObj.title;
     $("go-title-sub").textContent = isAiMode
       ? `${state.p1.name} · ${cardTitleObj.subtitle}`
       : cardTitleObj.subtitle;
@@ -2128,7 +2199,7 @@
           { l: "你的目前連勝", v: `${cardStreak} 連勝` },
           { l: "本局回合數", v: `${state.round} 回合` },
           { l: "你的讀心成功", v: `${cardStats.mindReadHits} 次` },
-          { l: "你閃避鉸剪腳", v: `${cardStats.scissorsDodged} 次` },
+          { l: "你的閃避鉸剪腳", v: `${cardStats.scissorsDodged} 次` },
           { l: "你的總集氣", v: `${cardStats.charges} 次` },
           { l: "你的總傷害", v: `${cardStats.dmgDealt} HP` }
         ]
@@ -2156,7 +2227,7 @@
     lastShareText = D.buildShareText({
       mode: state.mode,
       aiName: isAiMode ? state.p2.name : "",
-      playerLost: isAiMode && winnerSide === 2,
+      playerLost: playerLostToAi,
       isDraw,
       p1Name: state.p1.name,
       p2Name: state.p2.name,
@@ -2178,7 +2249,7 @@
     const toast = $("share-toast");
     const onDone = () => {
       A.playLock();
-      toast.textContent = "✅ 已複製戰績文字，快啲貼落 WhatsApp 串朋友啦！";
+      toast.textContent = "已複製戰績文字，快啲貼出去串朋友啦。";
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(lastShareText).then(onDone).catch(() => fallbackCopy(lastShareText, onDone));
@@ -2215,16 +2286,33 @@
     }
   }
 
-  function updateHpBar(barId, textId, hp, compact) {
-    const pct = (Math.max(0, hp) / D.MAX_HP) * 100;
+  function updateHpBar(barId, trailId, textId, hp, instant) {
+    const clamped = Math.max(0, hp);
+    const pct = (clamped / D.MAX_HP) * 100;
     const bar = $(barId);
+    const trail = $(trailId);
     const txt = $(textId);
+    const color = pct > 50 ? "#1db954" : pct > 30 ? "#ffcc00" : "#e12d2d";
+
     if (bar) {
+      if (instant) bar.classList.add("no-transition");
       bar.style.width = `${pct}%`;
-      bar.style.backgroundColor = pct > 50 ? "#22c55e" : pct > 30 ? "#facc15" : "#ef4444";
+      bar.style.backgroundColor = color;
+      if (instant) {
+        void bar.offsetWidth;
+        bar.classList.remove("no-transition");
+      }
+    }
+    if (trail) {
+      if (instant) trail.classList.add("no-transition");
+      trail.style.width = `${pct}%`;
+      if (instant) {
+        void trail.offsetWidth;
+        trail.classList.remove("no-transition");
+      }
     }
     if (txt) {
-      txt.textContent = compact ? `${hp}/${D.MAX_HP}` : `${hp}/${D.MAX_HP}`;
+      txt.textContent = `${clamped}/${D.MAX_HP}HP`;
     }
   }
 
@@ -2253,23 +2341,27 @@
     });
   }
 
-  function updateUI() {
+  function updateUI(instant) {
     $("round-display").textContent = `R${state.round}`;
-    updateHpBar("p1-hp-bar", "p1-hp-text", state.p1.hp);
-    updateHpBar("p2-hp-bar", "p2-hp-text", state.p2.hp);
-    updateHpBar("p1-dock-hp-bar", "p1-dock-hp-text", state.p1.hp, true);
-    updateHpBar("p2-dock-hp-bar", "p2-dock-hp-text", state.p2.hp, true);
+    if (state.isGameOver || state.p1.hp <= 0 || state.p2.hp <= 0) {
+      stopTurnTimer(true);
+    }
+
+    updateHpBar("p1-hp-bar", "p1-hp-trail", "p1-hp-text", displayedHp.p1, instant);
+    updateHpBar("p2-hp-bar", "p2-hp-trail", "p2-hp-text", displayedHp.p2, instant);
+    updateHpBar("p1-dock-hp-bar", "p1-dock-hp-trail", "p1-dock-hp-text", displayedHp.p1, instant);
+    updateHpBar("p2-dock-hp-bar", "p2-dock-hp-trail", "p2-dock-hp-text", displayedHp.p2, instant);
 
     renderEnergyInto("p1-energy", state.p1.energy);
     renderEnergyInto("p2-energy", state.p2.energy);
     renderEnergyInto("p1-dock-energy", state.p1.energy);
     renderEnergyInto("p2-dock-energy", state.p2.energy);
 
-    $("p1-stats-card").classList.toggle("is-low-hp", state.p1.hp > 0 && state.p1.hp <= D.LOW_HP_THRESHOLD);
-    $("p2-stats-card").classList.toggle("is-low-hp", state.p2.hp > 0 && state.p2.hp <= D.LOW_HP_THRESHOLD);
+    $("p1-stats-card").classList.toggle("is-low-hp", displayedHp.p1 > 0 && displayedHp.p1 <= D.LOW_HP_THRESHOLD);
+    $("p2-stats-card").classList.toggle("is-low-hp", displayedHp.p2 > 0 && displayedHp.p2 <= D.LOW_HP_THRESHOLD);
 
-    $("p1-guard-warn").textContent = state.p1.guardStreak === 2 ? "⚠️ 護盾裂紋" : state.p1.guardStreak >= 3 ? "💥 已破防" : "";
-    $("p2-guard-warn").textContent = state.p2.guardStreak === 2 ? "⚠️ 護盾裂紋" : state.p2.guardStreak >= 3 ? "💥 已破防" : "";
+    $("p1-guard-warn").textContent = state.p1.guardStreak === 2 ? "護盾有裂紋" : state.p1.guardStreak >= 3 ? "已破防" : "";
+    $("p2-guard-warn").textContent = state.p2.guardStreak === 2 ? "護盾有裂紋" : state.p2.guardStreak >= 3 ? "已破防" : "";
 
     updateMoveButtonStates();
   }
@@ -2415,16 +2507,25 @@
     }
   }
 
+  function setFormulaPopoverOpen(open) {
+    const pop = $("lb-formula-popover");
+    const btn = $("btn-lb-formula");
+    if (pop) pop.classList.toggle("hidden", !open);
+    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+
   function openLeaderboard(mode) {
     currentLbTab = mode === "ai" ? "ai" : "pvp";
     expandedFoeRow = null;
     expandedTitlesSet = new Set();
+    setFormulaPopoverOpen(false);
     lockAdminMode();
     renderLeaderboard();
     showOverlay("leaderboard-modal");
   }
 
   function closeLeaderboard() {
+    setFormulaPopoverOpen(false);
     lockAdminMode();
     hideOverlay("leaderboard-modal");
   }
@@ -2441,22 +2542,32 @@
       adminBar.setAttribute("aria-hidden", isAdminUnlocked ? "false" : "true");
     }
 
+    const isAiTab = currentLbTab === "ai";
+    const foeColLabel = isAiTab ? "擊敗 AI" : "擊敗對手";
+    const foeDetailLabel = isAiTab ? "曾擊敗 AI：" : "曾擊敗對手：";
+
     const rows = getRankedLeaderboard(currentLbTab);
     const wrap = $("lb-content");
     const colCount = isAdminUnlocked ? 8 : 7;
 
     if (rows.length === 0) {
-      wrap.innerHTML = `<div class="lb-empty">${currentLbTab === "pvp" ? "暫時未有真人 PK 紀錄，快啲叫朋友嚟挑機！" : "暫時未有挑戰 AI 紀錄，快啲去搵屋邨阿伯熱身！"}</div>`;
+      wrap.innerHTML = `<div class="lb-empty">${isAiTab ? "暫時未有挑戰 AI 紀錄，去搵屋邨阿伯試吓身手。" : "暫時未有真人 PK 紀錄，叫朋友一齊開打。"}</div>`;
       return;
     }
 
     const bodyRows = rows.map((r, i) => {
-      const rankBadge = i === 0 ? "🥇 #1" : i === 1 ? "🥈 #2" : i === 2 ? "🥉 #3" : `#${i + 1}`;
+      // 0 勝絕不派發金／銀／銅牌
+      let rankHtml;
+      if (r.wins > 0 && i < 3) {
+        rankHtml = `<span class="lb-rank-inner">${F.getUiIconSvg(`medal-${i + 1}`)}<span>#${i + 1}</span></span>`;
+      } else {
+        rankHtml = `<span class="lb-rank-num${r.wins === 0 ? " is-muted" : ""}">#${i + 1}</span>`;
+      }
+
       const foeCount = r.defeatedOpponents.length;
-      const foeList = foeCount > 0 ? r.defeatedOpponents.join("、") : "暫未擊敗任何對手";
+      const foeList = foeCount > 0 ? r.defeatedOpponents.join("、") : (isAiTab ? "暫未擊敗任何 AI" : "暫未擊敗任何對手");
       const isExpanded = expandedFoeRow === r.name;
 
-      // 稱號疊加累積顯示（最多先露 3 個，多於 3 個加 +N 展開掣）
       const allTitles = Array.isArray(r.titles) && r.titles.length > 0 ? r.titles : [r.latestTitle || "新紮拳手"];
       const titlesExpanded = expandedTitlesSet.has(r.name);
       const visibleTitles = titlesExpanded ? allTitles : allTitles.slice(0, 3);
@@ -2475,7 +2586,7 @@
 
       return `
         <tr>
-          <td class="lb-rank">${rankBadge}</td>
+          <td class="lb-rank">${rankHtml}</td>
           <td class="lb-name">${escHtml(r.name)}</td>
           <td>${r.wins}勝 / ${r.losses}負${r.draws > 0 ? ` / ${r.draws}和` : ""}</td>
           <td>${r.winRatePct}%</td>
@@ -2488,7 +2599,7 @@
           <td><div class="lb-titles-wrap">${titleBadgesHtml}${moreBtnHtml}</div></td>
           ${adminCellHtml}
         </tr>
-        ${isExpanded ? `<tr class="lb-foe-detail"><td colspan="${colCount}"><b>曾擊敗對手：</b>${escHtml(foeList)}</td></tr>` : ""}
+        ${isExpanded ? `<tr class="lb-foe-detail"><td colspan="${colCount}"><b>${foeDetailLabel}</b>${escHtml(foeList)}</td></tr>` : ""}
       `;
     }).join("");
 
@@ -2500,7 +2611,7 @@
             <th>玩家</th>
             <th>戰績</th>
             <th>勝率</th>
-            <th>擊敗對手</th>
+            <th>${foeColLabel}</th>
             <th>最高連勝</th>
             <th>獲得稱號</th>
             ${isAdminUnlocked ? "<th>管理</th>" : ""}
@@ -2567,6 +2678,17 @@
     $("btn-open-leaderboard").addEventListener("click", () => { A.unlock(); A.playClick(); openLeaderboard(currentLbTab); });
     $("btn-open-instructions").addEventListener("click", () => { A.unlock(); A.playClick(); showOverlay("instructions"); });
 
+    // AI 對手卡片事件委派（確保點擊文字／頭像／空白位皆可選中）
+    $("ai-persona-grid").addEventListener("click", (e) => {
+      const card = e.target.closest(".ai-card[data-ai-id]");
+      if (!card) return;
+      const aiId = card.getAttribute("data-ai-id");
+      if (!aiId || !D.AI_PERSONA_MAP[aiId]) return;
+      A.playClick();
+      setupDraft.aiId = aiId;
+      renderAiCards();
+    });
+
     // 關閉彈窗按鈕（關閉龍虎榜時自動重新鎖定管理員模式）
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -2577,7 +2699,21 @@
       });
     });
 
-    // 隱藏管理員後門：3 秒內連續點擊「🏆 龍虎榜」標題 5 次
+    // 龍虎榜排序公式 ? 提示框切換
+    $("btn-lb-formula").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const pop = $("lb-formula-popover");
+      const isHidden = pop ? pop.classList.contains("hidden") : true;
+      setFormulaPopoverOpen(isHidden);
+    });
+    document.addEventListener("click", (e) => {
+      const pop = $("lb-formula-popover");
+      if (!pop || pop.classList.contains("hidden")) return;
+      if (e.target.closest(".lb-formula-wrap")) return;
+      setFormulaPopoverOpen(false);
+    });
+
+    // 隱藏管理員後門：3 秒內連續點擊「龍虎榜」標題 5 次
     $("lb-title").addEventListener("click", () => {
       if (isAdminUnlocked) return;
       const now = Date.now();
@@ -2643,7 +2779,7 @@
     $("lb-tab-ai").addEventListener("click", () => { currentLbTab = "ai"; expandedFoeRow = null; clearAdminConfirm(); renderLeaderboard(); });
 
     $("btn-clear-lb-tab").addEventListener("click", () => {
-      const label = currentLbTab === "pvp" ? "👥 真人 PK 榜" : "🤖 挑戰 AI 榜";
+      const label = currentLbTab === "pvp" ? "真人 PK 榜" : "挑戰 AI 榜";
       requestAdminConfirm(`二次確認：清除「${label}」所有紀錄後無法復原，確定繼續？`, () => {
         clearLeaderboardTab(currentLbTab);
         expandedFoeRow = null;
@@ -2705,8 +2841,10 @@
 
   function init() {
     syncAudioButtons();
+    mountCrowdSvgs();
     mountMenuFighters();
     buildMoveButtons();
+    buildInstructionsMoves();
     bindEvents();
   }
 
