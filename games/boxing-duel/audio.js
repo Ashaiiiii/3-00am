@@ -157,25 +157,67 @@
   function playCharge(level = 1) {
     const ac = canPlay();
     if (!ac) return;
-    const base = 180 + Math.min(5, Math.max(1, level)) * 55;
-    tone(ac, { type: "sine", freq: base, endFreq: base * 1.9, dur: 0.28, gain: 0.11, attack: 0.03 });
-    tone(ac, { type: "triangle", freq: base * 1.5, endFreq: base * 2.4, dur: 0.24, gain: 0.07, delay: 0.04 });
-    noiseBurst(ac, { filterType: "bandpass", freq: 600, endFreq: 1800, q: 2, dur: 0.25, gain: 0.06 });
+    const now = ac.currentTime;
+    const boost = Math.min(5, Math.max(1, level));
+    const startF = 66 + boost * 10;
+    const endF = 148 + boost * 28;
+
+    // 龍珠風格低沉「嗡嗡嗡」震動蓄力音（帶 LFO 抖動拉高音調）
+    const osc = ac.createOscillator();
+    const lfo = ac.createOscillator();
+    const lfoGain = ac.createGain();
+    const gain = ac.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(startF, now);
+    osc.frequency.exponentialRampToValueAtTime(endF, now + 0.56);
+
+    const filter = ac.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(360, now);
+    filter.frequency.exponentialRampToValueAtTime(1450, now + 0.56);
+
+    lfo.type = "sine";
+    lfo.frequency.setValueAtTime(18, now);
+    lfo.frequency.linearRampToValueAtTime(34, now + 0.56);
+    lfoGain.gain.setValueAtTime(0.055, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.15, now + 0.05);
+    gain.gain.setValueAtTime(0.14, now + 0.42);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.62);
+
+    lfo.connect(lfoGain);
+    lfoGain.connect(gain.gain);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    lfo.start(now);
+    osc.stop(now + 0.64);
+    lfo.stop(now + 0.64);
+
+    // 竄升烈焰氣流聲
+    tone(ac, { type: "triangle", freq: 180 + boost * 35, endFreq: 480 + boost * 75, dur: 0.52, gain: 0.09, attack: 0.04 });
+    noiseBurst(ac, { filterType: "bandpass", freq: 320, endFreq: 2400, q: 1.8, dur: 0.52, gain: 0.12, attack: 0.04 });
   }
 
   function playJab() {
     const ac = canPlay();
     if (!ac) return;
-    noiseBurst(ac, { filterType: "bandpass", freq: 1800, endFreq: 550, q: 1.4, dur: 0.09, gain: 0.26 });
-    tone(ac, { type: "triangle", freq: 240, endFreq: 85, dur: 0.09, gain: 0.22 });
+    // 清脆短促「啪！」（快、直、俐落）
+    noiseBurst(ac, { filterType: "highpass", freq: 1700, endFreq: 950, q: 1.2, dur: 0.06, gain: 0.25, attack: 0.002 });
+    tone(ac, { type: "triangle", freq: 340, endFreq: 130, dur: 0.065, gain: 0.22, attack: 0.002 });
   }
 
   function playHeavy() {
     const ac = canPlay();
     if (!ac) return;
-    tone(ac, { type: "sine", freq: 150, endFreq: 42, dur: 0.26, gain: 0.36 });
-    noiseBurst(ac, { filterType: "lowpass", freq: 1200, endFreq: 220, q: 0.8, dur: 0.18, gain: 0.3 });
-    noiseBurst(ac, { filterType: "highpass", freq: 2200, dur: 0.05, gain: 0.12 });
+    // 厚重揮拳破風＋低沉破壞「砰！！」
+    noiseBurst(ac, { filterType: "bandpass", freq: 420, endFreq: 1100, q: 1.5, dur: 0.16, gain: 0.18, attack: 0.02 });
+    tone(ac, { type: "sine", freq: 135, endFreq: 28, dur: 0.42, gain: 0.46, delay: 0.04 });
+    tone(ac, { type: "triangle", freq: 210, endFreq: 48, dur: 0.24, gain: 0.26, delay: 0.04 });
+    noiseBurst(ac, { filterType: "lowpass", freq: 1400, endFreq: 180, q: 0.7, dur: 0.3, gain: 0.38, delay: 0.04 });
+    noiseBurst(ac, { filterType: "highpass", freq: 2600, dur: 0.07, gain: 0.16, delay: 0.04 });
   }
 
   function playUppercut() {
@@ -230,13 +272,30 @@
     noiseBurst(ac, { filterType: "bandpass", freq: 450, endFreq: 2800, q: 2.5, dur: 0.34, gain: 0.2 });
   }
 
+  function playScissorsClamp() {
+    const ac = canPlay();
+    if (!ac) return;
+    // 雙腳夾頭 Hitstop 鎖定聲
+    noiseBurst(ac, { filterType: "bandpass", freq: 2400, q: 3.2, dur: 0.08, gain: 0.28, attack: 0.002 });
+    tone(ac, { type: "triangle", freq: 980, endFreq: 1420, dur: 0.12, gain: 0.18 });
+    tone(ac, { type: "sine", freq: 280, endFreq: 160, dur: 0.18, gain: 0.22 });
+  }
+
+  function playScissorsSlam() {
+    const ac = canPlay();
+    if (!ac) return;
+    // 倒插重摔爆地重低音
+    tone(ac, { type: "sine", freq: 118, endFreq: 22, dur: 0.68, gain: 0.52, attack: 0.003 });
+    tone(ac, { type: "sawtooth", freq: 260, endFreq: 38, dur: 0.45, gain: 0.24 });
+    noiseBurst(ac, { filterType: "lowpass", freq: 2200, endFreq: 140, q: 0.7, dur: 0.58, gain: 0.44 });
+    noiseBurst(ac, { filterType: "highpass", freq: 1800, dur: 0.18, gain: 0.2 });
+  }
+
   function playScissorsHit() {
     const ac = canPlay();
     if (!ac) return;
-    tone(ac, { type: "sine", freq: 140, endFreq: 28, dur: 0.52, gain: 0.44 });
-    tone(ac, { type: "sawtooth", freq: 520, endFreq: 62, dur: 0.38, gain: 0.18 });
-    noiseBurst(ac, { filterType: "lowpass", freq: 2400, endFreq: 180, dur: 0.45, gain: 0.34 });
-    playCrowd("cheer", 1.2);
+    playScissorsSlam();
+    playCrowd("cheer", 1.3);
   }
 
   function playPillarBonk() {
@@ -374,6 +433,8 @@
     playClash,
     playDodge,
     playScissorsLaunch,
+    playScissorsClamp,
+    playScissorsSlam,
     playScissorsHit,
     playPillarBonk,
     playPinwheel,

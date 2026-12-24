@@ -119,14 +119,27 @@
               <stop offset="0%" stop-color="${pal.skin}"/>
               <stop offset="100%" stop-color="${pal.skinShadow}"/>
             </linearGradient>
+            <radialGradient id="${clipId}-heavy" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#fef08a" stop-opacity="1"/>
+              <stop offset="45%" stop-color="#f97316" stop-opacity="0.88"/>
+              <stop offset="100%" stop-color="#dc2626" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="${clipId}-ki-inner" x1="0" y1="1" x2="0" y2="0">
+              <stop offset="0%" stop-color="#fef9c3" stop-opacity="0.95"/>
+              <stop offset="60%" stop-color="#facc15" stop-opacity="0.65"/>
+              <stop offset="100%" stop-color="#f59e0b" stop-opacity="0"/>
+            </linearGradient>
           </defs>
 
           <!-- 地面影子 -->
           <ellipse class="svg-shadow" cx="90" cy="222" rx="48" ry="9" fill="rgba(0,0,0,0.46)"/>
 
-          <!-- 集氣光環 -->
+          <!-- 龍珠風格多層爆氣光環與擴散氣浪圓環 -->
           <g class="svg-aura">
-            <path d="M36,220 C22,170 40,120 62,72 C56,104 68,112 72,58 C78,86 88,68 94,32 C102,76 114,56 122,82 C126,112 140,104 134,74 C150,128 160,174 146,220 Z" fill="url(#${clipId}-aura)"/>
+            <ellipse class="aura-ring aura-ring-1" cx="90" cy="220" rx="54" ry="12" fill="none" stroke="#fde047" stroke-width="4"/>
+            <ellipse class="aura-ring aura-ring-2" cx="90" cy="220" rx="54" ry="12" fill="none" stroke="#f97316" stroke-width="3"/>
+            <path class="aura-outer" d="M24,224 C10,164 34,116 48,70 C48,96 58,104 64,34 C72,72 82,58 92,8 C104,64 116,42 124,78 C130,104 140,94 138,60 C156,118 172,170 156,224 Z" fill="url(#${clipId}-aura)"/>
+            <path class="aura-inner" d="M44,222 C36,176 52,132 62,88 C66,110 74,108 80,58 C86,90 92,76 96,42 C102,84 112,72 118,98 C124,124 134,118 130,96 C140,142 146,184 136,222 Z" fill="url(#${clipId}-ki-inner)"/>
           </g>
 
           <g class="body-rig">
@@ -259,12 +272,19 @@
 
               <!-- 搞笑頭飾插槽 -->
               <g class="headwear-slot">${getHeadwearSvg(hatId, pal)}</g>
+              <!-- KO 暈眩轉星星 -->
+              <g class="ko-stars-orbit" aria-hidden="true">
+                <polygon points="62,22 64,27 69,27 65,30 66.5,35 62,32 57.5,35 59,30 55,27 60,27" fill="#fde047" stroke="#92400e" stroke-width="1"/>
+                <polygon points="90,10 92,15 97,15 93,18 94.5,23 90,20 85.5,23 87,18 83,15 88,15" fill="#fef08a" stroke="#92400e" stroke-width="1"/>
+                <polygon points="118,22 120,27 125,27 121,30 122.5,35 118,32 113.5,35 115,30 111,27 116,27" fill="#facc15" stroke="#92400e" stroke-width="1"/>
+              </g>
             </g>
 
             <!-- 前手臂 -->
             <g class="limb-arm-front">
               <path d="M72,102 L68,128 L104,116" fill="none" stroke="${pal.skin}" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
               <g class="glove-front" transform="translate(108 112)">
+                <circle class="heavy-charge-glow" cx="4" cy="-1" r="28" fill="url(#${clipId}-heavy)"/>
                 <rect x="-12" y="6" width="16" height="11" rx="3" fill="${pal.trim}" stroke="#111827" stroke-width="2"/>
                 <circle cx="4" cy="-1" r="16" fill="${pal.primary}" stroke="#111827" stroke-width="2.8"/>
                 <ellipse cx="0" cy="-6" rx="6" ry="3.5" transform="rotate(-24 0 -6)" fill="rgba(255,255,255,0.42)"/>
@@ -338,6 +358,18 @@
         return `<svg viewBox="0 0 24 24" width="20" height="20"><polygon points="12,0 14.5,9.5 24,12 14.5,14.5 12,24 9.5,14.5 0,12 9.5,9.5" fill="${color || "#fde047"}"/></svg>`;
       case "tooth":
         return `<svg viewBox="0 0 20 22" width="15" height="16"><path d="M4,4 C6,1 14,1 16,4 C18,9 15,19 12,19 L10,13 L8,19 C5,19 2,9 4,4 Z" fill="#fff" stroke="#cbd5e1" stroke-width="1.5"/></svg>`;
+      case "jab_streak":
+        return `<svg viewBox="0 0 110 18" width="106" height="16"><line x1="2" y1="9" x2="104" y2="9" stroke="#f8fafc" stroke-width="3.2" stroke-linecap="round"/><line x1="18" y1="4" x2="96" y2="4" stroke="#7dd3fc" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/><line x1="24" y1="14" x2="88" y2="14" stroke="#ffffff" stroke-width="1.4" stroke-linecap="round" opacity="0.65"/></svg>`;
+      case "heavy_arc":
+        return `<svg viewBox="0 0 96 120" width="90" height="112"><path d="M18,8 C72,18 90,62 24,112 C62,72 58,34 18,8 Z" fill="#f97316" opacity="0.92"/><path d="M28,16 C64,28 74,62 32,102 C56,68 54,38 28,16 Z" fill="#fef08a" opacity="0.95"/></svg>`;
+      case "pebble":
+        return `<svg viewBox="0 0 18 16" width="14" height="12"><polygon points="3,13 1,7 6,2 14,3 17,9 12,14" fill="#78716c" stroke="#292524" stroke-width="1.5"/></svg>`;
+      case "ki_orb":
+        return `<svg viewBox="0 0 18 18" width="12" height="12"><circle cx="9" cy="9" r="7" fill="#fef08a" opacity="0.9"/><circle cx="9" cy="9" r="4" fill="#fff"/></svg>`;
+      case "smoke_puff":
+        return `<svg viewBox="0 0 64 46" width="58" height="42"><circle cx="18" cy="28" r="14" fill="#e5e7eb" opacity="0.88"/><circle cx="34" cy="20" r="18" fill="#f3f4f6" opacity="0.9"/><circle cx="48" cy="28" r="12" fill="#d1d5db" opacity="0.85"/></svg>`;
+      case "clamp_ring":
+        return `<svg viewBox="0 0 100 100" width="92" height="92"><circle cx="50" cy="50" r="30" fill="none" stroke="#fef08a" stroke-width="6" stroke-dasharray="16 10"/><circle cx="50" cy="50" r="42" fill="none" stroke="#f97316" stroke-width="3" opacity="0.85"/></svg>`;
       default:
         return `<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="8" fill="${color || "#facc15"}"/></svg>`;
     }

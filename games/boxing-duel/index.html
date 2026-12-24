@@ -124,9 +124,32 @@
         <div id="combat-log" class="log-entry">擂台鐘聲響起！準備回合 1</div>
       </div>
 
+      <div id="speedlines-overlay" class="speedlines-overlay" aria-hidden="true"></div>
+
+      <div id="floor-crack-overlay" class="floor-crack-overlay" aria-hidden="true">
+        <svg viewBox="0 0 220 90" width="220" height="90" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="110" cy="48" rx="74" ry="18" fill="rgba(0,0,0,0.52)"/>
+          <g stroke="#0a0605" stroke-width="3.2" stroke-linecap="round" fill="none">
+            <path d="M110,48 L42,24 M42,24 L18,32 M64,32 L54,14"/>
+            <path d="M110,48 L22,52 M66,50 L44,70"/>
+            <path d="M110,48 L56,82 M84,65 L110,74"/>
+            <path d="M110,48 L128,84 M118,66 L146,72"/>
+            <path d="M110,48 L194,62 M152,55 L178,78"/>
+            <path d="M110,48 L192,26 M156,36 L176,16"/>
+            <path d="M110,48 L108,14 M109,28 L136,18"/>
+            <path d="M84,39 Q110,31 136,40 Q144,50 132,60 Q110,66 86,58 Q74,48 84,39 Z" stroke-width="2.2"/>
+          </g>
+          <g stroke="rgba(255,220,170,0.35)" stroke-width="1.2" fill="none">
+            <path d="M110,49 L44,26 M110,49 L190,28 M110,49 L192,64 M110,49 L58,83"/>
+          </g>
+        </svg>
+      </div>
+
       <div id="cutin-overlay" class="cutin-overlay" aria-hidden="true">
         <div id="cutin-banner" class="cutin-banner">奪命鉸剪腳！</div>
       </div>
+
+      <div id="finisher-banner" class="finisher-banner" aria-hidden="true">💥 絕殺！鉸剪腳 K.O.!!</div>
 
       <div id="char-p1" class="fighter-actor p1 is-idle" data-expr="idle" data-hat="none"></div>
       <div id="char-p2" class="fighter-actor p2 is-idle" data-expr="idle" data-hat="none"></div>
@@ -260,12 +283,46 @@
 
       <div id="lb-content" class="lb-table-wrap"></div>
 
-      <div class="lb-footer">
+      <div id="lb-admin-bar" class="lb-admin-bar hidden" aria-hidden="true">
+        <span class="lb-admin-label">🔐 管理員模式（關閉即自動鎖定）</span>
         <div class="nav-group">
           <button type="button" id="btn-clear-lb-tab" class="btn btn-danger btn-sm">🗑️ 清除當前分頁</button>
           <button type="button" id="btn-clear-lb-all" class="btn btn-secondary btn-sm">清除全部紀錄</button>
+          <button type="button" id="btn-lock-admin" class="btn btn-secondary btn-sm">🔒 鎖定</button>
         </div>
+      </div>
+
+      <div id="lb-confirm-bar" class="lb-confirm-bar hidden" role="alertdialog" aria-live="assertive">
+        <span id="lb-confirm-text" class="lb-confirm-text">確定要執行嗎？</span>
+        <div class="nav-group">
+          <button type="button" id="btn-lb-confirm-yes" class="btn btn-danger btn-sm">確定執行</button>
+          <button type="button" id="btn-lb-confirm-no" class="btn btn-secondary btn-sm">取消</button>
+        </div>
+      </div>
+
+      <div class="lb-footer">
         <button type="button" class="btn btn-secondary btn-sm" data-close="leaderboard-modal">關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 隱藏管理員驗證彈窗 ================= -->
+  <div id="admin-auth-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="admin-auth-title">
+    <div class="modal-card compact">
+      <div class="modal-header">
+        <h2 id="admin-auth-title">🔐 管理員驗證</h2>
+        <button type="button" class="modal-close" data-close="admin-auth-modal" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <input id="input-admin-pwd" class="setup-input" type="password" inputmode="numeric" placeholder="輸入管理員密碼" autocomplete="off" />
+      <p id="admin-auth-error" class="setup-error hidden"></p>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary btn-sm" data-close="admin-auth-modal">取消</button>
+        <button type="button" id="btn-admin-auth-submit" class="btn btn-gold btn-sm">解鎖</button>
       </div>
     </div>
   </div>
@@ -317,6 +374,7 @@
   <div id="game-over" class="overlay" role="dialog" aria-modal="true" aria-label="比賽結束">
     <div class="modal-card compact">
       <h2 id="go-win-text" class="go-win-text">P1 勝利！</h2>
+      <div id="go-finisher-badge" class="go-finisher-badge hidden">✂️ 鉸剪腳絕殺</div>
       <div class="go-title-badge">
         <span id="go-title-main" class="go-title-main">街頭拳王</span>
         <span id="go-title-sub" class="go-title-sub">技術壓制・實至名歸</span>

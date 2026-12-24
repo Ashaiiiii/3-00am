@@ -96,6 +96,21 @@
     return entry;
   }
 
+  function normalizeBucketTitles(bucket) {
+    const list = [];
+    if (bucket && Array.isArray(bucket.titles)) {
+      bucket.titles.forEach((t) => {
+        const s = String(t || "").trim();
+        if (s && !list.includes(s)) list.push(s);
+      });
+    }
+    if (bucket && bucket.latestTitle) {
+      const legacy = String(bucket.latestTitle).trim();
+      if (legacy && !list.includes(legacy)) list.push(legacy);
+    }
+    return list;
+  }
+
   function applyMatchToBucket(bucket, result, opponentName, title) {
     const now = Date.now();
     bucket.updatedAt = now;
@@ -112,9 +127,13 @@
     } else {
       bucket.draws += 1;
     }
+    bucket.titles = normalizeBucketTitles(bucket);
     if (title) {
-      bucket.latestTitle = title;
-      if (!bucket.titles.includes(title)) bucket.titles.push(title);
+      const cleanTitle = String(title).trim();
+      if (cleanTitle) {
+        bucket.latestTitle = cleanTitle;
+        if (!bucket.titles.includes(cleanTitle)) bucket.titles.push(cleanTitle);
+      }
     }
     return bucket;
   }
@@ -158,6 +177,7 @@
       const decided = (b.wins || 0) + (b.losses || 0);
       const winRate = decided > 0 ? b.wins / decided : 0;
       const score = b.wins * winRate;
+      const titles = normalizeBucketTitles(b);
       rows.push({
         name: entry.name,
         wins: b.wins || 0,
@@ -169,7 +189,8 @@
         currentStreak: b.currentStreak || 0,
         bestStreak: b.bestStreak || 0,
         defeatedOpponents: Array.isArray(b.defeatedOpponents) ? b.defeatedOpponents : [],
-        latestTitle: b.latestTitle || "新紮拳手",
+        titles,
+        latestTitle: titles[titles.length - 1] || b.latestTitle || "新紮拳手",
         updatedAt: b.updatedAt || 0
       });
     });
@@ -195,6 +216,20 @@
         const tb = Math.max(eb.pvp?.updatedAt || 0, eb.ai?.updatedAt || 0);
         return tb - ta;
       });
+  }
+
+  function deletePlayerFromTab(playerName, mode) {
+    const name = String(playerName || "").trim();
+    if (!name) return;
+    const lb = loadLeaderboard();
+    const p = lb.players[name];
+    if (!p) return;
+    const key = mode === "ai" ? "ai" : "pvp";
+    p[key] = createEmptyModeRecord();
+    const hasPvp = (p.pvp?.wins || 0) + (p.pvp?.losses || 0) + (p.pvp?.draws || 0) > 0;
+    const hasAi = (p.ai?.wins || 0) + (p.ai?.losses || 0) + (p.ai?.draws || 0) > 0;
+    if (!hasPvp && !hasAi) delete lb.players[name];
+    saveLeaderboard(lb);
   }
 
   function clearLeaderboardTab(mode) {
@@ -279,6 +314,8 @@
       energy: 0,
       action: null,
       guardStreak: 0,
+      isDead: false,
+      koStyle: null,
       stats: createEmptyStats()
     };
   }
@@ -880,17 +917,79 @@
     resetFighterVisuals();
   }
 
+  function resetFinisherOverlays() {
+    const speed = $("speedlines-overlay");
+    if (speed) speed.classList.remove("is-active");
+    const crack = $("floor-crack-overlay");
+    if (crack) {
+      crack.classList.remove("is-active");
+      crack.style.left = "";
+    }
+    const fBanner = $("finisher-banner");
+    if (fBanner) fBanner.classList.remove("is-active");
+    const cutin = $("cutin-overlay");
+    if (cutin) cutin.classList.remove("is-active");
+    const goBadge = $("go-finisher-badge");
+    if (goBadge) goBadge.classList.add("hidden");
+    const stage = $("boxing-stage");
+    if (stage) {
+      stage.classList.remove(
+        "is-camera-zoom",
+        "zoom-p1",
+        "zoom-p2",
+        "shake-micro",
+        "shake-med",
+        "shake-heavy",
+        "shake-mega",
+        "hit-flash"
+      );
+    }
+  }
+
+  function updateFighterTargetDistances() {
+    const stage = $("boxing-stage");
+    const p1El = $("char-p1");
+    const p2El = $("char-p2");
+    if (!stage || !p1El || !p2El) return;
+    const sr = stage.getBoundingClientRect();
+    const r1 = p1El.getBoundingClientRect();
+    const r2 = p2El.getBoundingClientRect();
+    if (sr.width <= 0 || r1.width <= 0 || r2.width <= 0) return;
+    const c1 = r1.left + r1.width / 2;
+    const c2 = r2.left + r2.width / 2;
+    const dx = Math.max(96, Math.min(240, Math.round(Math.abs(c2 - c1) - 18)));
+    p1El.style.setProperty("--target-dx", `${dx}px`);
+    p2El.style.setProperty("--target-dx", `${dx}px`);
+  }
+
+  function enterDeadState(side, koStyle) {
+    const f = side === 1 ? state.p1 : state.p2;
+    const el = $(side === 1 ? "char-p1" : "char-p2");
+    if (!f || !el || f.isDead) return;
+    f.isDead = true;
+    f.koStyle = koStyle === "planted" ? "planted" : "fall";
+    const animCls = f.koStyle === "planted" ? "anim-scissors-planted" : "anim-fall";
+    el.className = `fighter-actor ${side === 1 ? "p1" : "p2"} is-dead ${animCls}`;
+    F.setExpression(el, "ko");
+    F.setLowHp(el, false);
+    F.setGuardVisual(el, "none");
+  }
+
   function resetFighterVisuals() {
     const p1El = $("char-p1");
     const p2El = $("char-p2");
-    p1El.className = "fighter-actor p1 is-idle";
-    p2El.className = "fighter-actor p2 is-idle";
-    F.setExpression(p1El, "idle");
-    F.setExpression(p2El, "idle");
-    F.setGuardVisual(p1El, state.p1.guardStreak >= 2 ? "cracked" : "none");
-    F.setGuardVisual(p2El, state.p2.guardStreak >= 2 ? "cracked" : "none");
-    F.setLowHp(p1El, state.p1.hp <= D.LOW_HP_THRESHOLD && state.p1.hp > 0);
-    F.setLowHp(p2El, state.p2.hp <= D.LOW_HP_THRESHOLD && state.p2.hp > 0);
+    if (p1El && !state.p1.isDead) {
+      p1El.className = "fighter-actor p1 is-idle";
+      F.setExpression(p1El, "idle");
+      F.setGuardVisual(p1El, state.p1.guardStreak >= 2 ? "cracked" : "none");
+      F.setLowHp(p1El, state.p1.hp <= D.LOW_HP_THRESHOLD && state.p1.hp > 0);
+    }
+    if (p2El && !state.p2.isDead) {
+      p2El.className = "fighter-actor p2 is-idle";
+      F.setExpression(p2El, "idle");
+      F.setGuardVisual(p2El, state.p2.guardStreak >= 2 ? "cracked" : "none");
+      F.setLowHp(p2El, state.p2.hp <= D.LOW_HP_THRESHOLD && state.p2.hp > 0);
+    }
     const cutin = $("cutin-overlay");
     if (cutin) cutin.classList.remove("is-active");
   }
@@ -1063,6 +1162,7 @@
     state.matchSessionId += 1;
     clearScheduledTimers();
     clearFx();
+    resetFinisherOverlays();
 
     state.p1 = createFighterState(state.p1.name, state.p1.hatId);
     state.p2 = createFighterState(state.p2.name, state.p2.hatId);
@@ -1093,6 +1193,8 @@
     state.matchSessionId += 1;
     clearScheduledTimers();
     clearFx();
+    resetFinisherOverlays();
+    lockAdminMode();
     state.isPaused = false;
     setReadyBadge(1, "", false);
     setReadyBadge(2, "", false);
@@ -1236,10 +1338,15 @@
   // ---------- 舞台特效與震屏 ----------
   function triggerStageShake(level) {
     const stage = $("boxing-stage");
-    stage.classList.remove("shake-med", "shake-heavy", "hit-flash");
+    if (!stage) return;
+    stage.classList.remove("shake-micro", "shake-med", "shake-heavy", "shake-mega", "hit-flash");
     void stage.offsetWidth;
-    if (level === "heavy") {
+    if (level === "mega") {
+      stage.classList.add("shake-mega", "hit-flash");
+    } else if (level === "heavy") {
       stage.classList.add("shake-heavy", "hit-flash");
+    } else if (level === "micro") {
+      stage.classList.add("shake-micro");
     } else {
       stage.classList.add("shake-med");
     }
@@ -1262,7 +1369,10 @@
   }
 
   function setFighterPose(side, animClass, expr) {
+    const f = side === 1 ? state.p1 : state.p2;
+    if (f && f.isDead) return;
     const el = $(side === 1 ? "char-p1" : "char-p2");
+    if (!el) return;
     el.className = `fighter-actor ${side === 1 ? "p1" : "p2"}`;
     void el.offsetWidth;
     if (animClass) el.classList.add(animClass);
@@ -1275,6 +1385,11 @@
     const token = state.matchSessionId;
     const a1 = state.p1.action;
     const a2 = state.p2.action;
+
+    // 喺鏡頭拉近前先量好雙方中心距離，供鉸剪腳與地面裂紋精準對位
+    updateFighterTargetDistances();
+    const preCenter1 = getFighterCenter(1);
+    const preCenter2 = getFighterCenter(2);
 
     if (state.mode === "pvp") {
       clearMoveButtonFocus();
@@ -1363,6 +1478,13 @@
     }
 
     const willKo = state.p1.hp <= 0 || state.p2.hp <= 0;
+    const hasHeavy = a1.id === D.ACTIONS.HEAVY.id || a2.id === D.ACTIONS.HEAVY.id;
+    const hasScissors = a1.id === D.ACTIONS.SCISSORS.id || a2.id === D.ACTIONS.SCISSORS.id;
+    const isScissorsFinisher =
+      !out.isMutualScissors &&
+      ((out.p2DmgTaken > 0 && a1.id === D.ACTIONS.SCISSORS.id && state.p2.hp <= 0) ||
+        (out.p1DmgTaken > 0 && a2.id === D.ACTIONS.SCISSORS.id && state.p1.hp <= 0));
+
     const isHeavyTurn =
       out.p1DmgTaken >= 25 ||
       out.p2DmgTaken >= 25 ||
@@ -1376,13 +1498,13 @@
       out.isClash ||
       a1.id === D.ACTIONS.UPPERCUT.id ||
       a2.id === D.ACTIONS.UPPERCUT.id ||
-      a1.id === D.ACTIONS.SCISSORS.id ||
-      a2.id === D.ACTIONS.SCISSORS.id;
+      hasScissors;
 
-    // 節奏控制：普通招 0.5–0.7s；重擊略長；大招／互撞／KO 先觸發長頓幀與特寫
+    // 節奏控制：普通招 0.5–0.7s；重拳 0.92s 蓄力揮拳；大招／互撞／KO 配合頓幀與特寫
     let resolveMs = 600;
-    if (isBigTurn) resolveMs = willKo ? 1400 : 1220;
-    else if (isHeavyTurn) resolveMs = 820;
+    if (willKo) resolveMs = hasHeavy ? 1320 : 1200;
+    else if (isBigTurn) resolveMs = hasScissors ? 1420 : 1220;
+    else if (hasHeavy || isHeavyTurn) resolveMs = 1020;
 
     // 旁白文案組裝
     const lines = [];
@@ -1440,7 +1562,193 @@
     if (out.p1GuardBroken && out.p1DmgTaken === 0) lines.push(`💥 ${state.p1.name} 連防 3 回合手軟破防，護盾當場爆碎！`);
     if (out.p2GuardBroken && out.p2DmgTaken === 0) lines.push(`💥 ${state.p2.name} 連防 3 回合手軟破防，護盾當場爆碎！`);
 
-    // 動作與護盾演出
+    // 專屬特效生成小工具
+    const stageEl = $("boxing-stage");
+    const floorY = stageEl ? stageEl.clientHeight - 24 : 300;
+    const renderTurnLog = () => {
+      logMsg(
+        `<div class="action-reveal">${escHtml(state.p1.name)}［${a1.name}］ VS ${escHtml(state.p2.name)}［${a2.name}］</div>` +
+        `<div class="commentary-line">${escHtml(lines.join(" "))}</div>`
+      );
+    };
+
+    const spawnChargeFx = (side) => {
+      const c = getFighterCenter(side);
+      for (let i = 0; i < 7; i++) {
+        spawnProp("pebble", c.x + (Math.random() - 0.5) * 96, floorY - 4, {
+          vx: (Math.random() - 0.5) * 28,
+          vy: -70 - Math.random() * 75,
+          gravity: -230,
+          vr: (Math.random() - 0.5) * 240,
+          scale: 0.72 + Math.random() * 0.55,
+          bounce: false,
+          life: 0.58
+        });
+      }
+      for (let i = 0; i < 5; i++) {
+        spawnProp("ki_orb", c.x + (Math.random() - 0.5) * 78, floorY - 14, {
+          vx: (Math.random() - 0.5) * 38,
+          vy: -125 - Math.random() * 80,
+          gravity: -230,
+          vr: 0,
+          scale: 0.75 + Math.random() * 0.5,
+          bounce: false,
+          life: 0.54
+        });
+      }
+      triggerStageShake("micro");
+    };
+
+    const spawnJabStreak = (side) => {
+      const c = getFighterCenter(side);
+      const dir = side === 1 ? 1 : -1;
+      spawnProp("jab_streak", c.x + dir * 34, c.y - 6, {
+        vx: dir * 560,
+        vy: 0,
+        gravity: 0,
+        vr: 0,
+        rot: side === 2 ? 180 : 0,
+        scale: 1,
+        bounce: false,
+        life: 0.22
+      });
+    };
+
+    const spawnHeavyArc = (side) => {
+      const c = getFighterCenter(side);
+      const dir = side === 1 ? 1 : -1;
+      spawnProp("heavy_arc", c.x + dir * 64, c.y - 8, {
+        vx: dir * 65,
+        vy: 0,
+        gravity: 0,
+        vr: 0,
+        rot: side === 2 ? 180 : 0,
+        scale: 1.05,
+        bounce: false,
+        life: 0.28
+      });
+    };
+
+    const spawnImpactProps = (side, atk, isLethalHit, centerOverride) => {
+      const victim = side === 1 ? state.p1 : state.p2;
+      const c = centerOverride || getFighterCenter(side);
+      const dir = side === 1 ? -1 : 1;
+      if (atk.id === D.ACTIONS.UPPERCUT.id || atk.id === D.ACTIONS.SCISSORS.id || isLethalHit) {
+        spawnProp("mouthguard", c.x, c.y, { vx: dir * 180, vy: -240, life: 1.8 });
+      }
+      if (Math.random() < 0.65 || atk.id === D.ACTIONS.SCISSORS.id || isLethalHit) {
+        spawnProp("tooth", c.x, c.y, { vx: dir * 140, vy: -280, life: 1.6 });
+      }
+      if (knockOffHeadwear(side)) {
+        const hatName = D.HEADWEAR_MAP[victim.hatId]?.name || "頭飾";
+        lines.push(D.say("hatKnockedOff", { def: victim.name, hat: hatName }));
+        renderTurnLog();
+      }
+    };
+
+    // ---------- 項目 6：奪命鉸剪腳絕殺 KO 專屬特寫演出（約 2.7s） ----------
+    if (isScissorsFinisher) {
+      const winnerSide = out.p2DmgTaken > 0 && state.p2.hp <= 0 ? 1 : 2;
+      const victimSide = winnerSide === 1 ? 2 : 1;
+      const victimCenter = victimSide === 1 ? preCenter1 : preCenter2;
+      const dmgVal = victimSide === 1 ? out.p1DmgTaken : out.p2DmgTaken;
+      const speedEl = $("speedlines-overlay");
+      const crackEl = $("floor-crack-overlay");
+      const finisherBanner = $("finisher-banner");
+
+      setReadyBadge(1, "", false);
+      setReadyBadge(2, "", false);
+      F.setGuardVisual($("char-p1"), "none");
+      F.setGuardVisual($("char-p2"), "none");
+
+      if (stageEl) stageEl.classList.add("is-camera-zoom", victimSide === 1 ? "zoom-p1" : "zoom-p2");
+      if (speedEl) speedEl.classList.add("is-active");
+      showCutIn("✂️ 絕殺！奪命鉸剪腳!!", 900);
+      A.playScissorsLaunch();
+      logMsg(
+        `<div class="action-reveal">${escHtml(state.p1.name)}［${a1.name}］ VS ${escHtml(state.p2.name)}［${a2.name}］</div>` +
+        `<div class="commentary-line">全場屏息！！奪命鉸剪腳絕殺出動——！！</div>`
+      );
+
+      // 320ms：攻擊方飛身鉸剪腳特寫啟動
+      schedule(token, () => {
+        setFighterPose(winnerSide, "anim-scissors-finisher", "attack");
+        setFighterPose(victimSide, "anim-hurt", "hurt");
+      }, 320);
+
+      // 830ms：半空雙腳夾頭 Hitstop 定格
+      schedule(token, () => {
+        spawnProp("clamp_ring", victimCenter.x, victimCenter.y - 18, {
+          vx: 0,
+          vy: 0,
+          gravity: 0,
+          vr: 240,
+          scale: 1.25,
+          bounce: false,
+          life: 0.45
+        });
+        spawnBurst(victimSide, 6, "spark", "#fef08a");
+        A.playScissorsClamp();
+      }, 830);
+
+      // 1340ms：倒插插地爆裂衝擊波＋大震屏＋絕殺大字
+      schedule(token, () => {
+        enterDeadState(victimSide, "planted");
+        if (crackEl) {
+          crackEl.style.left = `${victimCenter.x}px`;
+          crackEl.classList.add("is-active");
+        }
+        [-42, 0, 42].forEach((ox) => {
+          spawnProp("smoke_puff", victimCenter.x + ox, floorY - 6, {
+            vx: ox * 1.9,
+            vy: -38 - Math.random() * 28,
+            gravity: -40,
+            vr: (Math.random() - 0.5) * 40,
+            scale: ox === 0 ? 1.35 : 0.95,
+            bounce: false,
+            life: 0.85
+          });
+        });
+        spawnBurst(victimSide, 12, "spark", "#fef08a");
+        spawnBurst(victimSide, 8, "star", "#facc15");
+        spawnImpactProps(victimSide, D.ACTIONS.SCISSORS, true, victimCenter);
+        spawnFloatText(victimSide, `-${dmgVal} 絕殺!`, "crit");
+        triggerStageShake("mega");
+        if (finisherBanner) finisherBanner.classList.add("is-active");
+        A.playScissorsSlam();
+        A.playBell(3);
+        A.playCrowd("cheer", 1.4);
+        renderTurnLog();
+        updateUI();
+      }, 1340);
+
+      // 2050ms：拉返鏡頭，勝方慶祝，敗方維持倒插慘況唔會郁
+      schedule(token, () => {
+        if (stageEl) stageEl.classList.remove("is-camera-zoom", "zoom-p1", "zoom-p2");
+        if (speedEl) speedEl.classList.remove("is-active");
+        setFighterPose(winnerSide, "anim-win", "win");
+      }, 2050);
+
+      // 2700ms：收走絕殺字樣並打開結算視窗（標記「鉸剪腳絕殺」）
+      schedule(token, () => {
+        if (finisherBanner) finisherBanner.classList.remove("is-active");
+        setReadyBadge(1, "", false);
+        setReadyBadge(2, "", false);
+        state.p1.action = null;
+        state.p2.action = null;
+        setPanelLocked(1, false);
+        setPanelLocked(2, false);
+        document.querySelectorAll(".move-btn").forEach((btn) => {
+          btn.classList.remove("is-selected", "shake-denied");
+        });
+        clearMoveButtonFocus();
+        state.isResolving = false;
+        finishMatch(winnerSide, { isScissorsFinisher: true });
+      }, 2700);
+      return;
+    }
+
+    // ---------- 一般與非絕殺大招演出 ----------
     const playImpactFx = () => {
       // 開牌即清走上一回合血條旁嘅「🔒 已鎖定」標籤
       setReadyBadge(1, "", false);
@@ -1461,12 +1769,29 @@
       } else if (out.isClash) {
         setFighterPose(1, animForAction(a1), "attack");
         setFighterPose(2, animForAction(a2), "attack");
-        spawnBurst(1, 7, "spark", "#fbbf24");
-        spawnBurst(2, 7, "spark", "#fbbf24");
-        spawnFloatText(1, "CLASH!", "crit");
-        spawnFloatText(2, "抵消!", "crit");
-        triggerStageShake("med");
-        A.playClash();
+        if (a1.id === D.ACTIONS.JAB.id) {
+          spawnJabStreak(1);
+          spawnJabStreak(2);
+        }
+        if (a1.id === D.ACTIONS.HEAVY.id) {
+          schedule(token, () => {
+            spawnHeavyArc(1);
+            spawnHeavyArc(2);
+            spawnBurst(1, 7, "spark", "#fbbf24");
+            spawnBurst(2, 7, "spark", "#fbbf24");
+            spawnFloatText(1, "CLASH!", "crit");
+            spawnFloatText(2, "抵消!", "crit");
+            triggerStageShake("heavy");
+            A.playClash();
+          }, 390);
+        } else {
+          spawnBurst(1, 7, "spark", "#fbbf24");
+          spawnBurst(2, 7, "spark", "#fbbf24");
+          spawnFloatText(1, "CLASH!", "crit");
+          spawnFloatText(2, "抵消!", "crit");
+          triggerStageShake("med");
+          A.playClash();
+        }
       } else if (out.p1DodgedScissors) {
         setFighterPose(1, "anim-duck", "win");
         setFighterPose(2, "anim-whiff-pillar", "hurt");
@@ -1489,13 +1814,34 @@
         A.playPillarBonk();
       } else {
         // 標準／混合招式動畫
-        const p1Anim = out.p1DmgTaken > 0 ? (a2.knockdown ? "anim-fall" : "anim-hurt") : animForAction(a1);
-        const p2Anim = out.p2DmgTaken > 0 ? (a1.knockdown ? "anim-fall" : "anim-hurt") : animForAction(a2);
-        const p1Expr = out.p1DmgTaken > 0 ? (state.p1.hp <= 0 ? "ko" : "hurt") : exprForAction(a1);
-        const p2Expr = out.p2DmgTaken > 0 ? (state.p2.hp <= 0 ? "ko" : "hurt") : exprForAction(a2);
+        const p1HitByHeavy = out.p1DmgTaken > 0 && a2.id === D.ACTIONS.HEAVY.id;
+        const p2HitByHeavy = out.p2DmgTaken > 0 && a1.id === D.ACTIONS.HEAVY.id;
+        const p1DeadNow = state.p1.hp <= 0;
+        const p2DeadNow = state.p2.hp <= 0;
 
-        setFighterPose(1, p1Anim, p1Expr);
-        setFighterPose(2, p2Anim, p2Expr);
+        if (p1DeadNow && !p1HitByHeavy) {
+          enterDeadState(1, "fall");
+        } else if (!p1HitByHeavy) {
+          const p1Anim = out.p1DmgTaken > 0 ? (a2.knockdown ? "anim-fall" : "anim-hurt") : animForAction(a1);
+          const p1Expr = out.p1DmgTaken > 0 ? "hurt" : exprForAction(a1);
+          setFighterPose(1, p1Anim, p1Expr);
+        } else {
+          setFighterPose(1, animForAction(a1), exprForAction(a1));
+        }
+
+        if (p2DeadNow && !p2HitByHeavy) {
+          enterDeadState(2, "fall");
+        } else if (!p2HitByHeavy) {
+          const p2Anim = out.p2DmgTaken > 0 ? (a1.knockdown ? "anim-fall" : "anim-hurt") : animForAction(a2);
+          const p2Expr = out.p2DmgTaken > 0 ? "hurt" : exprForAction(a2);
+          setFighterPose(2, p2Anim, p2Expr);
+        } else {
+          setFighterPose(2, animForAction(a2), exprForAction(a2));
+        }
+
+        // 刺拳：極速破空線
+        if (a1.id === D.ACTIONS.JAB.id && !(out.p1DmgTaken > 0 && !p1HitByHeavy)) spawnJabStreak(1);
+        if (a2.id === D.ACTIONS.JAB.id && !(out.p2DmgTaken > 0 && !p2HitByHeavy)) spawnJabStreak(2);
 
         // 彩蛋氣泡
         if (a1.id === D.ACTIONS.CHARGE.id && a2.id === D.ACTIONS.CHARGE.id) {
@@ -1509,65 +1855,109 @@
           spawnBubbleEmoji(2, "❓");
         }
 
-        // 音效與打擊回饋
+        // 龍珠風格集氣：氣流＋碎石光點＋微震屏＋嗡嗡升音
         if (a1.id === D.ACTIONS.CHARGE.id && !out.p1ChargeBroken) {
           A.playCharge(state.p1.energy);
+          spawnChargeFx(1);
           spawnFloatText(1, "+1 氣", "heal", out.p1DmgTaken > 0 ? { dx: -32, dy: -22, delay: 180 } : undefined);
         }
         if (a2.id === D.ACTIONS.CHARGE.id && !out.p2ChargeBroken) {
           A.playCharge(state.p2.energy);
+          spawnChargeFx(2);
           spawnFloatText(2, "+1 氣", "heal", out.p2DmgTaken > 0 ? { dx: 32, dy: -22, delay: 180 } : undefined);
         }
 
         if (out.p1GuardBroken || out.p2GuardBroken) A.playGuardBreak();
 
         [
-          { side: 1, dmg: out.p1DmgTaken, atk: a2, broke: out.p1GuardBroken, defended: out.p1Defended, chargeBroken: out.p1ChargeBroken, keptCharge: out.p1ChargeKeptOnJab },
-          { side: 2, dmg: out.p2DmgTaken, atk: a1, broke: out.p2GuardBroken, defended: out.p2Defended, chargeBroken: out.p2ChargeBroken, keptCharge: out.p2ChargeKeptOnJab }
+          { side: 1, atkSide: 2, dmg: out.p1DmgTaken, atk: a2, myAct: a1, myG: out.p1GuardStreak, broke: out.p1GuardBroken, defended: out.p1Defended, chargeBroken: out.p1ChargeBroken, keptCharge: out.p1ChargeKeptOnJab },
+          { side: 2, atkSide: 1, dmg: out.p2DmgTaken, atk: a1, myAct: a2, myG: out.p2GuardStreak, broke: out.p2GuardBroken, defended: out.p2Defended, chargeBroken: out.p2ChargeBroken, keptCharge: out.p2ChargeKeptOnJab }
         ].forEach((r) => {
           if (r.dmg > 0) {
             const isCrit = r.atk.id === D.ACTIONS.UPPERCUT.id || r.atk.id === D.ACTIONS.SCISSORS.id || r.broke;
             const dmgOpts = r.keptCharge ? { dx: r.side === 1 ? 26 : -26, dy: 6 } : undefined;
-            spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, isCrit ? "crit" : "dmg", dmgOpts);
-            if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info", { dx: r.side === 1 ? -28 : 28, dy: -26, delay: 180 });
-            spawnBurst(r.side, isCrit ? 8 : 4, r.atk.knockdown ? "star" : "sweat", isCrit ? "#facc15" : "#38bdf8");
+            const isLethal = (r.side === 1 ? state.p1.hp : state.p2.hp) <= 0;
 
-            if (r.atk.id === D.ACTIONS.SCISSORS.id) {
-              A.playScissorsHit();
-              triggerStageShake("heavy");
-            } else if (r.atk.id === D.ACTIONS.UPPERCUT.id) {
-              A.playUppercut();
-              triggerStageShake("heavy");
-              A.playCrowd("cheer", 0.9);
-            } else if (r.atk.id === D.ACTIONS.HEAVY.id) {
-              A.playHeavy();
-              triggerStageShake("med");
+            if (r.atk.id === D.ACTIONS.HEAVY.id) {
+              // 重拳：對齊 0.92s 蓄力擺拳最高潮（~390ms）先爆閃、重震、打擊聲與受擊
+              schedule(token, () => {
+                spawnHeavyArc(r.atkSide);
+                spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, isCrit ? "crit" : "dmg", dmgOpts);
+                if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info", { dx: r.side === 1 ? -28 : 28, dy: -26, delay: 180 });
+                spawnBurst(r.side, 6, "spark", "#fb923c");
+                spawnBurst(r.side, 5, "sweat", "#38bdf8");
+                A.playHeavy();
+                triggerStageShake("heavy");
+                if (isLethal) enterDeadState(r.side, "fall");
+                else setFighterPose(r.side, "anim-fall", "hurt");
+                spawnImpactProps(r.side, r.atk, isLethal);
+              }, 390);
+            } else if (r.atk.id === D.ACTIONS.SCISSORS.id) {
+              // 非絕殺鉸剪腳：飛身夾頭定格 → 半空翻摔爆塵煙
+              spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, "crit", dmgOpts);
+              const vc = getFighterCenter(r.side);
+              schedule(token, () => {
+                spawnProp("clamp_ring", vc.x, vc.y - 16, {
+                  vx: 0,
+                  vy: 0,
+                  gravity: 0,
+                  vr: 220,
+                  scale: 1.15,
+                  bounce: false,
+                  life: 0.38
+                });
+                spawnBurst(r.side, 6, "spark", "#fde047");
+                A.playScissorsClamp();
+              }, 380);
+              schedule(token, () => {
+                [-32, 32].forEach((ox) => {
+                  spawnProp("smoke_puff", vc.x + ox, floorY - 6, {
+                    vx: ox * 1.4,
+                    vy: -32,
+                    gravity: -35,
+                    vr: 0,
+                    scale: 0.9,
+                    bounce: false,
+                    life: 0.7
+                  });
+                });
+                spawnBurst(r.side, 8, "star", "#facc15");
+                A.playScissorsSlam();
+                A.playCrowd("cheer", 1.1);
+                triggerStageShake("heavy");
+              }, 760);
+              if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info", { dx: r.side === 1 ? -28 : 28, dy: -26, delay: 180 });
+              spawnImpactProps(r.side, r.atk, isLethal);
             } else {
-              A.playJab();
-            }
+              spawnFloatText(r.side, `-${r.dmg}${r.broke ? " 破防!" : ""}`, isCrit ? "crit" : "dmg", dmgOpts);
+              if (r.chargeBroken) spawnFloatText(r.side, "斷氣!", "info", { dx: r.side === 1 ? -28 : 28, dy: -26, delay: 180 });
+              spawnBurst(r.side, isCrit ? 8 : 4, r.atk.knockdown ? "star" : "sweat", isCrit ? "#facc15" : "#38bdf8");
 
-            // 重拳／上勾拳／KO 小道具打飛（含頭飾真實飛走！）
-            if (r.atk.knockdown || (r.side === 1 ? state.p1.hp : state.p2.hp) <= 0) {
-              const victim = r.side === 1 ? state.p1 : state.p2;
-              const c = getFighterCenter(r.side);
-              const dir = r.side === 1 ? -1 : 1;
-              if (r.atk.id === D.ACTIONS.UPPERCUT.id || r.atk.id === D.ACTIONS.SCISSORS.id || (r.side === 1 ? state.p1.hp : state.p2.hp) <= 0) {
-                spawnProp("mouthguard", c.x, c.y, { vx: dir * 180, vy: -240, life: 1.8 });
+              if (r.atk.id === D.ACTIONS.UPPERCUT.id) {
+                A.playUppercut();
+                triggerStageShake("heavy");
+                A.playCrowd("cheer", 0.9);
+              } else {
+                A.playJab();
               }
-              if (Math.random() < 0.65 || r.atk.id === D.ACTIONS.SCISSORS.id) {
-                spawnProp("tooth", c.x, c.y, { vx: dir * 140, vy: -280, life: 1.6 });
-              }
-              if (knockOffHeadwear(r.side)) {
-                const hatName = D.HEADWEAR_MAP[victim.hatId]?.name || "頭飾";
-                lines.push(D.say("hatKnockedOff", { def: victim.name, hat: hatName }));
+
+              if (r.atk.knockdown || isLethal) {
+                spawnImpactProps(r.side, r.atk, isLethal);
               }
             }
           } else if (r.defended && r.atk.type === "attack") {
-            const myAct = r.side === 1 ? a1 : a2;
-            const myG = r.side === 1 ? out.p1GuardStreak : out.p2GuardStreak;
-            spawnFloatText(r.side, "BLOCK!", "info");
-            if (myAct.id === D.ACTIONS.GUARD.id) A.playGuard(myG);
-            else A.playDodge();
+            if (r.atk.id === D.ACTIONS.HEAVY.id) {
+              schedule(token, () => {
+                spawnHeavyArc(r.atkSide);
+                spawnFloatText(r.side, "BLOCK!", "info");
+                if (r.myAct.id === D.ACTIONS.GUARD.id) A.playGuard(r.myG);
+                else A.playDodge();
+              }, 390);
+            } else {
+              spawnFloatText(r.side, "BLOCK!", "info");
+              if (r.myAct.id === D.ACTIONS.GUARD.id) A.playGuard(r.myG);
+              else A.playDodge();
+            }
           }
         });
       }
@@ -1577,15 +1967,11 @@
       F.setLowHp($("char-p2"), state.p2.hp > 0 && state.p2.hp <= D.LOW_HP_THRESHOLD);
 
       // 更新旁白與 HUD
-      logMsg(
-        `<div class="action-reveal">${escHtml(state.p1.name)}［${a1.name}］ VS ${escHtml(state.p2.name)}［${a2.name}］</div>` +
-        `<div class="commentary-line">${escHtml(lines.join(" "))}</div>`
-      );
+      renderTurnLog();
       updateUI();
     };
 
-    // 奪命鉸剪腳專屬暗屏聚光特寫（160ms 前導）
-    const hasScissors = a1.id === D.ACTIONS.SCISSORS.id || a2.id === D.ACTIONS.SCISSORS.id;
+    // 奪命鉸剪腳（非絕殺）專屬暗屏聚光特寫（170ms 前導）
     if (hasScissors) {
       A.playScissorsLaunch();
       showCutIn(out.isMutualScissors ? "🌪️ 雙鉸剪腳・風火輪!!" : "✂️ 奪命鉸剪腳!!", 540);
@@ -1664,25 +2050,27 @@
     return false;
   }
 
-  function finishMatch(winnerSide) {
+  function finishMatch(winnerSide, opts) {
+    const options = opts || {};
+    const isScissorsFinisher = Boolean(options.isScissorsFinisher);
     state.isGameOver = true;
     stopTurnTimer();
     updateMoveButtonStates();
-    A.playKO();
+    if (!isScissorsFinisher) A.playKO();
 
     if (winnerSide === 1) {
       setFighterPose(1, "anim-win", "win");
-      setFighterPose(2, "anim-fall", "ko");
+      enterDeadState(2, state.p2.koStyle || "fall");
       sessionLossStreak.p1 = 0;
       sessionLossStreak.p2 += 1;
     } else if (winnerSide === 2) {
       setFighterPose(2, "anim-win", "win");
-      setFighterPose(1, "anim-fall", "ko");
+      enterDeadState(1, state.p1.koStyle || "fall");
       sessionLossStreak.p2 = 0;
       sessionLossStreak.p1 += 1;
     } else {
-      setFighterPose(1, "anim-fall", "ko");
-      setFighterPose(2, "anim-fall", "ko");
+      enterDeadState(1, state.p1.koStyle || "fall");
+      enterDeadState(2, state.p2.koStyle || "fall");
     }
 
     // 場邊飛白毛巾彩蛋：連續輸局 >= 2 或俾鉸剪腳秒殺 KO
@@ -1724,6 +2112,9 @@
         ? `<div class="action-reveal">🤝 不分勝負！</div><div class="commentary-line">${escHtml(D.say("drawKo", { p1: state.p1.name, p2: state.p2.name }))}</div>`
         : `<div class="action-reveal">🏆 ${escHtml(winnerName)} 勝利！</div><div class="commentary-line">${escHtml(D.say("winKo", { winner: winnerName, loser: loserName }) + towelMsg)}</div>`
     );
+
+    const goFinisherBadge = $("go-finisher-badge");
+    if (goFinisherBadge) goFinisherBadge.classList.toggle("hidden", !isScissorsFinisher);
 
     $("go-win-text").textContent = isDraw ? "🤝 不分勝負！" : `🥊 ${winnerName} 勝利！🎉`;
     $("go-title-main").textContent = `🏷️ ${cardTitleObj.title}`;
@@ -1779,7 +2170,7 @@
     });
 
     $("share-toast").textContent = "";
-    schedule(state.matchSessionId, () => showOverlay("game-over"), 820);
+    schedule(state.matchSessionId, () => showOverlay("game-over"), isScissorsFinisher ? 350 : 820);
   }
 
   function copyShareText() {
@@ -1883,12 +2274,159 @@
     updateMoveButtonStates();
   }
 
-  // ---------- 雙分頁龍虎榜 UI ----------
+  // ---------- 雙分頁龍虎榜（稱號疊加累積＋隱藏管理員後門） ----------
+  const ADMIN_HASH_SALT = "boxing-duel-admin-v1::";
+  const ADMIN_PWD_HASH = "cf79cad53aa22b4acb1d3c14da7573ff593f621e73601286b81dca7facce2a1f";
+
+  let isAdminUnlocked = false;
+  let adminTapTimes = [];
+  let pendingAdminAction = null;
+  let expandedTitlesSet = new Set();
+
+  // 標準純 JS SHA-256（確保離線 file:// 與 HTTP 皆可用，免明文密碼）
+  function sha256Hex(ascii) {
+    function rightRotate(val, amt) {
+      return (val >>> amt) | (val << (32 - amt));
+    }
+    const utf8 = unescape(encodeURIComponent(String(ascii)));
+    const maxWord = Math.pow(2, 32);
+    const words = [];
+    const lenBits = utf8.length * 8;
+    const hash = [];
+    const k = [];
+    let primeCounter = 0;
+    const isComposite = {};
+    for (let candidate = 2; primeCounter < 64; candidate++) {
+      if (!isComposite[candidate]) {
+        for (let i = 0; i < 313; i += candidate) isComposite[i] = candidate;
+        hash[primeCounter] = (Math.pow(candidate, 0.5) * maxWord) | 0;
+        k[primeCounter++] = (Math.pow(candidate, 1 / 3) * maxWord) | 0;
+      }
+    }
+    let str = utf8 + "\x80";
+    while (str.length % 64 - 56) str += "\x00";
+    for (let i = 0; i < str.length; i++) {
+      const j = str.charCodeAt(i);
+      words[i >> 2] |= j << (((3 - i) % 4) * 8);
+    }
+    words[words.length] = (lenBits / maxWord) | 0;
+    words[words.length] = lenBits;
+    for (let j = 0; j < words.length; ) {
+      const w = words.slice(j, (j += 16));
+      const oldHash = hash.slice(0);
+      for (let i = 0; i < 64; i++) {
+        const w15 = w[i - 15], w2 = w[i - 2];
+        const a = hash[0], e = hash[4];
+        const temp1 =
+          hash[7] +
+          (rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25)) +
+          ((e & hash[5]) ^ (~e & hash[6])) +
+          k[i] +
+          (w[i] =
+            i < 16
+              ? w[i]
+              : (w[i - 16] +
+                  (rightRotate(w15, 7) ^ rightRotate(w15, 18) ^ (w15 >>> 3)) +
+                  w[i - 7] +
+                  (rightRotate(w2, 17) ^ rightRotate(w2, 19) ^ (w2 >>> 10))) |
+                0);
+        const temp2 =
+          (rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22)) +
+          ((a & hash[1]) ^ (a & hash[2]) ^ (hash[1] & hash[2]));
+        hash.unshift((temp1 + temp2) | 0);
+        hash[4] = (hash[4] + temp1) | 0;
+        hash.pop();
+      }
+      for (let i = 0; i < 8; i++) hash[i] = (hash[i] + oldHash[i]) | 0;
+    }
+    let out = "";
+    for (let i = 0; i < 8; i++) {
+      for (let j = 3; j >= 0; j--) {
+        const b = (hash[i] >> (j * 8)) & 255;
+        out += (b < 16 ? "0" : "") + b.toString(16);
+      }
+    }
+    return out;
+  }
+
+  function verifyAdminPassword(rawInput) {
+    const digest = sha256Hex(ADMIN_HASH_SALT + String(rawInput || ""));
+    return digest === ADMIN_PWD_HASH;
+  }
+
+  function clearAdminConfirm() {
+    pendingAdminAction = null;
+    const bar = $("lb-confirm-bar");
+    if (bar) bar.classList.add("hidden");
+  }
+
+  function requestAdminConfirm(message, onConfirm) {
+    pendingAdminAction = onConfirm;
+    const textEl = $("lb-confirm-text");
+    const bar = $("lb-confirm-bar");
+    if (textEl) textEl.textContent = message;
+    if (bar) bar.classList.remove("hidden");
+  }
+
+  function lockAdminMode() {
+    isAdminUnlocked = false;
+    adminTapTimes = [];
+    clearAdminConfirm();
+    const adminBar = $("lb-admin-bar");
+    if (adminBar) {
+      adminBar.classList.add("hidden");
+      adminBar.setAttribute("aria-hidden", "true");
+    }
+    const pwdInput = $("input-admin-pwd");
+    if (pwdInput) pwdInput.value = "";
+    const pwdErr = $("admin-auth-error");
+    if (pwdErr) pwdErr.classList.add("hidden");
+    hideOverlay("admin-auth-modal");
+  }
+
+  function openAdminAuthModal() {
+    const pwdInput = $("input-admin-pwd");
+    const pwdErr = $("admin-auth-error");
+    if (pwdInput) pwdInput.value = "";
+    if (pwdErr) pwdErr.classList.add("hidden");
+    showOverlay("admin-auth-modal");
+    window.setTimeout(() => {
+      if (pwdInput) pwdInput.focus();
+    }, 40);
+  }
+
+  function submitAdminAuth() {
+    const pwdInput = $("input-admin-pwd");
+    const pwdErr = $("admin-auth-error");
+    const val = pwdInput ? pwdInput.value : "";
+    if (verifyAdminPassword(val)) {
+      isAdminUnlocked = true;
+      hideOverlay("admin-auth-modal");
+      if (pwdInput) pwdInput.value = "";
+      A.playLock();
+      renderLeaderboard();
+    } else {
+      if (pwdErr) {
+        pwdErr.textContent = "密碼錯誤！";
+        pwdErr.classList.remove("hidden");
+      }
+      if (pwdInput) pwdInput.select();
+      A.playError();
+    }
+  }
+
   function openLeaderboard(mode) {
     currentLbTab = mode === "ai" ? "ai" : "pvp";
     expandedFoeRow = null;
+    expandedTitlesSet = new Set();
+    lockAdminMode();
     renderLeaderboard();
     showOverlay("leaderboard-modal");
+  }
+
+  function closeLeaderboard() {
+    lockAdminMode();
+    hideOverlay("leaderboard-modal");
   }
 
   function renderLeaderboard() {
@@ -1897,8 +2435,16 @@
     $("lb-tab-pvp").setAttribute("aria-selected", currentLbTab === "pvp" ? "true" : "false");
     $("lb-tab-ai").setAttribute("aria-selected", currentLbTab === "ai" ? "true" : "false");
 
+    const adminBar = $("lb-admin-bar");
+    if (adminBar) {
+      adminBar.classList.toggle("hidden", !isAdminUnlocked);
+      adminBar.setAttribute("aria-hidden", isAdminUnlocked ? "false" : "true");
+    }
+
     const rows = getRankedLeaderboard(currentLbTab);
     const wrap = $("lb-content");
+    const colCount = isAdminUnlocked ? 8 : 7;
+
     if (rows.length === 0) {
       wrap.innerHTML = `<div class="lb-empty">${currentLbTab === "pvp" ? "暫時未有真人 PK 紀錄，快啲叫朋友嚟挑機！" : "暫時未有挑戰 AI 紀錄，快啲去搵屋邨阿伯熱身！"}</div>`;
       return;
@@ -1909,6 +2455,24 @@
       const foeCount = r.defeatedOpponents.length;
       const foeList = foeCount > 0 ? r.defeatedOpponents.join("、") : "暫未擊敗任何對手";
       const isExpanded = expandedFoeRow === r.name;
+
+      // 稱號疊加累積顯示（最多先露 3 個，多於 3 個加 +N 展開掣）
+      const allTitles = Array.isArray(r.titles) && r.titles.length > 0 ? r.titles : [r.latestTitle || "新紮拳手"];
+      const titlesExpanded = expandedTitlesSet.has(r.name);
+      const visibleTitles = titlesExpanded ? allTitles : allTitles.slice(0, 3);
+      const hiddenCount = Math.max(0, allTitles.length - 3);
+      const titleBadgesHtml = visibleTitles
+        .map((t) => `<span class="lb-title-pill">${escHtml(t)}</span>`)
+        .join("");
+      const moreBtnHtml =
+        allTitles.length > 3
+          ? `<button type="button" class="lb-title-more" data-toggle-titles="${escHtml(r.name)}">${titlesExpanded ? "收起" : `+${hiddenCount}`}</button>`
+          : "";
+
+      const adminCellHtml = isAdminUnlocked
+        ? `<td><button type="button" class="lb-del-btn" data-del-player="${escHtml(r.name)}">刪除</button></td>`
+        : "";
+
       return `
         <tr>
           <td class="lb-rank">${rankBadge}</td>
@@ -1921,9 +2485,10 @@
             </button>
           </td>
           <td>${r.bestStreak} 連勝</td>
-          <td><span class="lb-title-pill">${escHtml(r.latestTitle)}</span></td>
+          <td><div class="lb-titles-wrap">${titleBadgesHtml}${moreBtnHtml}</div></td>
+          ${adminCellHtml}
         </tr>
-        ${isExpanded ? `<tr class="lb-foe-detail"><td colspan="7"><b>曾擊敗對手：</b>${escHtml(foeList)}</td></tr>` : ""}
+        ${isExpanded ? `<tr class="lb-foe-detail"><td colspan="${colCount}"><b>曾擊敗對手：</b>${escHtml(foeList)}</td></tr>` : ""}
       `;
     }).join("");
 
@@ -1937,7 +2502,8 @@
             <th>勝率</th>
             <th>擊敗對手</th>
             <th>最高連勝</th>
-            <th>代表稱號</th>
+            <th>獲得稱號</th>
+            ${isAdminUnlocked ? "<th>管理</th>" : ""}
           </tr>
         </thead>
         <tbody>${bodyRows}</tbody>
@@ -1949,6 +2515,30 @@
         const name = btn.getAttribute("data-toggle-foe");
         expandedFoeRow = expandedFoeRow === name ? null : name;
         renderLeaderboard();
+      });
+    });
+
+    wrap.querySelectorAll("[data-toggle-titles]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const name = btn.getAttribute("data-toggle-titles");
+        if (expandedTitlesSet.has(name)) expandedTitlesSet.delete(name);
+        else expandedTitlesSet.add(name);
+        renderLeaderboard();
+      });
+    });
+
+    wrap.querySelectorAll("[data-del-player]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const name = btn.getAttribute("data-del-player");
+        const modeLabel = currentLbTab === "pvp" ? "真人 PK 榜" : "挑戰 AI 榜";
+        requestAdminConfirm(`確定只刪除「${name}」喺【${modeLabel}】嘅紀錄？（無法復原）`, () => {
+          deletePlayerFromTab(name, currentLbTab);
+          expandedFoeRow = null;
+          expandedTitlesSet.delete(name);
+          clearAdminConfirm();
+          renderLeaderboard();
+          A.playClick();
+        });
       });
     });
   }
@@ -1977,12 +2567,50 @@
     $("btn-open-leaderboard").addEventListener("click", () => { A.unlock(); A.playClick(); openLeaderboard(currentLbTab); });
     $("btn-open-instructions").addEventListener("click", () => { A.unlock(); A.playClick(); showOverlay("instructions"); });
 
-    // 關閉彈窗按鈕
+    // 關閉彈窗按鈕（關閉龍虎榜時自動重新鎖定管理員模式）
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => {
         A.playClick();
-        hideOverlay(btn.getAttribute("data-close"));
+        const targetId = btn.getAttribute("data-close");
+        if (targetId === "leaderboard-modal") closeLeaderboard();
+        else hideOverlay(targetId);
       });
+    });
+
+    // 隱藏管理員後門：3 秒內連續點擊「🏆 龍虎榜」標題 5 次
+    $("lb-title").addEventListener("click", () => {
+      if (isAdminUnlocked) return;
+      const now = Date.now();
+      adminTapTimes = adminTapTimes.filter((t) => now - t <= 3000);
+      adminTapTimes.push(now);
+      if (adminTapTimes.length >= 5) {
+        adminTapTimes = [];
+        openAdminAuthModal();
+      }
+    });
+
+    $("btn-admin-auth-submit").addEventListener("click", submitAdminAuth);
+    $("input-admin-pwd").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitAdminAuth();
+      }
+    });
+    $("btn-lock-admin").addEventListener("click", () => {
+      lockAdminMode();
+      renderLeaderboard();
+      A.playClick();
+    });
+    $("btn-lb-confirm-yes").addEventListener("click", () => {
+      if (typeof pendingAdminAction === "function") {
+        const fn = pendingAdminAction;
+        pendingAdminAction = null;
+        fn();
+      }
+    });
+    $("btn-lb-confirm-no").addEventListener("click", () => {
+      clearAdminConfirm();
+      A.playClick();
     });
 
     // 開戰設定確認
@@ -2010,34 +2638,39 @@
     });
     $("btn-go-home").addEventListener("click", goHome);
 
-    // 龍虎榜分頁與二次確認清除
-    $("lb-tab-pvp").addEventListener("click", () => { currentLbTab = "pvp"; expandedFoeRow = null; renderLeaderboard(); });
-    $("lb-tab-ai").addEventListener("click", () => { currentLbTab = "ai"; expandedFoeRow = null; renderLeaderboard(); });
+    // 龍虎榜分頁與管理員二次確認清除
+    $("lb-tab-pvp").addEventListener("click", () => { currentLbTab = "pvp"; expandedFoeRow = null; clearAdminConfirm(); renderLeaderboard(); });
+    $("lb-tab-ai").addEventListener("click", () => { currentLbTab = "ai"; expandedFoeRow = null; clearAdminConfirm(); renderLeaderboard(); });
 
     $("btn-clear-lb-tab").addEventListener("click", () => {
       const label = currentLbTab === "pvp" ? "👥 真人 PK 榜" : "🤖 挑戰 AI 榜";
-      if (!window.confirm(`確定要清除「${label}」嘅所有紀錄？`)) return;
-      if (!window.confirm(`再次確認：清除「${label}」後無法復原，確定繼續？`)) return;
-      clearLeaderboardTab(currentLbTab);
-      expandedFoeRow = null;
-      renderLeaderboard();
-      A.playClick();
+      requestAdminConfirm(`二次確認：清除「${label}」所有紀錄後無法復原，確定繼續？`, () => {
+        clearLeaderboardTab(currentLbTab);
+        expandedFoeRow = null;
+        expandedTitlesSet.clear();
+        clearAdminConfirm();
+        renderLeaderboard();
+        A.playClick();
+      });
     });
 
     $("btn-clear-lb-all").addEventListener("click", () => {
-      if (!window.confirm("確定要清除【真人 PK 榜】與【挑戰 AI 榜】全部紀錄？")) return;
-      if (!window.confirm("最後確認：全部龍虎榜資料將會永久清空，確定繼續？")) return;
-      clearAllLeaderboard();
-      expandedFoeRow = null;
-      renderLeaderboard();
-      A.playClick();
+      requestAdminConfirm("最後確認：永久清空【真人 PK 榜】與【挑戰 AI 榜】全部紀錄？", () => {
+        clearAllLeaderboard();
+        expandedFoeRow = null;
+        expandedTitlesSet.clear();
+        clearAdminConfirm();
+        renderLeaderboard();
+        A.playClick();
+      });
     });
 
     // 鍵盤快捷鍵（忽略輸入框焦點）
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
+        if ($("admin-auth-modal").classList.contains("active")) { hideOverlay("admin-auth-modal"); return; }
         if ($("setup-modal").classList.contains("active")) { hideOverlay("setup-modal"); return; }
-        if ($("leaderboard-modal").classList.contains("active")) { hideOverlay("leaderboard-modal"); return; }
+        if ($("leaderboard-modal").classList.contains("active")) { closeLeaderboard(); return; }
         if ($("instructions").classList.contains("active")) { hideOverlay("instructions"); return; }
         if ($("game-screen").classList.contains("active")) {
           if (state.isPaused) resumeGame();
@@ -2052,6 +2685,7 @@
         return;
       }
       if (
+        $("admin-auth-modal").classList.contains("active") ||
         $("setup-modal").classList.contains("active") ||
         $("leaderboard-modal").classList.contains("active") ||
         $("instructions").classList.contains("active") ||
@@ -2082,8 +2716,11 @@
     computeTurnOutcome,
     recordMatchResult,
     getRankedLeaderboard,
+    deletePlayerFromTab,
     clearLeaderboardTab,
     clearAllLeaderboard,
+    sha256Hex,
+    verifyAdminPassword,
     getState: () => state,
     _keys: { LS_LEADERBOARD_KEY, LS_SETUP_KEY }
   };
