@@ -857,14 +857,14 @@ button {
 /* 港味舊拳館鐵框燈牌 */
 .gym-wall-sign {
   position: absolute;
-  top: 18%;
+  top: max(92px, 23.5%);
   left: 50%;
   transform: translateX(-50%);
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 4px 18px 3px;
+  padding: 3px 16px 3px;
   background: #8f1414;
   border: 3px solid var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
@@ -872,7 +872,7 @@ button {
 }
 
 .gym-wall-sign .sign-main {
-  font-size: clamp(0.95rem, 2.2vw, 1.28rem);
+  font-size: clamp(0.9rem, 2vw, 1.2rem);
   font-weight: 900;
   letter-spacing: 0.22em;
   padding-left: 0.22em;
@@ -882,12 +882,12 @@ button {
 }
 
 .gym-wall-sign .sign-sub {
-  font-size: 0.6rem;
+  font-size: 0.56rem;
   font-weight: 900;
   letter-spacing: 0.26em;
   padding-left: 0.26em;
   color: var(--paper);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 /* 兩道斜射聚光燈束 */
@@ -922,8 +922,8 @@ button {
   position: absolute;
   left: 28px;
   right: 28px;
-  top: 33%;
-  height: 24%;
+  top: max(152px, 38%);
+  height: 20%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -986,7 +986,7 @@ button {
 /* 置中回合提示／港式旁白框（硬黑實框漫畫字幕） */
 .combat-log-container {
   position: absolute;
-  top: 8px;
+  top: 6px;
   left: 50%;
   transform: translateX(-50%);
   width: min(92%, 560px);
@@ -998,7 +998,7 @@ button {
 .log-entry {
   display: inline-block;
   max-width: 100%;
-  padding: 6px 14px;
+  padding: 5px 14px;
   background: #140f0c;
   border: 3px solid var(--ink);
   outline: 2px solid var(--gold);
@@ -1006,7 +1006,7 @@ button {
   box-shadow: var(--shadow-md);
   color: var(--paper);
   font-size: clamp(0.84rem, 1.9vw, 1.02rem);
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
 .action-reveal {
@@ -1566,18 +1566,18 @@ button {
 
 .finisher-banner {
   position: absolute;
-  top: 44%;
+  top: 29%;
   left: 50%;
   transform: translate(-50%, -50%) scale(1.8) skewX(-10deg);
   z-index: 32;
   pointer-events: none;
   opacity: 0;
-  padding: 10px 28px;
+  padding: 8px 26px;
   background: var(--danger);
   border: 4px solid var(--ink);
   box-shadow: 7px 7px 0 var(--gold);
   color: var(--paper);
-  font-size: clamp(1.3rem, 3.8vw, 2.35rem);
+  font-size: clamp(1.2rem, 3.5vw, 2.25rem);
   font-weight: 900;
   font-style: italic;
   letter-spacing: 0.08em;
@@ -1920,10 +1920,27 @@ button {
   gap: 6px;
 }
 
-#game-screen.face-to-face .combat-log-container { top: 12px; }
-#game-screen.face-to-face .gym-wall-sign .sign-sub { display: none; }
-#game-screen.face-to-face .gym-wall-sign { top: 23%; padding: 2px 10px; }
-#game-screen.face-to-face .ring-ropes { top: 40%; height: 18%; }
+#game-screen.face-to-face .combat-log-container { top: 8px; }
+#game-screen.face-to-face .gym-wall-sign {
+  top: max(92px, 24.5%);
+  padding: 2px 12px 2px;
+}
+#game-screen.face-to-face .gym-wall-sign .sign-main {
+  font-size: clamp(0.78rem, 1.8vw, 0.98rem);
+  letter-spacing: 0.16em;
+  padding-left: 0.16em;
+}
+#game-screen.face-to-face .gym-wall-sign .sign-sub {
+  display: block;
+  font-size: 0.48rem;
+  letter-spacing: 0.2em;
+  padding-left: 0.2em;
+  margin-top: 1px;
+}
+#game-screen.face-to-face .ring-ropes {
+  top: max(142px, 39.5%);
+  height: 18.5%;
+}
 #game-screen.face-to-face .top-bar { display: none; }
 #game-screen.face-to-face .controls-panel { display: contents; }
 #game-screen.face-to-face .game-nav-bar { order: 2; padding: 0 4px; }
@@ -2262,7 +2279,8 @@ button {
   font-weight: 900;
   box-shadow: 2px 2px 0 var(--ink);
 }
-.lb-formula-btn:hover {
+.lb-formula-btn:hover,
+.lb-formula-btn[aria-expanded="true"] {
   background: var(--gold);
   color: var(--ink);
 }
@@ -2283,9 +2301,35 @@ button {
   text-align: left;
 }
 
-.lb-formula-wrap:hover .lb-formula-popover,
-.lb-formula-wrap:focus-within .lb-formula-popover {
-  display: block !important;
+.lb-formula-popover.hidden {
+  display: none !important;
+}
+
+.lb-formula-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.lb-formula-close {
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  border: 2px solid var(--ink);
+  background: var(--surface-3);
+  color: var(--paper);
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.lb-formula-close:hover {
+  background: var(--danger);
+  color: #fff;
 }
 
 .lb-tabs {
@@ -2728,14 +2772,32 @@ button {
     min-height: 175px;
   }
 
+  .combat-log-container { top: 6px; }
+  .log-entry { padding: 4px 10px; line-height: 1.3; }
   .gym-wall-sign {
-    top: 23%;
-    padding: 2px 12px;
+    top: max(84px, 27%);
+    padding: 2px 10px 2px;
   }
-  .gym-wall-sign .sign-sub { display: none; }
+  .gym-wall-sign .sign-main {
+    font-size: 0.82rem;
+    letter-spacing: 0.16em;
+    padding-left: 0.16em;
+  }
+  .gym-wall-sign .sign-sub {
+    display: block;
+    font-size: 0.46rem;
+    letter-spacing: 0.18em;
+    padding-left: 0.18em;
+    margin-top: 1px;
+  }
   .ring-ropes {
-    top: 39%;
-    height: 19%;
+    top: max(124px, 41%);
+    height: 17%;
+  }
+  .finisher-banner {
+    top: 30%;
+    padding: 6px 18px;
+    font-size: clamp(1.05rem, 4.8vw, 1.5rem);
   }
 
   .fighter-actor {
@@ -2761,8 +2823,31 @@ button {
   .nav-pill span.hide-sm { display: none; }
   .audio-label.hide-sm { display: none; }
 
+  #game-screen.face-to-face .combat-log-container { top: 8px; }
+  #game-screen.face-to-face .gym-wall-sign {
+    top: max(86px, 24.5%);
+    padding: 2px 10px 2px;
+  }
+  #game-screen.face-to-face .ring-ropes {
+    top: max(136px, 39.5%);
+    height: 18%;
+  }
   #game-screen.face-to-face .move-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #game-screen.face-to-face .move-btn { min-height: 50px; }
+}
+
+@media (max-height: 700px) {
+  #game-screen.face-to-face .combat-log-container { top: 4px; }
+  #game-screen.face-to-face .log-entry { padding: 3px 8px; font-size: 0.76rem; line-height: 1.25; }
+  #game-screen.face-to-face .gym-wall-sign {
+    top: 76px;
+    transform: translateX(-50%) scale(0.84);
+    transform-origin: top center;
+  }
+  #game-screen.face-to-face .ring-ropes {
+    top: 112px;
+    height: 13%;
+  }
 }
 
 @media (min-width: 640px) and (max-width: 960px) {

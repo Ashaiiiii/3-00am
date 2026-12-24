@@ -1784,17 +1784,23 @@
         spawnBurst(victimSide, 12, "spark", "#ffcc00");
         spawnBurst(victimSide, 8, "star", "#ffcc00");
         spawnImpactProps(victimSide, D.ACTIONS.SCISSORS, true, victimCenter);
-        spawnComicSfx(victimSide, "轟！", "sfx-slam", { anchor: victimCenter, dy: -36, withBurst: true, burstColor: "#ff6b00", burstScale: 1.25 });
-        spawnFloatText(victimSide, `-${dmgVal} 絕殺！`, "crit", { anchor: victimCenter, dy: -8 });
+        const stageW = stageEl ? stageEl.clientWidth : 640;
+        const slamDx = Math.round(Math.min(76, stageW * 0.08));
+        const dmgDx = Math.round(Math.min(156, stageW * 0.22));
+        spawnComicSfx(victimSide, "轟！", "sfx-slam", { anchor: victimCenter, dx: victimSide === 1 ? -slamDx : slamDx, dy: -32, withBurst: true, burstColor: "#ff6b00", burstScale: 1.25 });
+        spawnFloatText(victimSide, `-${dmgVal} 絕殺！`, "crit", { anchor: victimCenter, dx: victimSide === 1 ? dmgDx : -dmgDx, dy: 44 });
         triggerStageShake("mega");
         triggerCrowdCheer(2200);
-        if (finisherBanner) finisherBanner.classList.add("is-active");
         A.playScissorsSlam();
         A.playBell(3);
         A.playCrowd("cheer", 1.4);
         renderTurnLog();
         syncDisplayedHpAndUi();
       }, 1340);
+
+      schedule(token, () => {
+        if (finisherBanner) finisherBanner.classList.add("is-active");
+      }, 1600);
 
       schedule(token, () => {
         if (stageEl) stageEl.classList.remove("is-camera-zoom", "zoom-p1", "zoom-p2");
@@ -1816,7 +1822,7 @@
         clearMoveButtonFocus();
         state.isResolving = false;
         finishMatch(winnerSide, { isScissorsFinisher: true });
-      }, 2700);
+      }, 2760);
       return;
     }
 
@@ -2511,7 +2517,10 @@
     const pop = $("lb-formula-popover");
     const btn = $("btn-lb-formula");
     if (pop) pop.classList.toggle("hidden", !open);
-    if (btn) btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (btn) {
+      btn.setAttribute("aria-expanded", open ? "true" : "false");
+      if (!open && document.activeElement === btn) btn.blur();
+    }
   }
 
   function openLeaderboard(mode) {
@@ -2706,6 +2715,13 @@
       const isHidden = pop ? pop.classList.contains("hidden") : true;
       setFormulaPopoverOpen(isHidden);
     });
+    const btnFormulaClose = $("btn-lb-formula-close");
+    if (btnFormulaClose) {
+      btnFormulaClose.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setFormulaPopoverOpen(false);
+      });
+    }
     document.addEventListener("click", (e) => {
       const pop = $("lb-formula-popover");
       if (!pop || pop.classList.contains("hidden")) return;
@@ -2775,8 +2791,8 @@
     $("btn-go-home").addEventListener("click", goHome);
 
     // 龍虎榜分頁與管理員二次確認清除
-    $("lb-tab-pvp").addEventListener("click", () => { currentLbTab = "pvp"; expandedFoeRow = null; clearAdminConfirm(); renderLeaderboard(); });
-    $("lb-tab-ai").addEventListener("click", () => { currentLbTab = "ai"; expandedFoeRow = null; clearAdminConfirm(); renderLeaderboard(); });
+    $("lb-tab-pvp").addEventListener("click", () => { setFormulaPopoverOpen(false); currentLbTab = "pvp"; expandedFoeRow = null; clearAdminConfirm(); renderLeaderboard(); });
+    $("lb-tab-ai").addEventListener("click", () => { setFormulaPopoverOpen(false); currentLbTab = "ai"; expandedFoeRow = null; clearAdminConfirm(); renderLeaderboard(); });
 
     $("btn-clear-lb-tab").addEventListener("click", () => {
       const label = currentLbTab === "pvp" ? "真人 PK 榜" : "挑戰 AI 榜";

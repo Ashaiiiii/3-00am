@@ -329,7 +329,15 @@
           <div class="lb-formula-wrap">
             <button type="button" id="btn-lb-formula" class="lb-formula-btn" aria-label="排序公式說明" aria-expanded="false" aria-controls="lb-formula-popover">?</button>
             <div id="lb-formula-popover" class="lb-formula-popover hidden" role="tooltip">
-              <strong>排序方式</strong><br />
+              <div class="lb-formula-head">
+                <strong>排序方式</strong>
+                <button type="button" id="btn-lb-formula-close" class="lb-formula-close" aria-label="關閉排序說明">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="square" aria-hidden="true">
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
               綜合分數 = 勝場 × 勝率。<br />
               同分依次比較：總勝場 → 勝率 → 最高連勝。<br />
               真人 PK 榜同挑戰 AI 榜分開獨立計算。
