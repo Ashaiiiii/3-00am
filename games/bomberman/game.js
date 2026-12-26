@@ -75,6 +75,11 @@
   const lobbyPlayersGrid = document.getElementById("lobby-players-grid");
   const lobbyMapLabel = document.getElementById("lobby-map-label");
   const lobbyMapRow = document.getElementById("lobby-map-row");
+  const lobbyAiToggleLabel = document.getElementById("lobby-ai-toggle-label");
+  const btnLobbyFillAi = document.getElementById("btn-lobby-fill-ai");
+  const lobbyFillAiState = document.getElementById("lobby-fill-ai-state");
+  const lobbyAiDiffSection = document.getElementById("lobby-ai-diff-section");
+  const lobbyAiDiffLabel = document.getElementById("lobby-ai-diff-label");
   const lobbyHint = document.getElementById("lobby-hint");
   const btnOnlineStart = document.getElementById("btn-online-start");
   const btnOnlineReady = document.getElementById("btn-online-ready");
@@ -1532,6 +1537,8 @@
         resultSubEl.textContent = `擊敗 ${AI.getConfig(state.difficulty).label}！連勝 ${stats.currentStreak} 場`;
       } else if (state.mode === "online" && winner.id === state.localSlotId) {
         resultSubEl.textContent = "全場最後生還者，爆破王！";
+      } else if (state.mode === "online" && winner.isAI) {
+        resultSubEl.textContent = `${winner.label} 主宰全場，成功奪勝！`;
       } else {
         resultSubEl.textContent = "精準爆破，主宰全場！";
       }
@@ -2407,6 +2414,8 @@
       players: state.players.map((p) => ({
         id: p.id,
         label: p.label,
+        isAI: !!p.isAI,
+        aiDifficulty: p.isAI ? (p.aiDifficulty || "advanced") : null,
         x: Math.round(p.x * 10) / 10,
         y: Math.round(p.y * 10) / 10,
         gx: p.gx,
@@ -2595,9 +2604,12 @@
 
     // Smoothly reconcile players by slot id
     const snapPlayers = api ? api.toArray(snap.players) : (snap.players || []);
-    if (state.players.length !== snapPlayers.length) {
+    const rosterChanged =
+      state.players.length !== snapPlayers.length ||
+      snapPlayers.some((sp, idx) => !state.players[idx] || state.players[idx].id !== sp.id);
+    if (rosterChanged) {
       state.players = snapPlayers.map((sp) => {
-        const ch = createCharacter(sp.id, sp.label, sp.gx, sp.gy, false);
+        const ch = createCharacter(sp.id, sp.label, sp.gx, sp.gy, !!sp.isAI, sp.aiDifficulty || "advanced");
         ch.x = sp.x;
         ch.y = sp.y;
         ch.targetX = sp.x;
@@ -2609,6 +2621,8 @@
       const p = state.players.find((x) => x.id === sp.id);
       if (!p) return;
       p.label = sp.label;
+      p.isAI = !!sp.isAI;
+      if (sp.aiDifficulty) p.aiDifficulty = sp.aiDifficulty;
       p.targetX = sp.x;
       p.targetY = sp.y;
       if (Math.hypot(p.x - sp.x, p.y - sp.y) > TSIZE * 2) {
@@ -2698,17 +2712,90 @@
     updateHUD();
   }
 
+  const ONLINE_AI_META_MAP = {
+    easy: { aiKey: "rookie", short: "新手" },
+    medium: { aiKey: "advanced", short: "進階" },
+    hard: { aiKey: "master", short: "大師" }
+  };
+
+  function getRoomMeta(room) {
+    const api = getOnlineAPI();
+    if (api && typeof api.normalizeRoomMeta === "function") {
+      return api.normalizeRoomMeta(room);
+    }
+    const m = room && room.meta;
+    const diff = m && ONLINE_AI_META_MAP[m.aiDifficulty] ? m.aiDifficulty : "medium";
+    return {
+      fillAI: !!(m && m.fillAI),
+      aiDifficulty: diff
+    };
+  }
+
+  function getOnlineAiInfo(diffKey) {
+    return ONLINE_AI_META_MAP[diffKey] || ONLINE_AI_META_MAP.medium;
+  }
+
+  function buildOnlinePlayersFromRoom(room, isHostSide) {
+    const api = getOnlineAPI();
+    const meta = getRoomMeta(room);
+    const aiInfo = getOnlineAiInfo(meta.aiDifficulty);
+    const maxP = Math.min(4, Math.max(2, Number(room.maxPlayers) || 2));
+    const connected = api ? api.getConnectedPlayers(room) : [];
+    const bySlot = new Map();
+    connected.forEach((rp) => {
+      if (rp && typeof rp.slot === "number") bySlot.set(rp.slot, rp);
+    });
+
+    const list = [];
+    for (let s = 0; s < maxP; s++) {
+      const slotId = M.SLOT_IDS[s];
+      const sp = M.SPAWN_LIST[s] || M.SPAWNS.p1;
+      const rp = bySlot.get(s);
+      if (rp) {
+        const ch = createCharacter(slotId, rp.name || slotId, sp.gx, sp.gy, false);
+        ch.clientId = rp.clientId;
+        ch.facing = slotId === "P1" || slotId === "P3" ? "down" : "up";
+        if (!isHostSide) {
+          ch.targetX = ch.x;
+          ch.targetY = ch.y;
+        }
+        list.push(ch);
+      } else if (meta.fillAI) {
+        const label = `${aiInfo.short}AI #${s + 1}`;
+        const ch = createCharacter(slotId, label, sp.gx, sp.gy, true, aiInfo.aiKey);
+        ch.clientId = null;
+        ch.aiThinkTimer = 0.12 + s * 0.04;
+        ch.facing = slotId === "P1" || slotId === "P3" ? "down" : "up";
+        if (!isHostSide) {
+          ch.targetX = ch.x;
+          ch.targetY = ch.y;
+        }
+        list.push(ch);
+      }
+    }
+    return list;
+  }
+
   function renderOnlineLobby(room) {
     if (!room) return;
     const api = getOnlineAPI();
     const myCid = api.getClientId();
     const host = room.hostId === myCid;
-    const maxP = room.maxPlayers || 2;
+    const maxP = Math.min(4, Math.max(2, Number(room.maxPlayers) || 2));
+    const meta = getRoomMeta(room);
+    const aiInfo = getOnlineAiInfo(meta.aiDifficulty);
     const playersArr = Object.values(room.players || {}).filter((p) => p && p.connected !== false);
     const bySlot = new Map();
     playersArr.forEach((p) => bySlot.set(p.slot, p));
 
-    lobbyRoomTypeBadge.textContent = room.roomType === "ffa" ? `大亂鬥 (${playersArr.length}/${maxP}人)` : `1v1 單挑房 (${playersArr.length}/2人)`;
+    const humanCount = playersArr.length;
+    const emptyCount = Math.max(0, maxP - humanCount);
+    const aiCount = meta.fillAI ? emptyCount : 0;
+    const modeTitle = room.roomType === "ffa" ? "大亂鬥" : "1v1 單挑房";
+    lobbyRoomTypeBadge.textContent =
+      meta.fillAI && aiCount > 0
+        ? `${modeTitle} (${humanCount}真人 + ${aiCount} AI)`
+        : `${modeTitle} (${humanCount}/${maxP}人)`;
     lobbyRoomCode.textContent = room.code || api.getRoomCode() || "-----";
 
     const slotsHtml = [];
@@ -2736,6 +2823,19 @@
             <div class="lobby-slot-name">${escapeHtml(p.name || slotId)}</div>
           </div>
         `);
+      } else if (meta.fillAI) {
+        slotsHtml.push(`
+          <div class="lobby-slot is-ai-fill is-${slotId.toLowerCase()}">
+            <div class="lobby-slot-top">
+              <span class="lobby-slot-id">${slotId}</span>
+              <div class="lobby-slot-tags">
+                <span class="slot-pill is-ai">AI 補位</span>
+                <span class="slot-pill is-ready">就緒</span>
+              </div>
+            </div>
+            <div class="lobby-slot-name">AI（${aiInfo.short}）#${s + 1}</div>
+          </div>
+        `);
       } else {
         slotsHtml.push(`
           <div class="lobby-slot is-empty is-${slotId.toLowerCase()}">
@@ -2757,9 +2857,40 @@
     });
     lobbyMapLabel.textContent = host ? "對戰地圖（點擊切換）" : "對戰地圖（房主選擇中）";
 
+    // AI fill-in switch & difficulty selector (Host clickable, Guests synced read-only)
+    if (lobbyAiToggleLabel) {
+      lobbyAiToggleLabel.textContent = host ? "空位補 AI（點擊切換）" : "空位補 AI（房主設定）";
+    }
+    if (btnLobbyFillAi) {
+      btnLobbyFillAi.classList.toggle("is-on", meta.fillAI);
+      btnLobbyFillAi.setAttribute("aria-checked", meta.fillAI ? "true" : "false");
+      btnLobbyFillAi.disabled = !host;
+    }
+    if (lobbyFillAiState) {
+      lobbyFillAiState.textContent = meta.fillAI ? "開啟" : "關閉";
+    }
+    const diffLocked = !meta.fillAI;
+    if (lobbyAiDiffSection) {
+      lobbyAiDiffSection.classList.toggle("is-disabled", diffLocked);
+      lobbyAiDiffSection.setAttribute("aria-disabled", diffLocked ? "true" : "false");
+    }
+    if (lobbyAiDiffLabel) {
+      lobbyAiDiffLabel.textContent = diffLocked
+        ? "補位 AI 難度（補位關閉中）"
+        : host
+        ? "補位 AI 難度（點擊切換）"
+        : "補位 AI 難度（房主設定）";
+    }
+    document.querySelectorAll("[data-lobby-ai-diff]").forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.dataset.lobbyAiDiff === meta.aiDifficulty);
+      btn.disabled = !host || diffLocked;
+      btn.tabIndex = !host || diffLocked ? -1 : 0;
+    });
+
     const nonHostPlayers = playersArr.filter((p) => p.clientId !== room.hostId);
     const allGuestsReady = nonHostPlayers.every((p) => !!p.ready);
-    const canStart = host && playersArr.length >= 2 && allGuestsReady;
+    const minHumans = meta.fillAI ? 1 : 2;
+    const canStart = host && humanCount >= minHumans && allGuestsReady;
 
     btnOnlineStart.classList.toggle("hidden", !host);
     btnOnlineStart.disabled = !canStart;
@@ -2771,18 +2902,23 @@
       btnOnlineReady.classList.toggle("is-primary", !(me && me.ready));
       btnOnlineReady.classList.toggle("is-amber", !!(me && me.ready));
       lobbyHint.textContent =
-        playersArr.length < 2
+        !meta.fillAI && humanCount < 2
           ? "等待更多玩家加入..."
           : me && me.ready
-          ? "已準備，等待房主開戰..."
+          ? meta.fillAI && aiCount > 0
+            ? `已準備，開戰後剩餘 ${aiCount} 個空位將由 ${aiInfo.short} AI 補位...`
+            : "已準備，等待房主開戰..."
           : "請按「點擊準備」";
     } else {
-      lobbyHint.textContent =
-        playersArr.length < 2
-          ? "至少 2 位玩家即可開戰（複製房號或邀請連結畀朋友）"
-          : !allGuestsReady
-          ? "等待其他玩家準備完成..."
-          : "所有玩家已就緒，可以開戰！";
+      if (!meta.fillAI && humanCount < 2) {
+        lobbyHint.textContent = "至少 2 位玩家即可開戰（或開啟「空位補 AI」立即開打）";
+      } else if (!allGuestsReady) {
+        lobbyHint.textContent = "等待其他玩家準備完成...";
+      } else if (meta.fillAI && aiCount > 0) {
+        lobbyHint.textContent = `已就緒！開戰將補上 ${aiCount} 名 ${aiInfo.short} AI（有朋友加入會優先取代空位）`;
+      } else {
+        lobbyHint.textContent = "所有玩家已就緒，可以開戰！";
+      }
     }
   }
 
@@ -2849,14 +2985,7 @@
     state.shakeMag = 0;
     state.banner = { text: "READY", color: "#fbbf24", timer: 0.45 };
 
-    const connected = api.getConnectedPlayers(room);
-    state.players = connected.map((rp) => {
-      const sp = M.SPAWN_LIST[rp.slot] || M.SPAWNS.p1;
-      const ch = createCharacter(rp.slotId, rp.name || rp.slotId, sp.gx, sp.gy, false);
-      ch.clientId = rp.clientId;
-      ch.facing = rp.slotId === "P1" || rp.slotId === "P3" ? "down" : "up";
-      return ch;
-    });
+    state.players = buildOnlinePlayersFromRoom(room, true);
 
     clearAllDirStacks();
     resetTouchInputs();
@@ -2923,14 +3052,7 @@
     state.shakeMag = 0;
     state.banner = { text: "READY", color: "#fbbf24", timer: 0.45 };
 
-    const connected = api.getConnectedPlayers(room);
-    state.players = connected.map((rp) => {
-      const sp = M.SPAWN_LIST[rp.slot] || M.SPAWNS.p1;
-      const ch = createCharacter(rp.slotId, rp.name || rp.slotId, sp.gx, sp.gy, false);
-      ch.targetX = ch.x;
-      ch.targetY = ch.y;
-      return ch;
-    });
+    state.players = buildOnlinePlayersFromRoom(room, false);
 
     clearAllDirStacks();
     resetTouchInputs();
@@ -3090,7 +3212,9 @@
       const roomParam = params.get("room");
       if (roomParam) {
         const api = getOnlineAPI();
-        const cleaned = api ? api.sanitizeRoomCode(roomParam) : String(roomParam).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+        const cleaned = api
+          ? api.sanitizeRoomCode(roomParam)
+          : String(roomParam).trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
         if (cleaned) {
           prefs.mode = "online";
           if (inputRoomCode) inputRoomCode.value = cleaned;
@@ -3175,7 +3299,9 @@
         onlineLobbyModal.classList.remove("hidden");
         renderOnlineLobby(room);
       } catch (err) {
-        showOnlineStatus(err?.message || "建立房間失敗", false);
+        const msg = err?.message || "建立房間失敗";
+        const detail = err?.code && !msg.includes(err.code) ? `[${err.code}] ${msg}` : msg;
+        showOnlineStatus(detail, false);
       } finally {
         btnCreateRoom.disabled = false;
         blurActiveElement();
@@ -3209,7 +3335,11 @@
         onlineLobbyModal.classList.remove("hidden");
         renderOnlineLobby(room);
       } catch (err) {
-        showOnlineStatus(err?.message || "加入房間失敗", false);
+        console.error("[joinRoom error]", err);
+        const text = err?.isUserMessage
+          ? err.message
+          : `加入失敗：${err?.code || err?.message || "未知錯誤"}`;
+        showOnlineStatus(text, false);
       } finally {
         btnJoinRoom.disabled = false;
         blurActiveElement();
@@ -3219,7 +3349,7 @@
 
   if (inputRoomCode) {
     inputRoomCode.addEventListener("input", () => {
-      inputRoomCode.value = inputRoomCode.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+      inputRoomCode.value = String(inputRoomCode.value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
     });
     inputRoomCode.addEventListener("keydown", (e) => {
       if (e.key === "Enter" && btnJoinRoom) btnJoinRoom.click();
@@ -3251,6 +3381,28 @@
       if (!api || !onlineCtx.isHost) return;
       AudioFX.playUiClick();
       api.setMap(btn.dataset.lobbyMap);
+      blurActiveElement();
+    });
+  });
+
+  if (btnLobbyFillAi) {
+    btnLobbyFillAi.addEventListener("click", () => {
+      const api = getOnlineAPI();
+      if (!api || !onlineCtx.isHost || !onlineCtx.roomData) return;
+      const meta = getRoomMeta(onlineCtx.roomData);
+      AudioFX.playUiClick();
+      api.setFillAI(!meta.fillAI);
+      blurActiveElement();
+    });
+  }
+
+  document.querySelectorAll("[data-lobby-ai-diff]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const api = getOnlineAPI();
+      if (!api || !onlineCtx.isHost || !onlineCtx.roomData) return;
+      if (!getRoomMeta(onlineCtx.roomData).fillAI) return;
+      AudioFX.playUiClick();
+      api.setAIDifficulty(btn.dataset.lobbyAiDiff);
       blurActiveElement();
     });
   });

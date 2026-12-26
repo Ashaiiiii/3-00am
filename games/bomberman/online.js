@@ -13,8 +13,7 @@ import {
   update,
   remove,
   onValue,
-  onDisconnect,
-  runTransaction
+  onDisconnect
 } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
 
 const firebaseConfig = {
@@ -31,8 +30,18 @@ const ROOMS_BASE = "games/bomberman/rooms";
 const CLIENT_ID_KEY = "bomberman_clientId";
 const NICKNAME_KEY = "bomberman_nickname";
 const SLOT_IDS = ["P1", "P2", "P3", "P4"];
+const AI_DIFF_KEYS = ["easy", "medium", "hard"];
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const STALE_ROOM_MS = 6 * 60 * 60 * 1000;
+
+function normalizeRoomMeta(room) {
+  const m = room && room.meta;
+  const diff = m && AI_DIFF_KEYS.includes(m.aiDifficulty) ? m.aiDifficulty : "medium";
+  return {
+    fillAI: !!(m && m.fillAI),
+    aiDifficulty: diff
+  };
+}
 
 let app = null;
 let db = null;
@@ -85,6 +94,19 @@ function emit(setObj, payload) {
   });
 }
 
+function formatFirebaseError(prefix, err) {
+  const code = err && err.code ? String(err.code) : "";
+  const msg = err && err.message ? String(err.message) : String(err || "未知錯誤");
+  const detail = code && !msg.includes(code) ? `[${code}] ${msg}` : msg;
+  return `${prefix}：${detail}`;
+}
+
+function userError(msg) {
+  const err = new Error(msg);
+  err.isUserMessage = true;
+  return err;
+}
+
 function toArray(val) {
   if (!val) return [];
   if (Array.isArray(val)) return val;
@@ -94,6 +116,7 @@ function toArray(val) {
 
 function sanitizeRoomCode(raw) {
   return String(raw || "")
+    .trim()
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
     .slice(0, 6);
@@ -245,7 +268,12 @@ async function createRoom({ nickname, roomType, mapId }) {
   const now = Date.now();
   for (let attempt = 0; attempt < 6; attempt++) {
     const candidate = generateRoomCode();
-    const snap = await get(ref(db, roomPath(candidate)));
+    let snap;
+    try {
+      snap = await get(ref(db, roomPath(candidate)));
+    } catch (err) {
+      throw new Error(formatFirebaseError("建立房間失敗", err));
+    }
     if (!snap.exists()) {
       pickedCode = candidate;
       break;
@@ -273,6 +301,10 @@ async function createRoom({ nickname, roomType, mapId }) {
     mapSeed,
     hostId: clientId,
     roundNum: 0,
+    meta: {
+      fillAI: false,
+      aiDifficulty: "medium"
+    },
     createdAt: now,
     updatedAt: now,
     players: {
@@ -288,7 +320,11 @@ async function createRoom({ nickname, roomType, mapId }) {
     }
   };
 
-  await set(ref(db, roomPath(pickedCode)), initialRoom);
+  try {
+    await set(ref(db, roomPath(pickedCode)), initialRoom);
+  } catch (err) {
+    throw new Error(formatFirebaseError("建立房間失敗", err));
+  }
   currentRoomState = initialRoom;
   lastInputSig = "";
   lastInputSentMs = 0;
@@ -299,58 +335,67 @@ async function createRoom({ nickname, roomType, mapId }) {
 
 async function joinRoom({ roomCode, nickname }) {
   ensureDb();
-  const code = sanitizeRoomCode(roomCode);
-  if (code.length < 4) {
-    throw new Error("請輸入正確房號（4–6 位英數）");
+  const cleanRoomCode = sanitizeRoomCode(roomCode);
+  if (cleanRoomCode.length < 4) {
+    throw userError("請輸入正確房號（4–6 位英數）");
   }
   const safeName = sanitizeNickname(nickname);
   saveNickname(safeName);
 
-  if (currentRoomCode && currentRoomCode !== code) {
+  if (currentRoomCode && currentRoomCode !== cleanRoomCode) {
     await leaveRoom();
   }
 
-  const rRef = ref(db, roomPath(code));
-  let rejectReason = null;
+  const rRef = ref(db, roomPath(cleanRoomCode));
+  let snap;
+  try {
+    snap = await get(rRef);
+  } catch (err) {
+    console.error("[joinRoom error]", err);
+    throw err;
+  }
 
-  const txResult = await runTransaction(rRef, (room) => {
-    if (!room) {
-      rejectReason = "搵唔到呢個房間，請檢查房號";
-      return undefined;
-    }
-    const status = room.status || "lobby";
-    const players = Object.assign({}, room.players || {});
-    const existingMe = players[clientId];
+  if (!snap.exists()) {
+    throw userError(`搵唔到房號 ${cleanRoomCode}`);
+  }
 
-    if (existingMe) {
-      existingMe.name = safeName;
-      existingMe.connected = true;
-      if (room.hostId === clientId) existingMe.ready = true;
-      room.players = players;
-      room.updatedAt = Date.now();
-      return room;
-    }
+  const room = snap.val() || {};
+  const status = room.status || "lobby";
+  const players = Object.assign({}, room.players || {});
+  const existingMe = players[clientId];
+  const now = Date.now();
+  const updates = { updatedAt: now };
 
+  if (existingMe) {
+    const rejoined = Object.assign({}, existingMe, {
+      name: safeName,
+      connected: true,
+      ready: room.hostId === clientId ? true : !!existingMe.ready
+    });
+    updates[`players/${clientId}`] = rejoined;
+  } else {
     if (status !== "lobby") {
-      rejectReason =
-        status === "result"
-          ? "房間剛結束對戰，請等房主返回大廳"
-          : "房間對戰進行中，請等下一局";
-      return undefined;
+      throw userError("房間已開戰或已結束");
     }
 
     const maxPlayers = Math.min(4, Math.max(2, Number(room.maxPlayers) || 2));
-    // Reclaim disconnected slots from previous lobby visitors
     const usedSlots = new Set();
+    const activeHumanIds = new Set();
+    const stalePids = [];
+
     Object.keys(players).forEach((pid) => {
       const p = players[pid];
       if (!p || p.connected === false) {
-        delete players[pid];
-      } else if (typeof p.slot === "number") {
-        usedSlots.add(p.slot);
+        stalePids.push(pid);
+      } else if (!p.isAI) {
+        activeHumanIds.add(pid);
+        if (typeof p.slot === "number") {
+          usedSlots.add(p.slot);
+        }
       }
     });
 
+    // Human-priority: pick lowest slot not held by a connected human (replaces AI preview slots)
     let freeSlot = -1;
     for (let s = 0; s < maxPlayers; s++) {
       if (!usedSlots.has(s)) {
@@ -360,12 +405,14 @@ async function joinRoom({ roomCode, nickname }) {
     }
 
     if (freeSlot === -1) {
-      rejectReason = "房間已滿";
-      return undefined;
+      throw userError("房間人數已滿");
     }
 
-    const now = Date.now();
-    players[clientId] = {
+    stalePids.forEach((pid) => {
+      updates[`players/${pid}`] = null;
+    });
+
+    const myPlayer = {
       clientId,
       slot: freeSlot,
       slotId: SLOT_IDS[freeSlot],
@@ -374,25 +421,50 @@ async function joinRoom({ roomCode, nickname }) {
       connected: true,
       joinedAt: now
     };
-    room.players = players;
-    if (!room.hostId || !players[room.hostId]) {
-      room.hostId = clientId;
-      players[clientId].ready = true;
+    if (!room.hostId || !activeHumanIds.has(room.hostId)) {
+      updates.hostId = clientId;
+      myPlayer.ready = true;
     }
-    room.updatedAt = now;
-    return room;
-  });
-
-  if (!txResult.committed || rejectReason) {
-    throw new Error(rejectReason || "加入房間失敗，請再試一次。");
+    updates[`players/${clientId}`] = myPlayer;
   }
 
-  const joinedRoom = txResult.snapshot.val();
+  try {
+    await update(rRef, updates);
+  } catch (err) {
+    console.error("[joinRoom error]", err);
+    throw err;
+  }
+
+  let joinedRoom = null;
+  try {
+    const freshSnap = await get(rRef);
+    if (freshSnap.exists()) {
+      joinedRoom = freshSnap.val();
+    }
+  } catch (_) {}
+
+  if (!joinedRoom) {
+    const mergedPlayers = Object.assign({}, players);
+    Object.keys(updates).forEach((k) => {
+      if (k.startsWith("players/")) {
+        const pid = k.slice("players/".length);
+        if (updates[k] === null) delete mergedPlayers[pid];
+        else mergedPlayers[pid] = updates[k];
+      }
+    });
+    joinedRoom = Object.assign({}, room, {
+      code: room.code || cleanRoomCode,
+      players: mergedPlayers,
+      hostId: updates.hostId || room.hostId,
+      updatedAt: now
+    });
+  }
+
   currentRoomState = joinedRoom;
   lastInputSig = "";
   lastInputSentMs = 0;
   lastSnapSentMs = 0;
-  attachRoomListeners(code);
+  attachRoomListeners(cleanRoomCode);
   return joinedRoom;
 }
 
@@ -484,6 +556,35 @@ async function setMap(mapId) {
   }
 }
 
+async function setFillAI(enabled) {
+  if (!db || !currentRoomCode || !isHost()) return;
+  try {
+    await update(ref(db, `${roomPath(currentRoomCode)}/meta`), {
+      fillAI: !!enabled
+    });
+    update(ref(db, roomPath(currentRoomCode)), {
+      updatedAt: Date.now()
+    }).catch(() => {});
+  } catch (err) {
+    emit(errorListeners, { message: "更新補位 AI 設定失敗", err });
+  }
+}
+
+async function setAIDifficulty(diff) {
+  if (!db || !currentRoomCode || !isHost()) return;
+  if (!AI_DIFF_KEYS.includes(diff)) return;
+  try {
+    await update(ref(db, `${roomPath(currentRoomCode)}/meta`), {
+      aiDifficulty: diff
+    });
+    update(ref(db, roomPath(currentRoomCode)), {
+      updatedAt: Date.now()
+    }).catch(() => {});
+  } catch (err) {
+    emit(errorListeners, { message: "更新 AI 難度失敗", err });
+  }
+}
+
 async function startMatch({ mapId, mapSeed, initialSnap }) {
   if (!db || !currentRoomCode || !isHost()) return;
   const nextRound = ((currentRoomState && currentRoomState.roundNum) || 0) + 1;
@@ -570,6 +671,7 @@ window.addEventListener("pagehide", () => {
 window.BombermanOnline = {
   ROOMS_BASE,
   SLOT_IDS,
+  AI_DIFF_KEYS,
   isAvailable,
   getInitError: () => initError,
   getClientId: () => clientId,
@@ -577,6 +679,7 @@ window.BombermanOnline = {
   saveNickname,
   sanitizeRoomCode,
   sanitizeNickname,
+  normalizeRoomMeta,
   generateRoomCode,
   toArray,
   getRoomCode: () => currentRoomCode,
@@ -590,6 +693,8 @@ window.BombermanOnline = {
   leaveRoom,
   setReady,
   setMap,
+  setFillAI,
+  setAIDifficulty,
   startMatch,
   setRoomStatus,
   returnToLobby,

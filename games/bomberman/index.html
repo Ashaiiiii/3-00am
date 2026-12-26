@@ -12,7 +12,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@500;700;900&display=swap" rel="stylesheet" />
   <title>街頭爆破：炸彈人 — Street Blast</title>
-  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./style.css?v=20261226" />
 </head>
 <body>
   <div class="app-shell">
@@ -301,12 +301,35 @@
 
         <div id="lobby-players-grid" class="lobby-players-grid"></div>
 
-        <div class="setup-section">
-          <span id="lobby-map-label" class="section-label">對戰地圖（房主選擇）</span>
-          <div id="lobby-map-row" class="segmented-row cols-3">
-            <button type="button" class="seg-btn" data-lobby-map="classic">經典標準場</button>
-            <button type="button" class="seg-btn" data-lobby-map="crossfire">十字快攻場</button>
-            <button type="button" class="seg-btn" data-lobby-map="worksite">工地迷宮場</button>
+        <div class="lobby-settings-panel">
+          <div class="setup-section lobby-map-section">
+            <span id="lobby-map-label" class="section-label">對戰地圖（房主選擇）</span>
+            <div id="lobby-map-row" class="segmented-row cols-3">
+              <button type="button" class="seg-btn" data-lobby-map="classic">經典標準場</button>
+              <button type="button" class="seg-btn" data-lobby-map="crossfire">十字快攻場</button>
+              <button type="button" class="seg-btn" data-lobby-map="worksite">工地迷宮場</button>
+            </div>
+          </div>
+
+          <div class="setup-section lobby-ai-section">
+            <div class="lobby-ai-toggle-row">
+              <span id="lobby-ai-toggle-label" class="section-label">空位補 AI</span>
+              <button type="button" id="btn-lobby-fill-ai" class="ai-switch-btn" role="switch" aria-checked="false" aria-labelledby="lobby-ai-toggle-label">
+                <span class="ai-switch-track" aria-hidden="true">
+                  <span class="ai-switch-thumb"></span>
+                </span>
+                <span id="lobby-fill-ai-state" class="ai-switch-text">關閉</span>
+              </button>
+            </div>
+
+            <div id="lobby-ai-diff-section" class="lobby-ai-diff-section is-disabled" aria-disabled="true">
+              <span id="lobby-ai-diff-label" class="section-label">補位 AI 難度</span>
+              <div id="lobby-ai-diff-row" class="segmented-row cols-3">
+                <button type="button" class="seg-btn" data-lobby-ai-diff="easy" disabled>新手</button>
+                <button type="button" class="seg-btn is-selected" data-lobby-ai-diff="medium" disabled>進階</button>
+                <button type="button" class="seg-btn" data-lobby-ai-diff="hard" disabled>大師</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -396,11 +419,11 @@
     </div>
   </div>
 
-  <script src="./audio.js"></script>
-  <script src="./maps.js"></script>
-  <script src="./renderer.js"></script>
-  <script src="./ai.js"></script>
-  <script src="./game.js"></script>
-  <script type="module" src="./online.js"></script>
+  <script src="./audio.js?v=20261226"></script>
+  <script src="./maps.js?v=20261226"></script>
+  <script src="./renderer.js?v=20261226"></script>
+  <script src="./ai.js?v=20261226"></script>
+  <script src="./game.js?v=20261226"></script>
+  <script type="module" src="./online.js?v=20261226"></script>
 </body>
 </html>

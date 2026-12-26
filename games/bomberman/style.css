@@ -1139,7 +1139,7 @@ textarea {
 
 .hud-players-group.is-compact .hud-name {
   font-size: 10.5px;
-  max-width: 58px;
+  max-width: 74px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1454,5 +1454,151 @@ textarea {
 
   .room-code-value {
     font-size: 22px;
+  }
+}
+
+/* ---------- Online Lobby AI Fill-in Controls ---------- */
+.lobby-card {
+  max-width: 520px;
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+}
+
+.lobby-settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.lobby-settings-panel .setup-section {
+  margin-bottom: 0;
+}
+
+.lobby-ai-section {
+  background: rgba(11, 13, 19, 0.56);
+  border: 1.5px solid #2b3548;
+  border-radius: 11px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lobby-ai-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lobby-ai-toggle-row .section-label {
+  margin-bottom: 0;
+}
+
+.ai-switch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 999px;
+  border: 1.5px solid #3c475c;
+  background: #141923;
+  color: #cbd5e1;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.ai-switch-btn:hover:not(:disabled) {
+  border-color: #64748b;
+}
+
+.ai-switch-btn.is-on {
+  background: rgba(6, 78, 59, 0.55);
+  border-color: #34d399;
+  color: #a7f3d0;
+}
+
+.ai-switch-btn:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.ai-switch-track {
+  position: relative;
+  width: 34px;
+  height: 19px;
+  border-radius: 999px;
+  background: #334155;
+  transition: background-color 140ms ease;
+}
+
+.ai-switch-btn.is-on .ai-switch-track {
+  background: #10b981;
+}
+
+.ai-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #f8fafc;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+  transition: transform 140ms ease;
+}
+
+.ai-switch-btn.is-on .ai-switch-thumb {
+  transform: translateX(15px);
+}
+
+.ai-switch-text {
+  min-width: 26px;
+  text-align: center;
+}
+
+.lobby-ai-diff-section {
+  transition: opacity 140ms ease, filter 140ms ease;
+}
+
+.lobby-ai-diff-section.is-disabled {
+  opacity: 0.45;
+  filter: grayscale(0.88);
+}
+
+.lobby-ai-diff-section .seg-btn:disabled {
+  cursor: default;
+}
+
+.lobby-slot.is-ai-fill {
+  border-style: solid;
+  background: rgba(14, 24, 38, 0.86);
+  border-color: #254a68;
+  opacity: 0.96;
+}
+
+.slot-pill.is-ai {
+  background: rgba(34, 211, 238, 0.18);
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  color: #67e8f9;
+}
+
+.lobby-settings-panel .segmented-row .seg-btn {
+  padding: 7px 6px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 560px) {
+  .lobby-card {
+    padding: 16px;
+  }
+
+  .lobby-players-grid {
+    gap: 6px;
+    margin-bottom: 10px;
   }
 }

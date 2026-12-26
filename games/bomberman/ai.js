@@ -63,8 +63,15 @@
     }
   };
 
+  const DIFF_ALIASES = {
+    easy: "rookie",
+    medium: "advanced",
+    hard: "master"
+  };
+
   function getConfig(diffId) {
-    return DIFFICULTY_CONFIGS[diffId] || DIFFICULTY_CONFIGS.advanced;
+    const resolved = DIFF_ALIASES[diffId] || diffId;
+    return DIFFICULTY_CONFIGS[resolved] || DIFFICULTY_CONFIGS.advanced;
   }
 
   function inBounds(x, y) {
@@ -371,10 +378,14 @@
     return 40;
   }
 
+  function getAliveEnemies(ai, state) {
+    return state.players.filter((p) => p !== ai && !p.dead);
+  }
+
   function findBestGoalPath(ai, state, dangerMap, cfg) {
     const startX = ai.gx;
     const startY = ai.gy;
-    const enemy = state.players.find((p) => p !== ai && !p.dead);
+    const enemies = getAliveEnemies(ai, state);
     const tps = tileSpeedTilesPerSec(ai);
     const centerX = Math.floor(COLS / 2);
     const centerY = Math.floor(ROWS / 2);
@@ -418,8 +429,12 @@
         }
       }
 
-      // Check enemy hunt path
-      if (enemy && curr.x === enemy.gx && curr.y === enemy.gy && curr.path.length > 0) {
+      // Check closest BFS-reachable alive enemy
+      if (
+        !bestEnemyPath &&
+        curr.path.length > 0 &&
+        enemies.some((en) => curr.x === en.gx && curr.y === en.gy)
+      ) {
         bestEnemyPath = curr.path;
       }
 
@@ -482,8 +497,13 @@
     return bestEnemyPath || bestCenterPath || null;
   }
 
-  function tryKickAmbush(ai, state, enemy) {
-    if (!ai.canKick || !enemy) return null;
+  function tryKickAmbush(ai, state, enemiesOrEnemy) {
+    const enemies = Array.isArray(enemiesOrEnemy)
+      ? enemiesOrEnemy
+      : enemiesOrEnemy
+      ? [enemiesOrEnemy]
+      : [];
+    if (!ai.canKick || enemies.length === 0) return null;
     for (let d = 0; d < DIRS.length; d++) {
       const [dx, dy] = DIRS[d];
       const bx = ai.gx + dx;
@@ -494,11 +514,13 @@
       const proj = projectSlideStop(state.grid, state.bombs, bx, by, dx, dy, bomb);
       if (proj.path.length < 2) continue;
 
-      // Does the kicked bomb travel into or blast-cross the enemy?
+      // Does the kicked bomb travel into or blast-cross any alive enemy?
       const stopBlast = getBlastCells(state.grid, proj.x, proj.y, bomb.power);
-      const hitsEnemy =
-        proj.path.some((c) => c.x === enemy.gx && c.y === enemy.gy) ||
-        stopBlast.some((c) => c.x === enemy.gx && c.y === enemy.gy);
+      const hitsEnemy = enemies.some(
+        (en) =>
+          proj.path.some((c) => c.x === en.gx && c.y === en.gy) ||
+          stopBlast.some((c) => c.x === en.gx && c.y === en.gy)
+      );
       const hitsSelf = stopBlast.some((c) => c.x === ai.gx && c.y === ai.gy);
 
       if (hitsEnemy && !hitsSelf) {
@@ -521,34 +543,41 @@
     return escape && escape.length > 0 ? escape : null;
   }
 
-  function evaluateTrapBomb(ai, enemy, state, cfg) {
-    if (!cfg.useTrapping || !enemy) return false;
-    const dist = Math.abs(enemy.gx - ai.gx) + Math.abs(enemy.gy - ai.gy);
-    if (dist > Math.max(ai.power + 2, 5)) return false;
+  function evaluateTrapBomb(ai, enemiesOrEnemy, state, cfg) {
+    if (!cfg.useTrapping) return false;
+    const enemies = Array.isArray(enemiesOrEnemy)
+      ? enemiesOrEnemy
+      : enemiesOrEnemy
+      ? [enemiesOrEnemy]
+      : [];
+    const maxDist = Math.max(ai.power + 2, 5);
+    const nearby = enemies.filter(
+      (en) => Math.abs(en.gx - ai.gx) + Math.abs(en.gy - ai.gy) <= maxDist
+    );
+    if (nearby.length === 0) return false;
 
     const virtualBomb = { gx: ai.gx, gy: ai.gy, power: ai.power, timer: 2.5 };
     const hypoDanger = buildDangerMap(state, virtualBomb, true);
-    const enemySafeNow = countReachableSafeTiles(
-      enemy.gx,
-      enemy.gy,
-      enemy,
-      state,
-      buildDangerMap(state, null, true)
-    );
-    const enemySafeAfter = countReachableSafeTiles(
-      enemy.gx,
-      enemy.gy,
-      enemy,
-      state,
-      hypoDanger,
-      new Set([`${ai.gx},${ai.gy}`])
-    );
-    return enemySafeAfter <= 2 && enemySafeAfter < enemySafeNow;
+    const nowDanger = buildDangerMap(state, null, true);
+    const blockedSet = new Set([`${ai.gx},${ai.gy}`]);
+
+    return nearby.some((en) => {
+      const enemySafeNow = countReachableSafeTiles(en.gx, en.gy, en, state, nowDanger);
+      const enemySafeAfter = countReachableSafeTiles(
+        en.gx,
+        en.gy,
+        en,
+        state,
+        hypoDanger,
+        blockedSet
+      );
+      return enemySafeAfter <= 2 && enemySafeAfter < enemySafeNow;
+    });
   }
 
   function think(ai, state, actions) {
     const cfg = getConfig(ai.aiDifficulty);
-    const enemy = state.players.find((p) => p !== ai && !p.dead);
+    const enemies = getAliveEnemies(ai, state);
     const dangerMap = buildDangerMap(state, null, cfg.considerChains);
     const standingDanger = dangerMap[ai.gy][ai.gx];
 
@@ -575,9 +604,9 @@
       return;
     }
 
-    // 2. Master: offensive Kick Bomb ambush if adjacent bomb can slam enemy
+    // 2. Master: offensive Kick Bomb ambush if adjacent bomb can slam an enemy
     if (cfg.useKickAmbush) {
-      const ambush = tryKickAmbush(ai, state, enemy);
+      const ambush = tryKickAmbush(ai, state, enemies);
       if (ambush) {
         ai.targetCell = { x: ambush.x, y: ambush.y, isKick: true, dx: ambush.kickDir.dx, dy: ambush.kickDir.dy };
         return;
@@ -587,11 +616,12 @@
     // 3. Evaluate placing a bomb at current safe tile
     const alreadyBombHere = !!getBombAt(state.bombs, ai.gx, ai.gy);
     if (!alreadyBombHere && ai.curBombs < ai.maxBombs) {
-      const hitsEnemy =
-        enemy &&
-        ((ai.gx === enemy.gx && Math.abs(ai.gy - enemy.gy) <= ai.power) ||
-          (ai.gy === enemy.gy && Math.abs(ai.gx - enemy.gx) <= ai.power)) &&
-        hasClearLOS(state.grid, ai.gx, ai.gy, enemy.gx, enemy.gy);
+      const hitsEnemy = enemies.some(
+        (en) =>
+          ((ai.gx === en.gx && Math.abs(ai.gy - en.gy) <= ai.power) ||
+            (ai.gy === en.gy && Math.abs(ai.gx - en.gx) <= ai.power)) &&
+          hasClearLOS(state.grid, ai.gx, ai.gy, en.gx, en.gy)
+      );
 
       const hitsBrick = DIRS.some(([dx, dy]) => {
         const bx = ai.gx + dx;
@@ -599,7 +629,7 @@
         return inBounds(bx, by) && state.grid[by][bx] === TILE.BRICK;
       });
 
-      const trapOpportunity = !hitsEnemy && evaluateTrapBomb(ai, enemy, state, cfg);
+      const trapOpportunity = !hitsEnemy && evaluateTrapBomb(ai, enemies, state, cfg);
 
       if (hitsEnemy || trapOpportunity || (hitsBrick && Math.random() < cfg.brickChance)) {
         const escapePath = canEscapeOwnBomb(ai, state, cfg);

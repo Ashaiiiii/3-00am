@@ -1048,7 +1048,8 @@
       const fxOffset = facing === "left" ? -5 : facing === "right" ? 5 : 0;
       const fw = facing === "down" ? 19 : 14;
       // Faceplate skin/warm shell
-      ctx.fillStyle = p.id === "AI" ? "#1e293b" : "#fde6d2";
+      const isBot = !!(p.isAI || p.id === "AI");
+      ctx.fillStyle = isBot ? "#1e293b" : "#fde6d2";
       ctx.strokeStyle = "#090b10";
       ctx.lineWidth = 1.5;
       roundedRectPath(ctx, fxOffset - fw / 2, helmY - 3, fw, 12, 4.5);
@@ -1056,7 +1057,7 @@
       ctx.stroke();
 
       // Eyes or tactical cyber visor
-      if (p.id === "AI") {
+      if (isBot) {
         ctx.fillStyle = colors.visor;
         const glowX = fxOffset - (facing === "down" ? 6 : 4.5);
         const glowW = facing === "down" ? 12 : 9;
