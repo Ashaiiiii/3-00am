@@ -59,6 +59,10 @@
           <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><circle cx="8" cy="8" r="3.5"/><circle cx="16" cy="8" r="3.5"/><path d="M2,20 L5,14 L11,14 L12,17"/><path d="M22,20 L19,14 L13,14 L12,17"/></svg>
           <span>本地雙人</span>
         </button>
+        <button type="button" id="btn-open-online" class="btn btn-online">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M6.5,17.5 A7.8,7.8 0 0 1 6.5,6.5"/><path d="M17.5,6.5 A7.8,7.8 0 0 1 17.5,17.5"/><path d="M3.5,20.5 A12,12 0 0 1 3.5,3.5"/><path d="M20.5,3.5 A12,12 0 0 1 20.5,20.5"/></svg>
+          <span>線上對戰（開房 PK）</span>
+        </button>
         <button type="button" id="btn-open-leaderboard" class="btn btn-gold">
           <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><path d="M6,4 H18 V10 A6,6 0 0 1 6,10 Z"/><line x1="12" y1="16" x2="12" y2="20"/><line x1="7" y1="20" x2="17" y2="20"/><path d="M6,6 H3 V9 A3,3 0 0 0 6,12"/><path d="M18,6 H21 V9 A3,3 0 0 1 18,12"/></svg>
           <span>龍虎榜</span>
@@ -99,6 +103,7 @@
       </div>
 
       <div class="nav-group nav-right">
+        <span id="online-room-badge" class="nav-pill online-room-badge hidden" aria-live="polite"></span>
         <button type="button" id="btn-toggle-f2f" class="nav-pill hidden" title="切換面對面分屏模式">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square" aria-hidden="true"><rect x="4" y="3" width="16" height="8"/><rect x="4" y="13" width="16" height="8"/></svg>
           <span class="hide-sm">分屏</span>
@@ -202,6 +207,14 @@
 
       <div id="char-p1" class="fighter-actor p1 is-idle" data-expr="idle" data-hat="none"></div>
       <div id="char-p2" class="fighter-actor p2 is-idle" data-expr="idle" data-hat="none"></div>
+
+      <div id="online-disconnect-banner" class="online-disconnect-banner hidden" role="status" aria-live="polite">
+        <div class="online-dc-title">
+          <svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" aria-hidden="true"><polygon points="12 3 22 20 2 20"/><line x1="12" y1="9" x2="12" y2="14"/><rect x="11" y="16.5" width="2" height="2" fill="currentColor" stroke="none"/></svg>
+          <span id="online-dc-title">對手暫時斷線，等待重連中… 60 秒</span>
+        </div>
+        <div id="online-dc-sub" class="online-dc-sub">回合倒數已暫停，60 秒內未重連將判對手棄權。</div>
+      </div>
 
       <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
     </main>
@@ -340,7 +353,7 @@
               </div>
               綜合分數 = 勝場 × 勝率。<br />
               同分依次比較：總勝場 → 勝率 → 最高連勝。<br />
-              真人 PK 榜同挑戰 AI 榜分開獨立計算。
+              真人 PK 榜合併本地雙人同線上對戰；挑戰 AI 榜獨立計算。
             </div>
           </div>
           <button type="button" class="modal-close" data-close="leaderboard-modal" aria-label="關閉">
@@ -355,6 +368,11 @@
       <div class="lb-tabs" role="tablist" aria-label="榜單模式切換">
         <button type="button" id="lb-tab-pvp" class="lb-tab is-active" data-lb-mode="pvp" role="tab" aria-selected="true">真人 PK 榜</button>
         <button type="button" id="lb-tab-ai" class="lb-tab" data-lb-mode="ai" role="tab" aria-selected="false">挑戰 AI 榜</button>
+      </div>
+
+      <div id="lb-sync-status" class="lb-sync-status" aria-live="polite">
+        <span id="lb-sync-dot" class="status-dot is-connecting" aria-hidden="true"></span>
+        <span id="lb-sync-text">準備連接全球榜單…</span>
       </div>
 
       <div id="lb-content" class="lb-table-wrap"></div>
@@ -403,12 +421,77 @@
     </div>
   </div>
 
+  <!-- ================= 線上對戰（開房 PK）彈窗 ================= -->
+  <div id="online-modal" class="overlay" role="dialog" aria-modal="true" aria-labelledby="online-title">
+    <div class="modal-card online-modal-card">
+      <div class="modal-header">
+        <h2 id="online-title">線上對戰（開房 PK）</h2>
+        <button type="button" class="modal-close" data-close="online-modal" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div id="online-tabs" class="lb-tabs" role="tablist" aria-label="線上模式切換">
+        <button type="button" id="online-tab-create" class="lb-tab is-active" role="tab" aria-selected="true">開新房（做房主）</button>
+        <button type="button" id="online-tab-join" class="lb-tab" role="tab" aria-selected="false">加入房間</button>
+      </div>
+
+      <div id="online-profile-box" class="setup-box p1-box">
+        <label class="setup-label" for="input-online-name">你的玩家名（同名自動繼承全球戰績）</label>
+        <input id="input-online-name" class="setup-input" type="text" maxlength="16" list="past-players-list" placeholder="例如：阿強" autocomplete="off" />
+        <div id="online-name-chips" class="name-chips"></div>
+        <span class="setup-label">揀返件頭飾</span>
+        <div id="online-hat-grid" class="hat-grid"></div>
+      </div>
+
+      <div id="online-panel-create" class="online-panel">
+        <div class="setup-switches">
+          <label class="switch-row">
+            <input type="checkbox" id="toggle-online-timer" checked />
+            <span>啟用 10 秒出招倒數（超時當發呆）</span>
+          </label>
+        </div>
+        <button type="button" id="btn-online-create" class="btn btn-online">建立房間（做藍方 P1）</button>
+      </div>
+
+      <div id="online-panel-join" class="online-panel hidden">
+        <div class="setup-box p2-box">
+          <label class="setup-label" for="input-online-room-id">輸入 4 位數房號</label>
+          <input id="input-online-room-id" class="setup-input online-input-code" type="text" inputmode="numeric" maxlength="4" placeholder="0000" autocomplete="off" />
+        </div>
+        <button type="button" id="btn-online-join" class="btn btn-blue">加入房間（做紅方 P2）</button>
+      </div>
+
+      <div id="online-panel-waiting" class="online-panel hidden">
+        <div class="online-waiting-box">
+          <div class="online-wait-label">房間號碼（貼邀請連結俾朋友即入）</div>
+          <div id="online-wait-code" class="online-wait-code">----</div>
+          <div class="online-wait-status">
+            <span class="status-dot is-connecting" aria-hidden="true"></span>
+            <span id="online-wait-status">等緊對手入房開打…</span>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" id="btn-copy-room-link" class="btn btn-gold">一鍵複製邀請連結</button>
+          <button type="button" id="btn-online-cancel-room" class="btn btn-danger btn-sm">取消並關閉房間</button>
+        </div>
+        <div id="online-copy-toast" class="online-copy-toast" aria-live="polite"></div>
+      </div>
+
+      <p id="online-error" class="setup-error hidden" aria-live="polite"></p>
+    </div>
+  </div>
+
   <!-- ================= 暫停選單 ================= -->
   <div id="pause-menu" class="overlay" role="dialog" aria-modal="true" aria-label="暫停選單">
     <div class="modal-card compact">
       <div class="modal-header" style="justify-content: center;">
         <h2>暫停中</h2>
       </div>
+      <p id="pause-online-note" class="pause-online-note hidden">線上對戰進行中，開暫停視窗唔會停對手嘅 10 秒倒數。</p>
       <div class="modal-actions" style="flex-direction: column;">
         <button type="button" id="btn-resume" class="btn btn-primary">返回對戰</button>
         <button type="button" id="btn-pause-restart" class="btn btn-gold">再打一局</button>
@@ -497,6 +580,7 @@
       </div>
       <div id="go-stats-grid" class="go-stats-grid"></div>
       <div id="share-toast" class="share-toast" aria-live="polite"></div>
+      <p id="go-rematch-status" class="go-rematch-status hidden" aria-live="polite"></p>
       <div class="modal-actions">
         <button type="button" id="btn-copy-share" class="btn btn-gold">一鍵複製戰績</button>
         <button type="button" id="btn-go-rematch" class="btn btn-primary">再打一局</button>
@@ -510,5 +594,6 @@
   <script src="./audio.js"></script>
   <script src="./fighters.js"></script>
   <script src="./game.js"></script>
+  <script type="module" src="./cloud.js"></script>
 </body>
 </html>

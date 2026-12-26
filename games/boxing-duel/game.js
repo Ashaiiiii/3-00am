@@ -12,6 +12,14 @@
 
   const LS_LEADERBOARD_KEY = "boxing-duel_leaderboard";
   const LS_SETUP_KEY = "boxing-duel_lastSetup";
+  const SS_ONLINE_SESSION = "boxing-duel_onlineSession";
+  const SS_CLIENT_ID = "boxing-duel_clientId";
+
+  let cloud = null;
+  let cloudLbCache = null; // { pvp: { [name]: bucket }, ai: { [name]: bucket } }
+  let cloudSyncState = "offline"; // "connecting" | "online" | "offline"
+  let unsubLb = null;
+  let lastCloudLbError = null;
 
   const $ = (id) => document.getElementById(id);
 
@@ -61,7 +69,7 @@
     };
   }
 
-  // ---------- 雙分頁龍虎榜持久化 ----------
+  // ---------- 雙分頁龍虎榜持久化（雲端 RTDB 優先，離線自動降級 localStorage） ----------
   function loadLeaderboard() {
     try {
       const raw = localStorage.getItem(LS_LEADERBOARD_KEY);
@@ -138,7 +146,7 @@
     return bucket;
   }
 
-  function recordMatchResult({ mode, p1Name, p2Name, winnerSide, p1Title, p2Title }) {
+  function recordMatchResult({ mode, p1Name, p2Name, winnerSide, p1Title, p2Title, skipCloud }) {
     const lb = loadLeaderboard();
     const n1 = String(p1Name || "").trim() || "Player 1";
     const n2 = String(p2Name || "").trim() || "Player 2";
@@ -162,16 +170,86 @@
     }
 
     saveLeaderboard(lb);
+    if (!skipCloud && cloud) {
+      syncMatchToCloud({ mode, p1Name: n1, p2Name: n2, winnerSide, p1Title, p2Title });
+    }
     return nowOut;
   }
 
-  function getRankedLeaderboard(mode) {
-    const lb = loadLeaderboard();
-    const key = mode === "ai" ? "ai" : "pvp";
+  async function syncMatchToCloud({ mode, p1Name, p2Name, winnerSide, p1Title, p2Title }) {
+    if (!cloud) return { ok: false, p1Streak: 0, p2Streak: 0 };
+    const n1 = String(p1Name || "").trim() || "Player 1";
+    const n2 = String(p2Name || "").trim() || "Player 2";
+    const lbMode = mode === "ai" ? "ai" : "pvp";
+    const res1 = winnerSide === 1 ? "win" : winnerSide === 2 ? "lose" : "draw";
+    const res2 = winnerSide === 2 ? "win" : winnerSide === 1 ? "lose" : "draw";
+
+    try {
+      const r1 = await cloud.recordPlayerMatchTx({
+        mode: lbMode,
+        playerName: n1,
+        result: res1,
+        opponentName: n2,
+        title: p1Title
+      });
+      let r2 = { ok: true, record: null };
+      if (lbMode === "pvp") {
+        r2 = await cloud.recordPlayerMatchTx({
+          mode: "pvp",
+          playerName: n2,
+          result: res2,
+          opponentName: n1,
+          title: p2Title
+        });
+      }
+
+      if (r1.ok && r1.record) {
+        if (!cloudLbCache) cloudLbCache = { pvp: {}, ai: {} };
+        cloudLbCache[lbMode][n1] = r1.record;
+        cloudSyncState = "online";
+      }
+      if (lbMode === "pvp" && r2.ok && r2.record) {
+        if (!cloudLbCache) cloudLbCache = { pvp: {}, ai: {} };
+        cloudLbCache.pvp[n2] = r2.record;
+      }
+      if ($("leaderboard-modal") && $("leaderboard-modal").classList.contains("active")) {
+        updateLbSyncStatusUI();
+        renderLeaderboard();
+      }
+      return {
+        ok: Boolean(r1.ok && (lbMode === "ai" || r2.ok)),
+        p1Streak: r1.record ? r1.record.currentStreak : 0,
+        p2Streak: r2.record ? r2.record.currentStreak : 0
+      };
+    } catch (err) {
+      lastCloudLbError = err;
+      return { ok: false, p1Streak: 0, p2Streak: 0 };
+    }
+  }
+
+  function updateLbSyncStatusUI() {
+    const dot = $("lb-sync-dot");
+    const txt = $("lb-sync-text");
+    if (!dot || !txt) return;
+    dot.classList.remove("is-online", "is-offline", "is-connecting");
+    if (cloudSyncState === "online") {
+      dot.classList.add("is-online");
+      txt.textContent = "全球雲端實時同步";
+    } else if (cloudSyncState === "connecting") {
+      dot.classList.add("is-connecting");
+      txt.textContent = "連接全球雲端榜單中…";
+    } else {
+      dot.classList.add("is-offline");
+      txt.textContent = "離線模式（顯示本地紀錄）";
+    }
+  }
+
+  function buildRankedRowsFromBucketMap(bucketMap) {
     const rows = [];
-    Object.values(lb.players).forEach((entry) => {
-      const b = entry && entry[key];
+    Object.entries(bucketMap || {}).forEach(([fallbackName, b]) => {
       if (!b) return;
+      const name = String(b.name || fallbackName || "").trim();
+      if (!name) return;
       const total = (b.wins || 0) + (b.losses || 0) + (b.draws || 0);
       if (total <= 0) return;
       const decided = (b.wins || 0) + (b.losses || 0);
@@ -179,7 +257,7 @@
       const score = b.wins * winRate;
       const titles = normalizeBucketTitles(b);
       rows.push({
-        name: entry.name,
+        name,
         wins: b.wins || 0,
         losses: b.losses || 0,
         draws: b.draws || 0,
@@ -205,36 +283,68 @@
     return rows;
   }
 
-  function getPastPlayerNames() {
+  function getRankedLeaderboard(mode) {
+    const key = mode === "ai" ? "ai" : "pvp";
+    if (cloudSyncState === "online" && cloudLbCache && cloudLbCache[key]) {
+      return buildRankedRowsFromBucketMap(cloudLbCache[key]);
+    }
     const lb = loadLeaderboard();
-    return Object.keys(lb.players)
-      .filter((k) => k.trim().length > 0)
-      .sort((a, b) => {
-        const ea = lb.players[a];
-        const eb = lb.players[b];
-        const ta = Math.max(ea.pvp?.updatedAt || 0, ea.ai?.updatedAt || 0);
-        const tb = Math.max(eb.pvp?.updatedAt || 0, eb.ai?.updatedAt || 0);
-        return tb - ta;
+    const localMap = {};
+    Object.values(lb.players).forEach((entry) => {
+      if (entry && entry[key]) {
+        localMap[entry.name] = { ...entry[key], name: entry.name };
+      }
+    });
+    return buildRankedRowsFromBucketMap(localMap);
+  }
+
+  function getPastPlayerNames() {
+    const merged = new Map();
+    const lb = loadLeaderboard();
+    Object.keys(lb.players).forEach((name) => {
+      const clean = name.trim();
+      if (!clean) return;
+      const ea = lb.players[name];
+      const ts = Math.max(ea?.pvp?.updatedAt || 0, ea?.ai?.updatedAt || 0);
+      merged.set(clean, Math.max(merged.get(clean) || 0, ts));
+    });
+    if (cloudLbCache) {
+      ["pvp", "ai"].forEach((k) => {
+        Object.entries(cloudLbCache[k] || {}).forEach(([name, b]) => {
+          const clean = String((b && b.name) || name || "").trim();
+          if (!clean) return;
+          const ts = Number(b && b.updatedAt) || 0;
+          merged.set(clean, Math.max(merged.get(clean) || 0, ts));
+        });
       });
+    }
+    return Array.from(merged.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map((item) => item[0]);
   }
 
   function deletePlayerFromTab(playerName, mode) {
     const name = String(playerName || "").trim();
     if (!name) return;
+    const key = mode === "ai" ? "ai" : "pvp";
     const lb = loadLeaderboard();
     const p = lb.players[name];
-    if (!p) return;
-    const key = mode === "ai" ? "ai" : "pvp";
-    p[key] = createEmptyModeRecord();
-    const hasPvp = (p.pvp?.wins || 0) + (p.pvp?.losses || 0) + (p.pvp?.draws || 0) > 0;
-    const hasAi = (p.ai?.wins || 0) + (p.ai?.losses || 0) + (p.ai?.draws || 0) > 0;
-    if (!hasPvp && !hasAi) delete lb.players[name];
-    saveLeaderboard(lb);
+    if (p) {
+      p[key] = createEmptyModeRecord();
+      const hasPvp = (p.pvp?.wins || 0) + (p.pvp?.losses || 0) + (p.pvp?.draws || 0) > 0;
+      const hasAi = (p.ai?.wins || 0) + (p.ai?.losses || 0) + (p.ai?.draws || 0) > 0;
+      if (!hasPvp && !hasAi) delete lb.players[name];
+      saveLeaderboard(lb);
+    }
+    if (cloudLbCache && cloudLbCache[key]) delete cloudLbCache[key][name];
+    if (cloud) {
+      cloud.deletePlayerTx(key, name).catch(() => {});
+    }
   }
 
   function clearLeaderboardTab(mode) {
-    const lb = loadLeaderboard();
     const key = mode === "ai" ? "ai" : "pvp";
+    const lb = loadLeaderboard();
     Object.keys(lb.players).forEach((name) => {
       if (lb.players[name]) lb.players[name][key] = createEmptyModeRecord();
       const p = lb.players[name];
@@ -243,12 +353,20 @@
       if (!hasPvp && !hasAi) delete lb.players[name];
     });
     saveLeaderboard(lb);
+    if (cloudLbCache) cloudLbCache[key] = {};
+    if (cloud) {
+      cloud.clearTab(key).catch(() => {});
+    }
   }
 
   function clearAllLeaderboard() {
     try {
       localStorage.removeItem(LS_LEADERBOARD_KEY);
     } catch (_) {}
+    if (cloudLbCache) cloudLbCache = { pvp: {}, ai: {} };
+    if (cloud) {
+      cloud.clearAll().catch(() => {});
+    }
   }
 
   // ---------- 偏好設定 ----------
@@ -260,7 +378,10 @@
       p2Hat: "towel",
       aiId: "uncle",
       timerEnabled: false,
-      faceToFace: false
+      faceToFace: false,
+      onlineName: "",
+      onlineHat: "sunglasses",
+      onlineTimerEnabled: true
     };
     try {
       const raw = localStorage.getItem(LS_SETUP_KEY);
@@ -284,6 +405,28 @@
   let expandedFoeRow = null;
   let lastShareText = "";
   let sessionLossStreak = { p1: 0, p2: 0 };
+
+  let onlineTab = "create";
+  let online = {
+    active: false,
+    roomId: "",
+    side: 1, // 1 = Host(P1), 2 = Guest(P2)
+    clientId: "",
+    matchIndex: 1,
+    timerEnabled: true,
+    turnDurationSec: D.ONLINE_TURN_SECONDS || 10,
+    unsubRoom: null,
+    lastRoom: null,
+    lastAnimatedKey: "",
+    resolvingRoundKey: "",
+    forfeitClaimedKey: "",
+    lbRecordedKey: "",
+    mySubmittedRound: 0,
+    dcInterval: null,
+    turnInterval: null,
+    hasEnteredGame: false,
+    wasWaiting: false
+  };
 
   let timerInterval = null;
   let timerRemaining = D.TURN_TIMER_SECONDS;
@@ -862,6 +1005,7 @@
 
   function startTurnTimer() {
     stopTurnTimer(false);
+    if (state.mode === "online") return;
     const badge = $("timer-badge");
     const valEl = $("timer-value");
     if (!state.timerEnabled || state.isPaused || state.isGameOver || state.isResolving) {
@@ -1209,29 +1353,72 @@
     restartGame();
   }
 
+  function updateMoveKeyLabels(isOnline) {
+    const p2Grid = $("p2-move-grid");
+    if (!p2Grid) return;
+    const keys = isOnline ? D.P1_KEYS : D.P2_KEYS;
+    p2Grid.querySelectorAll(".move-btn .key-cap").forEach((el, idx) => {
+      if (keys[idx]) el.textContent = keys[idx];
+    });
+  }
+
   function applyLayoutMode() {
     const screen = $("game-screen");
     const panel = $("controls-panel");
     const p1Block = $("p1-control-block");
     const p2Block = $("p2-control-block");
     const f2fBtn = $("btn-toggle-f2f");
+    const roomBadge = $("online-room-badge");
 
-    const isPvp = state.mode === "pvp";
-    panel.classList.toggle("single-player", !isPvp);
-    p1Block.classList.toggle("is-pvp", isPvp);
-    p2Block.classList.toggle("is-pvp", isPvp);
-    p2Block.classList.toggle("hidden", !isPvp);
-    f2fBtn.classList.toggle("hidden", !isPvp);
-    f2fBtn.classList.toggle("is-active", state.faceToFace);
-    screen.classList.toggle("face-to-face", state.faceToFace);
+    const isLocalPvp = state.mode === "pvp";
+    const isOnline = state.mode === "online";
+    const showSingle = !isLocalPvp;
+    const myOnlineSide = isOnline ? online.side : 1;
+
+    panel.classList.toggle("single-player", showSingle);
+    p1Block.classList.toggle("is-pvp", isLocalPvp || isOnline);
+    p2Block.classList.toggle("is-pvp", isLocalPvp || isOnline);
+
+    if (isOnline) {
+      p1Block.classList.toggle("hidden", myOnlineSide !== 1);
+      p2Block.classList.toggle("hidden", myOnlineSide !== 2);
+      state.faceToFace = false;
+    } else {
+      p1Block.classList.remove("hidden");
+      p2Block.classList.toggle("hidden", !isLocalPvp);
+    }
+
+    updateMoveKeyLabels(isOnline);
+
+    if (f2fBtn) {
+      f2fBtn.classList.toggle("hidden", !isLocalPvp);
+      f2fBtn.classList.toggle("is-active", state.faceToFace);
+    }
+    if (roomBadge) {
+      if (isOnline && online.roomId) {
+        roomBadge.textContent = `房號 ${online.roomId}`;
+        roomBadge.classList.remove("hidden");
+      } else {
+        roomBadge.classList.add("hidden");
+      }
+    }
+    screen.classList.toggle("face-to-face", state.faceToFace && isLocalPvp);
 
     $("p1-name-display").textContent = state.p1.name;
     $("p2-name-display").textContent = state.p2.name;
-    $("p1-control-title").textContent = `${state.p1.name}（藍方）`;
-    $("p2-control-title").textContent = `${state.p2.name}（紅方）`;
+    $("p1-control-title").textContent = isOnline && myOnlineSide === 1
+      ? `${state.p1.name}（藍方 · 你）`
+      : `${state.p1.name}（藍方）`;
+    $("p2-control-title").textContent = isOnline && myOnlineSide === 2
+      ? `${state.p2.name}（紅方 · 你）`
+      : `${state.p2.name}（紅方）`;
   }
 
   function restartGame() {
+    if (state.mode === "online") {
+      handleOnlineRematchClick();
+      return;
+    }
     state.matchSessionId += 1;
     clearScheduledTimers();
     clearFx();
@@ -1259,6 +1446,14 @@
     setPanelLocked(2, false);
     clearMoveButtonFocus();
 
+    const rematchStatus = $("go-rematch-status");
+    if (rematchStatus) rematchStatus.classList.add("hidden");
+    const rematchBtn = $("btn-go-rematch");
+    if (rematchBtn) {
+      rematchBtn.disabled = false;
+      rematchBtn.textContent = "再打一局";
+    }
+
     hideOverlay("pause-menu");
     hideOverlay("game-over");
     hideOverlay("instructions");
@@ -1271,12 +1466,31 @@
   }
 
   function goHome() {
+    if (online.active) {
+      leaveOnlineSession(true);
+    }
     state.matchSessionId += 1;
     clearScheduledTimers();
     stopTurnTimer(true);
+    stopOnlineTimers();
     clearFx();
     resetFinisherOverlays();
     lockAdminMode();
+    const dcBanner = $("online-disconnect-banner");
+    if (dcBanner) dcBanner.classList.add("hidden");
+    const roomBadge = $("online-room-badge");
+    if (roomBadge) roomBadge.classList.add("hidden");
+    const pauseNote = $("pause-online-note");
+    if (pauseNote) pauseNote.classList.add("hidden");
+    const pauseRestart = $("btn-pause-restart");
+    if (pauseRestart) pauseRestart.classList.remove("hidden");
+    const rematchStatus = $("go-rematch-status");
+    if (rematchStatus) rematchStatus.classList.add("hidden");
+    const rematchBtn = $("btn-go-rematch");
+    if (rematchBtn) {
+      rematchBtn.disabled = false;
+      rematchBtn.textContent = "再打一局";
+    }
     const crowd = $("stage-crowd");
     if (crowd) crowd.classList.remove("is-cheering");
     state.isPaused = false;
@@ -1284,18 +1498,25 @@
     setReadyBadge(2, "", false);
     setPanelLocked(1, false);
     setPanelLocked(2, false);
+    updateMoveKeyLabels(false);
     clearMoveButtonFocus();
     hideOverlay("pause-menu");
     hideOverlay("game-over");
     hideOverlay("instructions");
     hideOverlay("setup-modal");
+    hideOverlay("online-modal");
     switchScreen("menu-screen");
   }
 
   function pauseGame() {
     if (!$("game-screen").classList.contains("active")) return;
-    state.isPaused = true;
-    stopTurnTimer(state.isGameOver);
+    const isOnline = state.mode === "online";
+    state.isPaused = !isOnline;
+    if (!isOnline) stopTurnTimer(state.isGameOver);
+    const pauseNote = $("pause-online-note");
+    if (pauseNote) pauseNote.classList.toggle("hidden", !isOnline);
+    const pauseRestart = $("btn-pause-restart");
+    if (pauseRestart) pauseRestart.classList.toggle("hidden", isOnline);
     const resumeBtn = $("btn-resume");
     if (resumeBtn) resumeBtn.textContent = state.isGameOver ? "返回結算卡" : "返回對戰";
     showOverlay("pause-menu");
@@ -1308,7 +1529,7 @@
       showOverlay("game-over");
       return;
     }
-    if (!state.isResolving && (!state.p1.action || !state.p2.action)) {
+    if (state.mode !== "online" && !state.isResolving && (!state.p1.action || !state.p2.action)) {
       startTurnTimer();
     }
   }
@@ -1371,11 +1592,18 @@
   }
 
   function handlePlayerInput(playerNum, action, sourceBtn) {
-    if (state.isPaused || state.isGameOver || state.isResolving) return;
-    if (playerNum === 2 && state.mode !== "pvp") return;
+    if (state.isGameOver || state.isResolving) return;
+    if (state.mode !== "online" && state.isPaused) return;
+    if (state.mode === "ai" && playerNum === 2) return;
+    if (state.mode === "online") {
+      if (!online.active || !cloud) return;
+      if (playerNum !== online.side) return;
+      if (online.lastRoom && (online.lastRoom.status !== "playing" || online.lastRoom.pausedByDisconnect)) return;
+      if (online.mySubmittedRound === state.round) return;
+    }
 
     const actor = playerNum === 1 ? state.p1 : state.p2;
-    if (state.mode === "pvp" && actor.action) return;
+    if ((state.mode === "pvp" || state.mode === "online") && actor.action) return;
 
     if (action.cost > actor.energy) {
       const btn = sourceBtn || document.querySelector(`.move-btn[data-player="${playerNum}"][data-action-id="${action.id}"]`);
@@ -1386,6 +1614,29 @@
 
     A.playLock();
     actor.action = action;
+
+    if (state.mode === "online") {
+      online.mySubmittedRound = state.round;
+      if (sourceBtn && typeof sourceBtn.blur === "function") sourceBtn.blur();
+      clearMoveButtonFocus();
+      setPanelLocked(playerNum, true, "已送出，等緊對手出招");
+      setReadyBadge(playerNum, "已鎖定", true);
+      updateMoveButtonStates();
+      const submitRound = state.round;
+      cloud.submitMove(online.roomId, submitRound, online.side, action.id).then((res) => {
+        if (!res || !res.ok) {
+          if (online.active && online.mySubmittedRound === submitRound && state.round === submitRound && !state.isResolving) {
+            online.mySubmittedRound = 0;
+            actor.action = null;
+            setPanelLocked(playerNum, false);
+            setReadyBadge(playerNum, "", false);
+            updateMoveButtonStates();
+            spawnFloatText(playerNum, "網絡唔穩，再撳一次！", "info");
+          }
+        }
+      });
+      return;
+    }
 
     if (state.mode === "pvp") {
       // 真正盲選防穿橋：即時 blur 按鈕、唔亮任何選取色、蓋上完全不透明「已鎖定」遮罩
@@ -1464,113 +1715,105 @@
   }
 
   // ---------- 核心回合結算與動態節奏 ----------
-  function resolveTurn() {
-    state.isResolving = true;
-    const token = state.matchSessionId;
-    const a1 = state.p1.action;
-    const a2 = state.p2.action;
+  function cloneFighterSnap(f) {
+    return {
+      name: f.name,
+      hatId: f.hatId || "none",
+      hatIntact: f.hatIntact !== false,
+      hp: f.hp,
+      energy: f.energy,
+      guardStreak: f.guardStreak || 0,
+      isDead: Boolean(f.isDead),
+      koStyle: f.koStyle || null,
+      stats: { ...createEmptyStats(), ...(f.stats || {}) }
+    };
+  }
 
-    // 喺鏡頭拉近或受擊位移前量好雙方中心，供鉸剪腳、裂紋同錯開飄字精準對位
-    updateFighterTargetDistances();
-    const preCenter1 = getFighterCenter(1);
-    const preCenter2 = getFighterCenter(2);
-
-    if (state.mode === "pvp") {
-      clearMoveButtonFocus();
-      setPanelLocked(1, true, "開牌結算中");
-      setPanelLocked(2, true, "開牌結算中");
-    }
-
-    // 記錄玩家最近出招習慣供「九龍城讀心王」追蹤
-    state.p1History.push({
-      actionId: a1.id,
-      p1EnergyBefore: state.p1.energy,
-      p1GuardStreakBefore: state.p1.guardStreak
-    });
-    if (state.p1History.length > 6) state.p1History.shift();
+  function buildResolvedTurnPacket(p1Snap, p2Snap, a1Obj, a2Obj, roundNum, matchIdx) {
+    const a1 = a1Obj || D.ACTIONS.IDLE;
+    const a2 = a2Obj || D.ACTIONS.IDLE;
+    const p1 = cloneFighterSnap(p1Snap);
+    const p2 = cloneFighterSnap(p2Snap);
 
     const out = computeTurnOutcome({
       a1,
       a2,
-      p1Energy: state.p1.energy,
-      p2Energy: state.p2.energy,
-      p1GuardStreak: state.p1.guardStreak,
-      p2GuardStreak: state.p2.guardStreak
+      p1Energy: p1.energy,
+      p2Energy: p2.energy,
+      p1GuardStreak: p1.guardStreak,
+      p2GuardStreak: p2.guardStreak
     });
 
-    // 套用數值（無任何殘血加成）
-    state.p1.energy = out.p1Energy;
-    state.p2.energy = out.p2Energy;
-    state.p1.guardStreak = out.p1GuardStreak;
-    state.p2.guardStreak = out.p2GuardStreak;
-    state.p1.hp = Math.max(0, state.p1.hp - out.p1DmgTaken);
-    state.p2.hp = Math.max(0, state.p2.hp - out.p2DmgTaken);
+    p1.energy = out.p1Energy;
+    p2.energy = out.p2Energy;
+    p1.guardStreak = out.p1GuardStreak;
+    p2.guardStreak = out.p2GuardStreak;
+    p1.hp = Math.max(0, p1.hp - out.p1DmgTaken);
+    p2.hp = Math.max(0, p2.hp - out.p2DmgTaken);
 
-    // 統計資料累積
-    state.p1.stats.turns = state.round;
-    state.p2.stats.turns = state.round;
-    state.p1.stats.maxGuardStreak = Math.max(state.p1.stats.maxGuardStreak, out.p1GuardStreak);
-    state.p2.stats.maxGuardStreak = Math.max(state.p2.stats.maxGuardStreak, out.p2GuardStreak);
-    state.p1.stats.dmgDealt += out.p2DmgTaken;
-    state.p2.stats.dmgDealt += out.p1DmgTaken;
-    if (state.p1.hp > 0 && state.p1.hp <= D.LOW_HP_THRESHOLD) state.p1.stats.wasLowHp = true;
-    if (state.p2.hp > 0 && state.p2.hp <= D.LOW_HP_THRESHOLD) state.p2.stats.wasLowHp = true;
+    p1.stats.turns = roundNum;
+    p2.stats.turns = roundNum;
+    p1.stats.maxGuardStreak = Math.max(p1.stats.maxGuardStreak, out.p1GuardStreak);
+    p2.stats.maxGuardStreak = Math.max(p2.stats.maxGuardStreak, out.p2GuardStreak);
+    p1.stats.dmgDealt += out.p2DmgTaken;
+    p2.stats.dmgDealt += out.p1DmgTaken;
+    if (p1.hp > 0 && p1.hp <= D.LOW_HP_THRESHOLD) p1.stats.wasLowHp = true;
+    if (p2.hp > 0 && p2.hp <= D.LOW_HP_THRESHOLD) p2.stats.wasLowHp = true;
 
-    if (a1.id === D.ACTIONS.CHARGE.id) state.p1.stats.charges += 1;
-    if (a2.id === D.ACTIONS.CHARGE.id) state.p2.stats.charges += 1;
-    if (out.p1ChargeBroken) state.p1.stats.chargesBroken += 1;
-    if (out.p2ChargeBroken) state.p2.stats.chargesBroken += 1;
-    if (a1.id === D.ACTIONS.IDLE.id) state.p1.stats.idleTurns += 1;
-    if (a2.id === D.ACTIONS.IDLE.id) state.p2.stats.idleTurns += 1;
+    if (a1.id === D.ACTIONS.CHARGE.id) p1.stats.charges += 1;
+    if (a2.id === D.ACTIONS.CHARGE.id) p2.stats.charges += 1;
+    if (out.p1ChargeBroken) p1.stats.chargesBroken += 1;
+    if (out.p2ChargeBroken) p2.stats.chargesBroken += 1;
+    if (a1.id === D.ACTIONS.IDLE.id) p1.stats.idleTurns += 1;
+    if (a2.id === D.ACTIONS.IDLE.id) p2.stats.idleTurns += 1;
     if (out.isClash) {
-      state.p1.stats.clashes += 1;
-      state.p2.stats.clashes += 1;
+      p1.stats.clashes += 1;
+      p2.stats.clashes += 1;
     }
     if (out.isMutualScissors) {
-      state.p1.stats.mutualScissors += 1;
-      state.p2.stats.mutualScissors += 1;
+      p1.stats.mutualScissors += 1;
+      p2.stats.mutualScissors += 1;
     }
-    if (out.p2DmgTaken > 0 && a1.id === D.ACTIONS.UPPERCUT.id) state.p1.stats.uppercutsLanded += 1;
-    if (out.p1DmgTaken > 0 && a2.id === D.ACTIONS.UPPERCUT.id) state.p2.stats.uppercutsLanded += 1;
+    if (out.p2DmgTaken > 0 && a1.id === D.ACTIONS.UPPERCUT.id) p1.stats.uppercutsLanded += 1;
+    if (out.p1DmgTaken > 0 && a2.id === D.ACTIONS.UPPERCUT.id) p2.stats.uppercutsLanded += 1;
     if (out.p2DmgTaken > 0 && a1.id === D.ACTIONS.SCISSORS.id) {
-      state.p1.stats.scissorsLanded += 1;
-      state.p2.stats.scissorsTaken += 1;
+      p1.stats.scissorsLanded += 1;
+      p2.stats.scissorsTaken += 1;
     }
     if (out.p1DmgTaken > 0 && a2.id === D.ACTIONS.SCISSORS.id) {
-      state.p2.stats.scissorsLanded += 1;
-      state.p1.stats.scissorsTaken += 1;
+      p2.stats.scissorsLanded += 1;
+      p1.stats.scissorsTaken += 1;
     }
     if (out.p1DodgedScissors) {
-      state.p1.stats.scissorsDodged += 1;
-      state.p2.stats.scissorsWhiffed += 1;
-      state.p1.stats.mindReadHits += 1;
+      p1.stats.scissorsDodged += 1;
+      p2.stats.scissorsWhiffed += 1;
+      p1.stats.mindReadHits += 1;
     }
     if (out.p2DodgedScissors) {
-      state.p2.stats.scissorsDodged += 1;
-      state.p1.stats.scissorsWhiffed += 1;
-      state.p2.stats.mindReadHits += 1;
+      p2.stats.scissorsDodged += 1;
+      p1.stats.scissorsWhiffed += 1;
+      p2.stats.mindReadHits += 1;
     }
-    if (out.p1Defended && a2.type === "attack" && a2.cost >= 1) state.p1.stats.mindReadHits += 1;
-    if (out.p2Defended && a1.type === "attack" && a1.cost >= 1) state.p2.stats.mindReadHits += 1;
+    if (out.p1Defended && a2.type === "attack" && a2.cost >= 1) p1.stats.mindReadHits += 1;
+    if (out.p2Defended && a1.type === "attack" && a1.cost >= 1) p2.stats.mindReadHits += 1;
     if (out.p2GuardBroken && out.p2DmgTaken > 0) {
-      state.p2.stats.guardBreaksTaken += 1;
-      state.p1.stats.guardBreakCaused += 1;
+      p2.stats.guardBreaksTaken += 1;
+      p1.stats.guardBreakCaused += 1;
     }
     if (out.p1GuardBroken && out.p1DmgTaken > 0) {
-      state.p1.stats.guardBreaksTaken += 1;
-      state.p2.stats.guardBreakCaused += 1;
+      p1.stats.guardBreaksTaken += 1;
+      p2.stats.guardBreakCaused += 1;
     }
 
-    const willKo = state.p1.hp <= 0 || state.p2.hp <= 0;
-    if (willKo) stopTurnTimer(true);
-
+    const willKo = p1.hp <= 0 || p2.hp <= 0;
+    const winnerSide = !willKo ? null : (p1.hp <= 0 && p2.hp <= 0) ? 0 : p1.hp <= 0 ? 2 : 1;
     const hasHeavy = a1.id === D.ACTIONS.HEAVY.id || a2.id === D.ACTIONS.HEAVY.id;
     const hasUpper = a1.id === D.ACTIONS.UPPERCUT.id || a2.id === D.ACTIONS.UPPERCUT.id;
     const hasScissors = a1.id === D.ACTIONS.SCISSORS.id || a2.id === D.ACTIONS.SCISSORS.id;
     const isScissorsFinisher =
       !out.isMutualScissors &&
-      ((out.p2DmgTaken > 0 && a1.id === D.ACTIONS.SCISSORS.id && state.p2.hp <= 0) ||
-        (out.p1DmgTaken > 0 && a2.id === D.ACTIONS.SCISSORS.id && state.p1.hp <= 0));
+      ((out.p2DmgTaken > 0 && a1.id === D.ACTIONS.SCISSORS.id && p2.hp <= 0) ||
+        (out.p1DmgTaken > 0 && a2.id === D.ACTIONS.SCISSORS.id && p1.hp <= 0));
 
     const isHeavyTurn =
       out.p1DmgTaken >= 25 ||
@@ -1584,18 +1827,28 @@
     else if (out.isClash || hasUpper) resolveMs = 1240;
     else if (hasHeavy || isHeavyTurn) resolveMs = 1120;
 
-    // 旁白文案組裝（零 Emoji）
+    // 決定性小道具旗標（確保線上 P1 / P2 畫面同步飛牙同飛頭飾）
+    const p1HeavyOrBig = out.p1DmgTaken > 0 && (a2.id === D.ACTIONS.HEAVY.id || a2.id === D.ACTIONS.UPPERCUT.id || a2.id === D.ACTIONS.SCISSORS.id || p1.hp <= 0);
+    const p2HeavyOrBig = out.p2DmgTaken > 0 && (a1.id === D.ACTIONS.HEAVY.id || a1.id === D.ACTIONS.UPPERCUT.id || a1.id === D.ACTIONS.SCISSORS.id || p2.hp <= 0);
+    const p1HatKnocked = Boolean(p1HeavyOrBig && p1.hatIntact && p1.hatId !== "none");
+    const p2HatKnocked = Boolean(p2HeavyOrBig && p2.hatIntact && p2.hatId !== "none");
+    if (p1HatKnocked) p1.hatIntact = false;
+    if (p2HatKnocked) p2.hatIntact = false;
+    const p1ToothPop = Boolean(p1HeavyOrBig && (Math.random() < 0.65 || a2.id === D.ACTIONS.SCISSORS.id || p1.hp <= 0));
+    const p2ToothPop = Boolean(p2HeavyOrBig && (Math.random() < 0.65 || a1.id === D.ACTIONS.SCISSORS.id || p2.hp <= 0));
+
+    // 決定性港式旁白文案（零 Emoji）
     const lines = [];
     if (out.isMutualScissors) {
-      lines.push(D.say("mutualScissorsPinwheel", { p1: state.p1.name, p2: state.p2.name }));
+      lines.push(D.say("mutualScissorsPinwheel", { p1: p1.name, p2: p2.name }));
     } else if (out.isClash) {
       lines.push(D.say("sameAttackClash", { move: a1.name }));
     } else if (out.p1DodgedScissors) {
-      lines.push(D.say("scissorsWhiffPillar", { atk: state.p2.name, def: state.p1.name }));
+      lines.push(D.say("scissorsWhiffPillar", { atk: p2.name, def: p1.name }));
     } else if (out.p2DodgedScissors) {
-      lines.push(D.say("scissorsWhiffPillar", { atk: state.p1.name, def: state.p2.name }));
+      lines.push(D.say("scissorsWhiffPillar", { atk: p1.name, def: p2.name }));
     } else if (a1.id === D.ACTIONS.CHARGE.id && a2.id === D.ACTIONS.CHARGE.id) {
-      lines.push(D.say("mutualCharge", { p1: state.p1.name, p2: state.p2.name }));
+      lines.push(D.say("mutualCharge", { p1: p1.name, p2: p2.name }));
     } else if (a1.id === D.ACTIONS.GUARD.id && a2.id === D.ACTIONS.GUARD.id) {
       lines.push(D.say("mutualGuard"));
     } else if (a1.id === D.ACTIONS.DUCK.id && a2.id === D.ACTIONS.DUCK.id) {
@@ -1604,41 +1857,135 @@
       lines.push(D.say("mutualIdle"));
     } else {
       if (out.p2DmgTaken > 0) {
-        if (out.p2GuardBroken) lines.push(D.say("guardBreak", { atk: state.p1.name, def: state.p2.name, dmg: out.p2DmgTaken }));
-        else if (out.p2ChargeBroken) lines.push(D.say("chargeBroken", { atk: state.p1.name, def: state.p2.name }));
-        else if (out.p2ChargeKeptOnJab) lines.push(D.say("chargeWithJab", { atk: state.p1.name, def: state.p2.name }));
-        else if (a1.id === D.ACTIONS.SCISSORS.id) lines.push(D.say("scissorsHit", { atk: state.p1.name, def: state.p2.name }));
-        else if (a1.id === D.ACTIONS.UPPERCUT.id) lines.push(D.say("uppercutHit", { atk: state.p1.name, def: state.p2.name, dmg: out.p2DmgTaken }));
-        else if (a1.id === D.ACTIONS.HEAVY.id) lines.push(D.say("heavyHit", { atk: state.p1.name, def: state.p2.name, dmg: out.p2DmgTaken }));
-        else lines.push(D.say("jabHit", { atk: state.p1.name, def: state.p2.name, dmg: out.p2DmgTaken }));
+        if (out.p2GuardBroken) lines.push(D.say("guardBreak", { atk: p1.name, def: p2.name, dmg: out.p2DmgTaken }));
+        else if (out.p2ChargeBroken) lines.push(D.say("chargeBroken", { atk: p1.name, def: p2.name }));
+        else if (out.p2ChargeKeptOnJab) lines.push(D.say("chargeWithJab", { atk: p1.name, def: p2.name }));
+        else if (a1.id === D.ACTIONS.SCISSORS.id) lines.push(D.say("scissorsHit", { atk: p1.name, def: p2.name }));
+        else if (a1.id === D.ACTIONS.UPPERCUT.id) lines.push(D.say("uppercutHit", { atk: p1.name, def: p2.name, dmg: out.p2DmgTaken }));
+        else if (a1.id === D.ACTIONS.HEAVY.id) lines.push(D.say("heavyHit", { atk: p1.name, def: p2.name, dmg: out.p2DmgTaken }));
+        else lines.push(D.say("jabHit", { atk: p1.name, def: p2.name, dmg: out.p2DmgTaken }));
       }
       if (out.p1DmgTaken > 0) {
-        if (out.p1GuardBroken) lines.push(D.say("guardBreak", { atk: state.p2.name, def: state.p1.name, dmg: out.p1DmgTaken }));
-        else if (out.p1ChargeBroken) lines.push(D.say("chargeBroken", { atk: state.p2.name, def: state.p1.name }));
-        else if (out.p1ChargeKeptOnJab) lines.push(D.say("chargeWithJab", { atk: state.p2.name, def: state.p1.name }));
-        else if (a2.id === D.ACTIONS.SCISSORS.id) lines.push(D.say("scissorsHit", { atk: state.p2.name, def: state.p1.name }));
-        else if (a2.id === D.ACTIONS.UPPERCUT.id) lines.push(D.say("uppercutHit", { atk: state.p2.name, def: state.p1.name, dmg: out.p1DmgTaken }));
-        else if (a2.id === D.ACTIONS.HEAVY.id) lines.push(D.say("heavyHit", { atk: state.p2.name, def: state.p1.name, dmg: out.p1DmgTaken }));
-        else lines.push(D.say("jabHit", { atk: state.p2.name, def: state.p1.name, dmg: out.p1DmgTaken }));
+        if (out.p1GuardBroken) lines.push(D.say("guardBreak", { atk: p2.name, def: p1.name, dmg: out.p1DmgTaken }));
+        else if (out.p1ChargeBroken) lines.push(D.say("chargeBroken", { atk: p2.name, def: p1.name }));
+        else if (out.p1ChargeKeptOnJab) lines.push(D.say("chargeWithJab", { atk: p2.name, def: p1.name }));
+        else if (a2.id === D.ACTIONS.SCISSORS.id) lines.push(D.say("scissorsHit", { atk: p2.name, def: p1.name }));
+        else if (a2.id === D.ACTIONS.UPPERCUT.id) lines.push(D.say("uppercutHit", { atk: p2.name, def: p1.name, dmg: out.p1DmgTaken }));
+        else if (a2.id === D.ACTIONS.HEAVY.id) lines.push(D.say("heavyHit", { atk: p2.name, def: p1.name, dmg: out.p1DmgTaken }));
+        else lines.push(D.say("jabHit", { atk: p2.name, def: p1.name, dmg: out.p1DmgTaken }));
       }
       if (out.p1Defended && a2.id !== D.ACTIONS.IDLE.id && a2.type === "attack" && !out.p1DodgedScissors) {
-        if (a1.id === D.ACTIONS.GUARD.id) lines.push(D.say("guardBlock", { atk: state.p2.name, def: state.p1.name }));
+        if (a1.id === D.ACTIONS.GUARD.id) lines.push(D.say("guardBlock", { atk: p2.name, def: p1.name }));
       }
       if (out.p2Defended && a1.id !== D.ACTIONS.IDLE.id && a1.type === "attack" && !out.p2DodgedScissors) {
-        if (a2.id === D.ACTIONS.GUARD.id) lines.push(D.say("guardBlock", { atk: state.p1.name, def: state.p2.name }));
+        if (a2.id === D.ACTIONS.GUARD.id) lines.push(D.say("guardBlock", { atk: p1.name, def: p2.name }));
       }
       if (lines.length === 0) {
-        if (a1.id === D.ACTIONS.CHARGE.id) lines.push(D.say("chargeNormal", { atk: state.p1.name }));
-        if (a2.id === D.ACTIONS.CHARGE.id) lines.push(D.say("chargeNormal", { atk: state.p2.name }));
-        if (a1.id === D.ACTIONS.IDLE.id) lines.push(D.say("idleSingle", { def: state.p1.name }));
-        if (a2.id === D.ACTIONS.IDLE.id) lines.push(D.say("idleSingle", { def: state.p2.name }));
+        if (a1.id === D.ACTIONS.CHARGE.id) lines.push(D.say("chargeNormal", { atk: p1.name }));
+        if (a2.id === D.ACTIONS.CHARGE.id) lines.push(D.say("chargeNormal", { atk: p2.name }));
+        if (a1.id === D.ACTIONS.IDLE.id) lines.push(D.say("idleSingle", { def: p1.name }));
+        if (a2.id === D.ACTIONS.IDLE.id) lines.push(D.say("idleSingle", { def: p2.name }));
       }
     }
 
-    if (out.p1GuardCrackWarn) lines.push(D.say("guardCrackWarn", { def: state.p1.name }));
-    if (out.p2GuardCrackWarn) lines.push(D.say("guardCrackWarn", { def: state.p2.name }));
-    if (out.p1GuardBroken && out.p1DmgTaken === 0) lines.push(`${state.p1.name} 連防 3 回合手軟破防，護盾爆碎！`);
-    if (out.p2GuardBroken && out.p2DmgTaken === 0) lines.push(`${state.p2.name} 連防 3 回合手軟破防，護盾爆碎！`);
+    if (out.p1GuardCrackWarn) lines.push(D.say("guardCrackWarn", { def: p1.name }));
+    if (out.p2GuardCrackWarn) lines.push(D.say("guardCrackWarn", { def: p2.name }));
+    if (out.p1GuardBroken && out.p1DmgTaken === 0) lines.push(`${p1.name} 連防 3 回合手軟破防，護盾爆碎！`);
+    if (out.p2GuardBroken && out.p2DmgTaken === 0) lines.push(`${p2.name} 連防 3 回合手軟破防，護盾爆碎！`);
+    if (p1HatKnocked) lines.push(D.say("hatKnockedOff", { def: p1.name, hat: D.HEADWEAR_MAP[p1.hatId]?.name || "頭飾" }));
+    if (p2HatKnocked) lines.push(D.say("hatKnockedOff", { def: p2.name, hat: D.HEADWEAR_MAP[p2.hatId]?.name || "頭飾" }));
+
+    if (willKo) {
+      if (p1.hp <= 0) {
+        p1.isDead = true;
+        p1.koStyle = isScissorsFinisher && winnerSide === 2 ? "planted" : "fall";
+      }
+      if (p2.hp <= 0) {
+        p2.isDead = true;
+        p2.koStyle = isScissorsFinisher && winnerSide === 1 ? "planted" : "fall";
+      }
+    }
+
+    const p1Outcome = !willKo ? null : winnerSide === 1 ? "win" : winnerSide === 2 ? "lose" : "draw";
+    const p2Outcome = !willKo ? null : winnerSide === 2 ? "win" : winnerSide === 1 ? "lose" : "draw";
+    const p1TitleObj = willKo ? D.evaluateMatchTitle(p1.stats, p1Outcome) : null;
+    const p2TitleObj = willKo ? D.evaluateMatchTitle(p2.stats, p2Outcome) : null;
+
+    return {
+      matchIndex: matchIdx || 1,
+      round: roundNum,
+      a1Id: a1.id,
+      a2Id: a2.id,
+      out,
+      lines,
+      p1HatKnocked,
+      p2HatKnocked,
+      p1ToothPop,
+      p2ToothPop,
+      willKo,
+      winnerSide,
+      isScissorsFinisher,
+      resolveMs,
+      p1Title: p1TitleObj ? p1TitleObj.title : "",
+      p1TitleSub: p1TitleObj ? p1TitleObj.subtitle : "",
+      p2Title: p2TitleObj ? p2TitleObj.title : "",
+      p2TitleSub: p2TitleObj ? p2TitleObj.subtitle : "",
+      nextState: { p1, p2 }
+    };
+  }
+
+  function resolveTurn() {
+    const a1 = state.p1.action;
+    const a2 = state.p2.action;
+    // 記錄玩家最近出招習慣供「九龍城讀心王」追蹤
+    state.p1History.push({
+      actionId: a1.id,
+      p1EnergyBefore: state.p1.energy,
+      p1GuardStreakBefore: state.p1.guardStreak
+    });
+    if (state.p1History.length > 6) state.p1History.shift();
+
+    const packet = buildResolvedTurnPacket(state.p1, state.p2, a1, a2, state.round, 1);
+    playResolvedTurnPacket(packet);
+  }
+
+  function playResolvedTurnPacket(packet, onComplete) {
+    state.isResolving = true;
+    const token = state.matchSessionId;
+    const a1 = D.ACTION_BY_ID[packet.a1Id] || D.ACTIONS.IDLE;
+    const a2 = D.ACTION_BY_ID[packet.a2Id] || D.ACTIONS.IDLE;
+    const out = packet.out;
+    const lines = Array.isArray(packet.lines) ? packet.lines : [];
+    const willKo = Boolean(packet.willKo);
+    const hasScissors = a1.id === D.ACTIONS.SCISSORS.id || a2.id === D.ACTIONS.SCISSORS.id;
+    const isScissorsFinisher = Boolean(packet.isScissorsFinisher);
+    const resolveMs = Number(packet.resolveMs) || 780;
+
+    // 喺鏡頭拉近或受擊位移前量好雙方中心，供鉸剪腳、裂紋同錯開飄字精準對位
+    updateFighterTargetDistances();
+    const preCenter1 = getFighterCenter(1);
+    const preCenter2 = getFighterCenter(2);
+
+    if (state.mode === "pvp" || state.mode === "online") {
+      clearMoveButtonFocus();
+      setPanelLocked(1, true, "開牌結算中");
+      setPanelLocked(2, true, "開牌結算中");
+    }
+
+    // 套用房主／本地計算好嘅回合數值（絕無殘血加傷）
+    state.p1.energy = packet.nextState.p1.energy;
+    state.p2.energy = packet.nextState.p2.energy;
+    state.p1.guardStreak = packet.nextState.p1.guardStreak;
+    state.p2.guardStreak = packet.nextState.p2.guardStreak;
+    state.p1.hp = packet.nextState.p1.hp;
+    state.p2.hp = packet.nextState.p2.hp;
+    state.p1.stats = { ...createEmptyStats(), ...(packet.nextState.p1.stats || {}) };
+    state.p2.stats = { ...createEmptyStats(), ...(packet.nextState.p2.stats || {}) };
+
+    if (willKo) {
+      stopTurnTimer(true);
+      stopOnlineTurnTimer();
+    }
 
     const stageEl = $("boxing-stage");
     const floorY = stageEl ? stageEl.clientHeight - 24 : 300;
@@ -1718,18 +2065,18 @@
     };
 
     const spawnImpactProps = (side, atk, isLethalHit, centerOverride) => {
-      const victim = side === 1 ? state.p1 : state.p2;
       const c = centerOverride || (side === 1 ? preCenter1 : preCenter2);
       const dir = side === 1 ? -1 : 1;
+      const shouldTooth = side === 1 ? packet.p1ToothPop : packet.p2ToothPop;
+      const shouldHat = side === 1 ? packet.p1HatKnocked : packet.p2HatKnocked;
       if (atk.id === D.ACTIONS.UPPERCUT.id || atk.id === D.ACTIONS.SCISSORS.id || isLethalHit) {
         spawnProp("mouthguard", c.x, c.y, { vx: dir * 180, vy: -240, life: 1.8 });
       }
-      if (Math.random() < 0.65 || atk.id === D.ACTIONS.SCISSORS.id || isLethalHit) {
+      if (shouldTooth) {
         spawnProp("tooth", c.x, c.y, { vx: dir * 140, vy: -280, life: 1.6 });
       }
-      if (knockOffHeadwear(side)) {
-        const hatName = D.HEADWEAR_MAP[victim.hatId]?.name || "頭飾";
-        lines.push(D.say("hatKnockedOff", { def: victim.name, hat: hatName }));
+      if (shouldHat) {
+        knockOffHeadwear(side);
       }
     };
 
@@ -1821,7 +2168,11 @@
         });
         clearMoveButtonFocus();
         state.isResolving = false;
-        finishMatch(winnerSide, { isScissorsFinisher: true });
+        if (typeof onComplete === "function") {
+          onComplete(packet);
+        } else {
+          finishMatch(winnerSide, { isScissorsFinisher: true });
+        }
       }, 2760);
       return;
     }
@@ -2057,6 +2408,13 @@
       });
       clearMoveButtonFocus();
 
+      if (typeof onComplete === "function") {
+        state.isResolving = false;
+        if (!willKo) resetFighterVisuals();
+        onComplete(packet);
+        return;
+      }
+
       if (checkWin()) {
         state.isResolving = false;
         return;
@@ -2117,8 +2475,11 @@
   function finishMatch(winnerSide, opts) {
     const options = opts || {};
     const isScissorsFinisher = Boolean(options.isScissorsFinisher);
+    const isForfeit = options.reason === "forfeit";
+    const isOnlineMode = state.mode === "online";
     state.isGameOver = true;
     stopTurnTimer(true);
+    stopOnlineTurnTimer();
     displayedHp.p1 = state.p1.hp;
     displayedHp.p2 = state.p2.hp;
     updateUI();
@@ -2127,12 +2488,12 @@
 
     if (winnerSide === 1) {
       setFighterPose(1, "anim-win", "win");
-      enterDeadState(2, state.p2.koStyle || "fall");
+      if (!isForfeit) enterDeadState(2, state.p2.koStyle || "fall");
       sessionLossStreak.p1 = 0;
       sessionLossStreak.p2 += 1;
     } else if (winnerSide === 2) {
       setFighterPose(2, "anim-win", "win");
-      enterDeadState(1, state.p1.koStyle || "fall");
+      if (!isForfeit) enterDeadState(1, state.p1.koStyle || "fall");
       sessionLossStreak.p2 = 0;
       sessionLossStreak.p1 += 1;
     } else {
@@ -2145,7 +2506,7 @@
     const loserTakenScissors = loserSide === 1 ? state.p1.stats.scissorsTaken > 0 : loserSide === 2 ? state.p2.stats.scissorsTaken > 0 : false;
     const loserStreakHit = loserSide === 1 ? sessionLossStreak.p1 >= 2 : loserSide === 2 ? sessionLossStreak.p2 >= 2 : false;
     let towelMsg = "";
-    if (loserSide && (loserTakenScissors || loserStreakHit)) {
+    if (!isForfeit && loserSide && (loserTakenScissors || loserStreakHit)) {
       schedule(state.matchSessionId, () => tossWhiteTowel(loserSide), 260);
       towelMsg = " " + D.say("whiteTowel");
     }
@@ -2155,52 +2516,72 @@
     const p1TitleObj = D.evaluateMatchTitle(state.p1.stats, p1Outcome);
     const p2TitleObj = D.evaluateMatchTitle(state.p2.stats, p2Outcome);
 
-    const streaks = recordMatchResult({
-      mode: state.mode,
-      p1Name: state.p1.name,
-      p2Name: state.p2.name,
-      winnerSide,
-      p1Title: p1TitleObj.title,
-      p2Title: p2TitleObj.title
-    });
+    let streaks = options.overrideStreaks || { p1Streak: 0, p2Streak: 0 };
+    if (!options.skipRecord) {
+      streaks = recordMatchResult({
+        mode: state.mode,
+        p1Name: state.p1.name,
+        p2Name: state.p2.name,
+        winnerSide,
+        p1Title: p1TitleObj.title,
+        p2Title: p2TitleObj.title
+      });
+    }
 
     const isDraw = winnerSide === 0;
     const winnerName = winnerSide === 1 ? state.p1.name : state.p2.name;
     const loserName = winnerSide === 1 ? state.p2.name : state.p1.name;
 
-    // 單人模式統一顯示玩家本人戰績與稱號
+    // 單人與線上模式統一顯示「你」本人戰績與稱號
     const isAiMode = state.mode === "ai";
-    const playerLostToAi = isAiMode && winnerSide === 2;
-    const cardTitleObj = isAiMode ? p1TitleObj : (winnerSide === 2 ? p2TitleObj : p1TitleObj);
-    const cardStats = isAiMode ? state.p1.stats : (winnerSide === 2 ? state.p2.stats : state.p1.stats);
-    const cardStreak = isAiMode ? streaks.p1Streak : (winnerSide === 2 ? streaks.p2Streak : streaks.p1Streak);
+    const personalMode = isAiMode || isOnlineMode;
+    const mySide = isOnlineMode ? online.side : 1;
+    const playerLost = personalMode && winnerSide !== 0 && winnerSide !== mySide;
+    const cardTitleObj = personalMode
+      ? (mySide === 2 ? p2TitleObj : p1TitleObj)
+      : (winnerSide === 2 ? p2TitleObj : p1TitleObj);
+    const cardStats = personalMode
+      ? (mySide === 2 ? state.p2.stats : state.p1.stats)
+      : (winnerSide === 2 ? state.p2.stats : state.p1.stats);
+    const cardStreak = personalMode
+      ? (mySide === 2 ? streaks.p2Streak : streaks.p1Streak)
+      : (winnerSide === 2 ? streaks.p2Streak : streaks.p1Streak);
 
-    logMsg(
-      isDraw
-        ? `<div class="action-reveal">不分勝負・和局</div><div class="commentary-line">${escHtml(D.say("drawKo", { p1: state.p1.name, p2: state.p2.name }))}</div>`
-        : `<div class="action-reveal">${escHtml(winnerName)} 勝出</div><div class="commentary-line">${escHtml(D.say("winKo", { winner: winnerName, loser: loserName }) + towelMsg)}</div>`
-    );
+    if (isForfeit) {
+      logMsg(`<div class="action-reveal">對手斷線逾時・${escHtml(winnerName)} 勝出</div><div class="commentary-line">${escHtml(loserName)} 超過 60 秒未重連，系統判定棄權。</div>`);
+    } else {
+      logMsg(
+        isDraw
+          ? `<div class="action-reveal">不分勝負・和局</div><div class="commentary-line">${escHtml(D.say("drawKo", { p1: state.p1.name, p2: state.p2.name }))}</div>`
+          : `<div class="action-reveal">${escHtml(winnerName)} 勝出</div><div class="commentary-line">${escHtml(D.say("winKo", { winner: winnerName, loser: loserName }) + towelMsg)}</div>`
+      );
+    }
 
     const goFinisherBadge = $("go-finisher-badge");
-    if (goFinisherBadge) goFinisherBadge.classList.toggle("hidden", !isScissorsFinisher);
+    if (goFinisherBadge) {
+      goFinisherBadge.textContent = isForfeit ? "對手斷線棄權" : "鉸剪腳絕殺";
+      goFinisherBadge.classList.toggle("hidden", !isScissorsFinisher && !isForfeit);
+    }
 
     const goWinText = $("go-win-text");
-    goWinText.classList.toggle("is-defeat", playerLostToAi);
+    goWinText.classList.toggle("is-defeat", playerLost);
     if (isDraw) {
       goWinText.textContent = "雙雙瞓低・和局！";
-    } else if (playerLostToAi) {
+    } else if (isForfeit && !playerLost) {
+      goWinText.textContent = `對手棄權！${winnerName} 獲勝`;
+    } else if (playerLost) {
       goWinText.textContent = `敗陣！${winnerName} 贏咗你`;
     } else {
       goWinText.textContent = `${winnerName} 勝利！`;
     }
 
     $("go-title-main").textContent = cardTitleObj.title;
-    $("go-title-sub").textContent = isAiMode
-      ? `${state.p1.name} · ${cardTitleObj.subtitle}`
+    $("go-title-sub").textContent = personalMode
+      ? `${mySide === 2 ? state.p2.name : state.p1.name} · ${cardTitleObj.subtitle}`
       : cardTitleObj.subtitle;
 
     const statsGrid = $("go-stats-grid");
-    const statItems = isAiMode
+    const statItems = personalMode
       ? [
           { l: "你的目前連勝", v: `${cardStreak} 連勝` },
           { l: "本局回合數", v: `${state.round} 回合` },
@@ -2233,7 +2614,7 @@
     lastShareText = D.buildShareText({
       mode: state.mode,
       aiName: isAiMode ? state.p2.name : "",
-      playerLost: playerLostToAi,
+      playerLost,
       isDraw,
       p1Name: state.p1.name,
       p2Name: state.p2.name,
@@ -2246,8 +2627,26 @@
       winnerStats: cardStats
     });
 
+    const rematchBtn = $("btn-go-rematch");
+    const rematchStatus = $("go-rematch-status");
+    if (rematchBtn) {
+      rematchBtn.disabled = isOnlineMode && isForfeit;
+      rematchBtn.textContent = "再打一局";
+    }
+    if (rematchStatus) {
+      if (isOnlineMode && isForfeit) {
+        rematchStatus.textContent = "對手已棄權離場，返回主介面再開新房啦。";
+        rematchStatus.classList.remove("hidden");
+      } else if (isOnlineMode) {
+        rematchStatus.textContent = "撳「再打一局」，兩邊確認後即刻原房開新局。";
+        rematchStatus.classList.remove("hidden");
+      } else {
+        rematchStatus.classList.add("hidden");
+      }
+    }
+
     $("share-toast").textContent = "";
-    schedule(state.matchSessionId, () => showOverlay("game-over"), isScissorsFinisher ? 350 : 820);
+    schedule(state.matchSessionId, () => showOverlay("game-over"), isScissorsFinisher || isForfeit ? 260 : 820);
   }
 
   function copyShareText() {
@@ -2523,17 +2922,54 @@
     }
   }
 
+  function stopLeaderboardSubscription() {
+    if (typeof unsubLb === "function") {
+      try { unsubLb(); } catch (_) {}
+      unsubLb = null;
+    }
+  }
+
   function openLeaderboard(mode) {
     currentLbTab = mode === "ai" ? "ai" : "pvp";
     expandedFoeRow = null;
     expandedTitlesSet = new Set();
     setFormulaPopoverOpen(false);
     lockAdminMode();
+    stopLeaderboardSubscription();
+
+    if (cloud) {
+      cloudSyncState = cloudLbCache ? "online" : "connecting";
+      updateLbSyncStatusUI();
+      unsubLb = cloud.subscribeLeaderboard(
+        (data) => {
+          cloudLbCache = data;
+          cloudSyncState = "online";
+          lastCloudLbError = null;
+          updateLbSyncStatusUI();
+          if ($("leaderboard-modal") && $("leaderboard-modal").classList.contains("active")) {
+            renderLeaderboard();
+          }
+        },
+        (err) => {
+          lastCloudLbError = err;
+          cloudSyncState = "offline";
+          updateLbSyncStatusUI();
+          if ($("leaderboard-modal") && $("leaderboard-modal").classList.contains("active")) {
+            renderLeaderboard();
+          }
+        }
+      );
+    } else {
+      cloudSyncState = "offline";
+      updateLbSyncStatusUI();
+    }
+
     renderLeaderboard();
     showOverlay("leaderboard-modal");
   }
 
   function closeLeaderboard() {
+    stopLeaderboardSubscription();
     setFormulaPopoverOpen(false);
     lockAdminMode();
     hideOverlay("leaderboard-modal");
@@ -2663,6 +3099,941 @@
     });
   }
 
+  // ---------- 線上雙機對戰（開房 PK、10 秒倒數、60 秒斷線重連、房主單一結算、同房再戰） ----------
+  const ONLINE_DC_GRACE_MS = 60000;
+
+  function getOrCreateClientId() {
+    if (online.clientId) return online.clientId;
+    try {
+      let id = sessionStorage.getItem(SS_CLIENT_ID);
+      if (!id) {
+        id = `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+        sessionStorage.setItem(SS_CLIENT_ID, id);
+      }
+      online.clientId = id;
+      return id;
+    } catch (_) {
+      online.clientId = `c_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 9)}`;
+      return online.clientId;
+    }
+  }
+
+  function saveOnlineSession() {
+    try {
+      sessionStorage.setItem(
+        SS_ONLINE_SESSION,
+        JSON.stringify({
+          roomId: online.roomId,
+          side: online.side,
+          name: online.side === 2 ? state.p2.name : state.p1.name,
+          clientId: getOrCreateClientId(),
+          ts: Date.now()
+        })
+      );
+    } catch (_) {}
+  }
+
+  function loadOnlineSession() {
+    try {
+      const raw = sessionStorage.getItem(SS_ONLINE_SESSION);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || !/^\d{4}$/.test(String(parsed.roomId || ""))) return null;
+      return parsed;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function clearOnlineSession() {
+    try {
+      sessionStorage.removeItem(SS_ONLINE_SESSION);
+    } catch (_) {}
+  }
+
+  function setRoomQueryParam(roomId) {
+    try {
+      const url = new URL(window.location.href);
+      if (roomId && /^\d{4}$/.test(String(roomId))) url.searchParams.set("room", String(roomId));
+      else url.searchParams.delete("room");
+      window.history.replaceState({}, "", url.toString());
+    } catch (_) {}
+  }
+
+  function getRoomQueryParam() {
+    try {
+      const raw = new URL(window.location.href).searchParams.get("room") || "";
+      const clean = raw.replace(/\D/g, "").slice(0, 4);
+      return /^\d{4}$/.test(clean) ? clean : "";
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function serializeFighter(f) {
+    return {
+      name: f.name,
+      hatId: f.hatId || "none",
+      hatIntact: f.hatIntact !== false,
+      hp: f.hp,
+      energy: f.energy,
+      guardStreak: f.guardStreak || 0,
+      isDead: Boolean(f.isDead),
+      koStyle: f.koStyle || null,
+      stats: { ...createEmptyStats(), ...(f.stats || {}) }
+    };
+  }
+
+  function applySerializedFighter(target, src) {
+    if (!src) return;
+    target.name = src.name || target.name;
+    target.hatId = src.hatId || "none";
+    target.hatIntact = src.hatIntact !== false;
+    target.hp = typeof src.hp === "number" ? src.hp : D.MAX_HP;
+    target.energy = typeof src.energy === "number" ? src.energy : 0;
+    target.guardStreak = Number(src.guardStreak) || 0;
+    target.isDead = Boolean(src.isDead);
+    target.koStyle = src.koStyle || null;
+    target.stats = { ...createEmptyStats(), ...(src.stats || {}) };
+  }
+
+  function createInitialOnlineMatchState(p1Name, p1Hat, p2Name, p2Hat) {
+    return {
+      p1: serializeFighter(createFighterState(p1Name || "Player 1", p1Hat || "sunglasses")),
+      p2: serializeFighter(createFighterState(p2Name || "Player 2", p2Hat || "towel"))
+    };
+  }
+
+  function stopOnlineTurnTimer() {
+    if (online.turnInterval) {
+      window.clearInterval(online.turnInterval);
+      online.turnInterval = null;
+    }
+  }
+
+  function stopDisconnectGraceTimer() {
+    if (online.dcInterval) {
+      window.clearInterval(online.dcInterval);
+      online.dcInterval = null;
+    }
+  }
+
+  function stopOnlineTimers() {
+    stopOnlineTurnTimer();
+    stopDisconnectGraceTimer();
+  }
+
+  function setOnlineError(msg) {
+    const el = $("online-error");
+    if (!el) return;
+    if (!msg) {
+      el.textContent = "";
+      el.classList.add("hidden");
+    } else {
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+  }
+
+  function setOnlineModalView(view) {
+    const isWaiting = view === "waiting";
+    const tabs = $("online-tabs");
+    const profile = $("online-profile-box");
+    const pCreate = $("online-panel-create");
+    const pJoin = $("online-panel-join");
+    const pWait = $("online-panel-waiting");
+    const tabCreate = $("online-tab-create");
+    const tabJoin = $("online-tab-join");
+
+    if (tabs) tabs.classList.toggle("hidden", isWaiting);
+    if (profile) profile.classList.toggle("hidden", isWaiting);
+    if (pWait) pWait.classList.toggle("hidden", !isWaiting);
+    if (pCreate) pCreate.classList.toggle("hidden", view !== "create");
+    if (pJoin) pJoin.classList.toggle("hidden", view !== "join");
+
+    if (tabCreate) {
+      tabCreate.classList.toggle("is-active", view === "create");
+      tabCreate.setAttribute("aria-selected", view === "create" ? "true" : "false");
+    }
+    if (tabJoin) {
+      tabJoin.classList.toggle("is-active", view === "join");
+      tabJoin.setAttribute("aria-selected", view === "join" ? "true" : "false");
+    }
+    if (view === "create" || view === "join") onlineTab = view;
+  }
+
+  function openOnlineModal(initialTab, prefillRoom) {
+    setOnlineError("");
+    const toast = $("online-copy-toast");
+    if (toast) toast.textContent = "";
+
+    const pastNames = getPastPlayerNames();
+    const datalist = $("past-players-list");
+    if (datalist) {
+      datalist.innerHTML = pastNames.map((n) => `<option value="${escHtml(n)}"></option>`).join("");
+    }
+    const nameInput = $("input-online-name");
+    if (nameInput) {
+      nameInput.value = setupDraft.onlineName || setupDraft.p1Name || pastNames[0] || "";
+    }
+    renderNameChips("online-name-chips", pastNames, "input-online-name");
+    renderHatSelector("online-hat-grid", setupDraft.onlineHat || setupDraft.p1Hat || "sunglasses", (id) => {
+      setupDraft.onlineHat = id;
+    });
+
+    const timerCheck = $("toggle-online-timer");
+    if (timerCheck) timerCheck.checked = setupDraft.onlineTimerEnabled !== false;
+
+    const roomInput = $("input-online-room-id");
+    if (roomInput && prefillRoom) {
+      roomInput.value = String(prefillRoom).replace(/\D/g, "").slice(0, 4);
+    }
+
+    const tab = prefillRoom ? "join" : initialTab === "join" ? "join" : "create";
+    setOnlineModalView(tab);
+    showOverlay("online-modal");
+  }
+
+  function closeOnlineModal() {
+    if (online.active && online.wasWaiting && !online.hasEnteredGame) {
+      leaveOnlineSession(true);
+    }
+    hideOverlay("online-modal");
+    setOnlineError("");
+  }
+
+  function leaveOnlineSession(clearUrl) {
+    const roomId = online.roomId;
+    const side = online.side;
+    const wasWaiting = online.wasWaiting;
+    const unsub = online.unsubRoom;
+
+    online.active = false;
+    online.roomId = "";
+    online.unsubRoom = null;
+    online.lastRoom = null;
+    online.lastAnimatedKey = "";
+    online.resolvingRoundKey = "";
+    online.forfeitClaimedKey = "";
+    online.lbRecordedKey = "";
+    online.mySubmittedRound = 0;
+    online.hasEnteredGame = false;
+    online.wasWaiting = false;
+
+    stopOnlineTimers();
+    if (typeof unsub === "function") {
+      try { unsub(); } catch (_) {}
+    }
+    clearOnlineSession();
+    if (clearUrl) setRoomQueryParam("");
+    if (cloud && roomId) {
+      cloud.leaveRoom(roomId, side, wasWaiting).catch(() => {});
+    }
+  }
+
+  async function handleCreateOnlineRoom() {
+    setOnlineError("");
+    if (!cloud) {
+      setOnlineError("雲端模組載入失敗，請重新整理網頁再試。");
+      return;
+    }
+    const nameInput = $("input-online-name");
+    const name = (nameInput ? nameInput.value : "").trim() || "Player 1";
+    const hatId = setupDraft.onlineHat || "sunglasses";
+    const timerEnabled = $("toggle-online-timer") ? $("toggle-online-timer").checked : true;
+
+    setupDraft.onlineName = name;
+    setupDraft.onlineHat = hatId;
+    setupDraft.onlineTimerEnabled = timerEnabled;
+    saveLastSetup(setupDraft);
+
+    const btn = $("btn-online-create");
+    if (btn) btn.disabled = true;
+    const res = await cloud.createRoom({
+      clientId: getOrCreateClientId(),
+      name,
+      hatId,
+      timerEnabled,
+      turnDurationSec: D.ONLINE_TURN_SECONDS || 10,
+      initialState: createInitialOnlineMatchState(name, hatId, "等待對手", "towel")
+    });
+    if (btn) btn.disabled = false;
+
+    if (!res || !res.ok) {
+      if (res && res.code === "OFFLINE") {
+        setOnlineError("未能連接 Firebase 雲端伺服器，請檢查網絡後再試。");
+      } else {
+        setOnlineError("建立房間失敗，請稍後再試。");
+      }
+      A.playError();
+      return;
+    }
+
+    cloudSyncState = "online";
+    online.active = true;
+    online.roomId = res.roomId;
+    online.side = 1;
+    online.matchIndex = 1;
+    online.timerEnabled = timerEnabled;
+    online.turnDurationSec = D.ONLINE_TURN_SECONDS || 10;
+    online.wasWaiting = true;
+    online.hasEnteredGame = false;
+    online.lastAnimatedKey = "";
+    online.resolvingRoundKey = "";
+    online.forfeitClaimedKey = "";
+    online.lbRecordedKey = "";
+    online.mySubmittedRound = 0;
+    state.p1 = createFighterState(name, hatId);
+    saveOnlineSession();
+    setRoomQueryParam(res.roomId);
+
+    const codeEl = $("online-wait-code");
+    if (codeEl) codeEl.textContent = res.roomId;
+    const waitStatus = $("online-wait-status");
+    if (waitStatus) waitStatus.textContent = "等緊對手入房開打…";
+    const toast = $("online-copy-toast");
+    if (toast) toast.textContent = "";
+    setOnlineModalView("waiting");
+    A.playLock();
+
+    if (typeof online.unsubRoom === "function") online.unsubRoom();
+    online.unsubRoom = cloud.watchRoom(res.roomId, onRoomSnapshot, () => {
+      setOnlineError("房間連線中斷，請檢查網絡。");
+    });
+  }
+
+  async function handleJoinOnlineRoom() {
+    setOnlineError("");
+    if (!cloud) {
+      setOnlineError("雲端模組載入失敗，請重新整理網頁再試。");
+      return;
+    }
+    const nameInput = $("input-online-name");
+    const roomInput = $("input-online-room-id");
+    const name = (nameInput ? nameInput.value : "").trim() || "Player 2";
+    const roomId = (roomInput ? roomInput.value : "").replace(/\D/g, "").slice(0, 4);
+    const hatId = setupDraft.onlineHat || "towel";
+
+    if (!/^\d{4}$/.test(roomId)) {
+      setOnlineError("請輸入正確嘅 4 位數字房號。");
+      A.playError();
+      return;
+    }
+
+    setupDraft.onlineName = name;
+    setupDraft.onlineHat = hatId;
+    saveLastSetup(setupDraft);
+
+    const btn = $("btn-online-join");
+    if (btn) btn.disabled = true;
+    const res = await cloud.joinRoom({
+      roomId,
+      clientId: getOrCreateClientId(),
+      name,
+      hatId,
+      initialState: createInitialOnlineMatchState("Player 1", "sunglasses", name, hatId)
+    });
+    if (btn) btn.disabled = false;
+
+    if (!res || !res.ok) {
+      const code = res && res.code;
+      if (code === "NOT_FOUND") setOnlineError(`搵唔到房號 ${roomId}，請確認房號係咪打錯。`);
+      else if (code === "SAME_NAME") setOnlineError("房主已經用咗呢個名，請改另一個名再入房。");
+      else if (code === "ROOM_BUSY") setOnlineError("呢間房已經滿人開緊打，請搵房主開新房。");
+      else if (code === "OFFLINE") setOnlineError("未能連接 Firebase 雲端伺服器，請檢查網絡後再試。");
+      else setOnlineError("入房失敗，請稍後再試。");
+      A.playError();
+      return;
+    }
+
+    cloudSyncState = "online";
+    online.active = true;
+    online.roomId = roomId;
+    online.side = res.side;
+    online.wasWaiting = false;
+    online.hasEnteredGame = false;
+    online.lastAnimatedKey = "";
+    online.resolvingRoundKey = "";
+    online.forfeitClaimedKey = "";
+    online.lbRecordedKey = "";
+    online.mySubmittedRound = 0;
+
+    if (res.side === 2) state.p2 = createFighterState(name, hatId);
+    else state.p1 = createFighterState(name, hatId);
+    saveOnlineSession();
+    setRoomQueryParam(roomId);
+    A.playLock();
+
+    if (typeof online.unsubRoom === "function") online.unsubRoom();
+    online.unsubRoom = cloud.watchRoom(roomId, onRoomSnapshot, () => {
+      setOnlineError("房間連線中斷，請檢查網絡。");
+    });
+    onRoomSnapshot(res.room, res.reconnected ? "已重新連回原位，繼續對戰！" : "");
+  }
+
+  function copyRoomInviteLink() {
+    if (!online.roomId) return;
+    const toast = $("online-copy-toast");
+    let link = "";
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("room", online.roomId);
+      link = url.toString();
+    } catch (_) {
+      link = `${window.location.href.split("?")[0]}?room=${online.roomId}`;
+    }
+    const text = `《拳擊手大對決》線上開房 PK！房號：${online.roomId}\n一撳入嚟打：${link}`;
+    const done = () => {
+      A.playLock();
+      if (toast) toast.textContent = "已複製邀請連結，貼落 WhatsApp 即刻約戰！";
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+    } else {
+      fallbackCopy(text, done);
+    }
+  }
+
+  function handleCancelWaitingRoom() {
+    const roomId = online.roomId;
+    leaveOnlineSession(true);
+    if (cloud && roomId) cloud.cancelWaitingRoom(roomId).catch(() => {});
+    hideOverlay("online-modal");
+    A.playClick();
+  }
+
+  function enterOnlineMatchFromRoom(room, toastLine) {
+    state.matchSessionId += 1;
+    clearScheduledTimers();
+    clearFx();
+    resetFinisherOverlays();
+
+    online.hasEnteredGame = true;
+    online.wasWaiting = false;
+    online.matchIndex = Number(room.matchIndex) || 1;
+    online.timerEnabled = Boolean(room.timerEnabled);
+    online.turnDurationSec = Number(room.turnDurationSec) || (D.ONLINE_TURN_SECONDS || 10);
+    online.mySubmittedRound = 0;
+
+    state.mode = "online";
+    state.timerEnabled = online.timerEnabled;
+    state.faceToFace = false;
+    state.isPaused = false;
+    state.isGameOver = false;
+    state.isResolving = false;
+    state.round = Number(room.currentRound) || 1;
+
+    const s = room.state || {};
+    state.p1 = createFighterState(room.p1?.name || "Player 1", room.p1?.hatId || "sunglasses");
+    state.p2 = createFighterState(room.p2?.name || "Player 2", room.p2?.hatId || "towel");
+    applySerializedFighter(state.p1, s.p1);
+    applySerializedFighter(state.p2, s.p2);
+    displayedHp = { p1: state.p1.hp, p2: state.p2.hp };
+
+    saveOnlineSession();
+    if (cloud) cloud.attachPresence(online.roomId, online.side, "playing");
+
+    hideOverlay("online-modal");
+    hideOverlay("setup-modal");
+    hideOverlay("pause-menu");
+    hideOverlay("game-over");
+    hideOverlay("instructions");
+
+    applyLayoutMode();
+    switchScreen("game-screen");
+    mountGameFighters();
+    if (!state.p1.hatIntact) F.setHeadwear($("char-p1"), "p1", state.p1.hatId, false);
+    if (!state.p2.hatIntact) F.setHeadwear($("char-p2"), "p2", state.p2.hatId, false);
+    if (state.p1.isDead) enterDeadState(1, state.p1.koStyle || "fall");
+    if (state.p2.isDead) enterDeadState(2, state.p2.koStyle || "fall");
+
+    setReadyBadge(1, "", false);
+    setReadyBadge(2, "", false);
+    setPanelLocked(1, false);
+    setPanelLocked(2, false);
+    clearMoveButtonFocus();
+    updateUI(true);
+
+    const dcBanner = $("online-disconnect-banner");
+    if (dcBanner) dcBanner.classList.add("hidden");
+
+    if (room.status === "finished" && room.matchResult) {
+      const mr = room.matchResult;
+      online.lastAnimatedKey = `${online.matchIndex}:${state.round}`;
+      finishMatch(Number(mr.winnerSide) || 0, {
+        isScissorsFinisher: Boolean(mr.isScissorsFinisher),
+        reason: mr.reason,
+        skipRecord: true,
+        overrideStreaks: {
+          p1Streak: mr.p1Streak || 0,
+          p2Streak: mr.p2Streak || 0
+        }
+      });
+      updateOnlineRematchUI(room);
+      return;
+    }
+
+    const subText = toastLine || D.say("roundStart", { p1: state.p1.name, p2: state.p2.name });
+    logMsg(`<div class="action-reveal">回合 ${state.round} · 線上開打</div><div class="commentary-line">${escHtml(subText)}</div>`);
+    if (state.round === 1) A.playBell(2);
+  }
+
+  function updateOnlineRematchUI(room) {
+    const btn = $("btn-go-rematch");
+    const statusEl = $("go-rematch-status");
+    if (!btn || !statusEl || !room) return;
+    if (room.matchResult && room.matchResult.reason === "forfeit") {
+      btn.disabled = true;
+      btn.textContent = "再打一局";
+      statusEl.textContent = "對手已棄權離場，返回主介面再開新房啦。";
+      statusEl.classList.remove("hidden");
+      return;
+    }
+    const myKey = online.side === 2 ? "p2" : "p1";
+    const oppKey = online.side === 2 ? "p1" : "p2";
+    const myReady = Boolean(room[myKey]?.rematchReady);
+    const oppReady = Boolean(room[oppKey]?.rematchReady);
+    const oppConnected = room[oppKey]?.connected !== false;
+
+    if (!oppConnected) {
+      btn.disabled = true;
+      btn.textContent = "對手已離開";
+      statusEl.textContent = "對手暫時離線或已離開房間。";
+      statusEl.classList.remove("hidden");
+    } else if (myReady && !oppReady) {
+      btn.disabled = true;
+      btn.textContent = "已確認再戰";
+      statusEl.textContent = "已準備好！等緊對手撳「再打一局」…";
+      statusEl.classList.remove("hidden");
+    } else if (!myReady && oppReady) {
+      btn.disabled = false;
+      btn.textContent = "接受再打一局";
+      statusEl.textContent = "對手想同你再打一局，撳掣即刻原房開打！";
+      statusEl.classList.remove("hidden");
+    } else if (myReady && oppReady) {
+      btn.disabled = true;
+      btn.textContent = "準備開新局…";
+      statusEl.textContent = "兩邊都確認晒，即刻開新局！";
+      statusEl.classList.remove("hidden");
+    } else {
+      btn.disabled = false;
+      btn.textContent = "再打一局";
+      statusEl.textContent = "撳「再打一局」，兩邊確認後即刻原房開新局。";
+      statusEl.classList.remove("hidden");
+    }
+  }
+
+  async function handleOnlineRematchClick() {
+    if (!online.active || !cloud || !online.roomId) return;
+    const btn = $("btn-go-rematch");
+    if (btn) btn.disabled = true;
+    await cloud.setRematchReady(online.roomId, online.side, true);
+  }
+
+  function startOnlineTurnTimer(room) {
+    stopOnlineTurnTimer();
+    const badge = $("timer-badge");
+    const valEl = $("timer-value");
+    if (
+      !room ||
+      !room.timerEnabled ||
+      room.status !== "playing" ||
+      room.pausedByDisconnect ||
+      state.isGameOver ||
+      state.isResolving
+    ) {
+      if (badge && (!room || !room.timerEnabled || state.isGameOver || room.status !== "playing")) {
+        badge.classList.add("hidden");
+      }
+      return;
+    }
+
+    const roundNum = Number(room.currentRound) || 1;
+    const totalMs = Number(room.remainingTurnMs) || (online.turnDurationSec * 1000);
+    const startTs = Number(room.roundStartedAt) || (cloud ? cloud.getServerNow() : Date.now());
+    let lastWhole = Math.ceil(totalMs / 1000);
+    if (badge) {
+      badge.classList.remove("hidden", "is-urgent");
+    }
+
+    online.turnInterval = window.setInterval(() => {
+      if (!online.active || state.isGameOver || state.isResolving) {
+        stopOnlineTurnTimer();
+        return;
+      }
+      const latest = online.lastRoom;
+      if (!latest || latest.status !== "playing" || latest.pausedByDisconnect || Number(latest.currentRound) !== roundNum) {
+        stopOnlineTurnTimer();
+        return;
+      }
+      const now = cloud ? cloud.getServerNow() : Date.now();
+      const remMs = Math.max(0, totalMs - Math.max(0, now - startTs));
+      if (valEl) valEl.textContent = (remMs / 1000).toFixed(1);
+      const whole = Math.ceil(remMs / 1000);
+      if (whole < lastWhole && whole > 0) {
+        lastWhole = whole;
+        A.playCountdownTick(whole === 1);
+      }
+      if (badge) badge.classList.toggle("is-urgent", remMs <= 2500);
+
+      if (remMs <= 0) {
+        stopOnlineTurnTimer();
+        if (online.mySubmittedRound !== roundNum) {
+          setPanelLocked(online.side, true, "夠鐘！判定發呆");
+        }
+        if (online.side === 1) {
+          const targetRoomId = online.roomId;
+          const targetMatchIdx = Number(latest.matchIndex) || 1;
+          window.setTimeout(() => {
+            if (!online.active || online.roomId !== targetRoomId || state.isGameOver) return;
+            const cur = online.lastRoom;
+            if (!cur || cur.status !== "playing" || cur.pausedByDisconnect) return;
+            if (Number(cur.matchIndex) !== targetMatchIdx || Number(cur.currentRound) !== roundNum) return;
+            resolveOnlineRoundAsHost(cur, true);
+          }, 250);
+        }
+      }
+    }, 100);
+  }
+
+  function startDisconnectGraceMonitor(room, oppSide) {
+    stopDisconnectGraceTimer();
+    const banner = $("online-disconnect-banner");
+    const titleEl = $("online-dc-title");
+    const oppKey = oppSide === 2 ? "p2" : "p1";
+    const opp = room && room[oppKey];
+    if (!opp || opp.connected !== false || !opp.disconnectedAt || room.status !== "playing") {
+      if (banner) banner.classList.add("hidden");
+      return;
+    }
+
+    if (banner) banner.classList.remove("hidden");
+    const tick = () => {
+      const latest = online.lastRoom;
+      if (!online.active || !latest || latest.status !== "playing") {
+        stopDisconnectGraceTimer();
+        if (banner) banner.classList.add("hidden");
+        return;
+      }
+      const curOpp = latest[oppKey];
+      if (!curOpp || curOpp.connected !== false || !curOpp.disconnectedAt) {
+        stopDisconnectGraceTimer();
+        if (banner) banner.classList.add("hidden");
+        return;
+      }
+      const now = cloud ? cloud.getServerNow() : Date.now();
+      const leftMs = Math.max(0, ONLINE_DC_GRACE_MS - (now - Number(curOpp.disconnectedAt)));
+      const leftSec = Math.ceil(leftMs / 1000);
+      if (titleEl) titleEl.textContent = `對手暫時斷線，等待重連中… ${leftSec} 秒`;
+
+      if (leftMs <= 0) {
+        stopDisconnectGraceTimer();
+        const fKey = `${latest.matchIndex}:forfeit`;
+        if (online.forfeitClaimedKey === fKey) return;
+        online.forfeitClaimedKey = fKey;
+        const p1Out = online.side === 1 ? "win" : "lose";
+        const p2Out = online.side === 2 ? "win" : "lose";
+        const p1Title = D.evaluateMatchTitle(state.p1.stats, p1Out).title;
+        const p2Title = D.evaluateMatchTitle(state.p2.stats, p2Out).title;
+        cloud.declareForfeitTx(online.roomId, online.side, oppSide, { p1Title, p2Title });
+      }
+    };
+    tick();
+    online.dcInterval = window.setInterval(tick, 250);
+  }
+
+  async function recordOnlineMatchOnce(room) {
+    if (!cloud || !room || !room.matchResult) return { p1Streak: 0, p2Streak: 0 };
+    const mr = room.matchResult;
+    const matchIdx = Number(mr.matchIndex) || Number(room.matchIndex) || 1;
+    const key = `${online.roomId}:${matchIdx}`;
+    if (online.lbRecordedKey === key) {
+      return { p1Streak: mr.p1Streak || 0, p2Streak: mr.p2Streak || 0 };
+    }
+    online.lbRecordedKey = key;
+
+    const claim = await cloud.claimLeaderboardRecordTx(online.roomId, matchIdx);
+    if (!claim || !claim.claimed) {
+      return { p1Streak: mr.p1Streak || 0, p2Streak: mr.p2Streak || 0 };
+    }
+
+    const synced = await syncMatchToCloud({
+      mode: "online",
+      p1Name: state.p1.name,
+      p2Name: state.p2.name,
+      winnerSide: Number(mr.winnerSide) || 0,
+      p1Title: mr.p1Title || "",
+      p2Title: mr.p2Title || ""
+    });
+    // 同時更新本地快取方便離線檢視
+    recordMatchResult({
+      mode: "online",
+      p1Name: state.p1.name,
+      p2Name: state.p2.name,
+      winnerSide: Number(mr.winnerSide) || 0,
+      p1Title: mr.p1Title || "",
+      p2Title: mr.p2Title || "",
+      skipCloud: true
+    });
+    await cloud.patchMatchStreaks(online.roomId, matchIdx, synced.p1Streak, synced.p2Streak);
+    return synced;
+  }
+
+  async function resolveOnlineRoundAsHost(room, timedOut) {
+    if (!online.active || online.side !== 1 || !cloud || !room) return;
+    if (room.status !== "playing" || room.pausedByDisconnect) return;
+    const roundNum = Number(room.currentRound) || 1;
+    const matchIdx = Number(room.matchIndex) || 1;
+    const key = `${matchIdx}:${roundNum}`;
+    if (online.resolvingRoundKey === key) return;
+
+    const rData = (room.rounds && room.rounds[roundNum]) || {};
+    if (rData.result) return;
+
+    const hasP1 = rData.p1Move !== undefined && rData.p1Move !== null;
+    const hasP2 = rData.p2Move !== undefined && rData.p2Move !== null;
+    if (!hasP1 || !hasP2) {
+      if (!timedOut) return;
+    }
+
+    online.resolvingRoundKey = key;
+    const rawA1 = hasP1 ? (D.ACTION_BY_ID[rData.p1Move] || D.ACTIONS.IDLE) : D.ACTIONS.IDLE;
+    const rawA2 = hasP2 ? (D.ACTION_BY_ID[rData.p2Move] || D.ACTIONS.IDLE) : D.ACTIONS.IDLE;
+
+    const p1Snap = room.state && room.state.p1 ? room.state.p1 : state.p1;
+    const p2Snap = room.state && room.state.p2 ? room.state.p2 : state.p2;
+    const a1 = rawA1.cost <= (Number(p1Snap.energy) || 0) ? rawA1 : D.ACTIONS.IDLE;
+    const a2 = rawA2.cost <= (Number(p2Snap.energy) || 0) ? rawA2 : D.ACTIONS.IDLE;
+    const packet = buildResolvedTurnPacket(p1Snap, p2Snap, a1, a2, roundNum, matchIdx);
+    const res = await cloud.writeRoundResultTx(online.roomId, roundNum, matchIdx, packet);
+    if (!res || !res.ok) {
+      online.resolvingRoundKey = "";
+    }
+  }
+
+  function onRoomSnapshot(room, enterToast) {
+    if (!online.active) return;
+    if (!room) {
+      leaveOnlineSession(true);
+      goHome();
+      return;
+    }
+
+    online.lastRoom = room;
+    const roomMatchIdx = Number(room.matchIndex) || 1;
+    const roomRound = Number(room.currentRound) || 1;
+
+    // 仍在等待對手加入
+    if (room.status === "waiting") {
+      online.wasWaiting = true;
+      return;
+    }
+
+    // 對手已加入或同房再戰開新局
+    const isRematchBump = online.hasEnteredGame && roomMatchIdx !== online.matchIndex;
+    if (!online.hasEnteredGame || isRematchBump) {
+      online.lastAnimatedKey = "";
+      online.resolvingRoundKey = "";
+      online.forfeitClaimedKey = "";
+      online.lbRecordedKey = "";
+      enterOnlineMatchFromRoom(room, enterToast || (isRematchBump ? "原房再開新局，敲鐘！" : ""));
+    }
+
+    // 處理斷線寬限期（60 秒暫停倒數）
+    const oppSide = online.side === 1 ? 2 : 1;
+    const oppKey = oppSide === 2 ? "p2" : "p1";
+    const opp = room[oppKey];
+    const oppDisconnected = Boolean(opp && opp.connected === false && opp.disconnectedAt && room.status === "playing");
+
+    if (oppDisconnected) {
+      stopOnlineTurnTimer();
+      startDisconnectGraceMonitor(room, oppSide);
+      if (online.side === 1 && !room.pausedByDisconnect) {
+        const startTs = Number(room.roundStartedAt) || (cloud ? cloud.getServerNow() : Date.now());
+        const baseRem = Number(room.remainingTurnMs) || (online.turnDurationSec * 1000);
+        const now = cloud ? cloud.getServerNow() : Date.now();
+        const frozenRem = Math.max(1000, baseRem - Math.max(0, now - startTs));
+        cloud.setDisconnectPause(online.roomId, true, frozenRem);
+      }
+    } else {
+      stopDisconnectGraceTimer();
+      const banner = $("online-disconnect-banner");
+      if (banner) banner.classList.add("hidden");
+      if (online.side === 1 && room.pausedByDisconnect && room.status === "playing") {
+        cloud.setDisconnectPause(online.roomId, false, Number(room.remainingTurnMs) || (online.turnDurationSec * 1000));
+      }
+    }
+
+    // 同步結束／棄權狀態
+    if (room.status === "finished" && room.matchResult) {
+      stopOnlineTurnTimer();
+      const mr = room.matchResult;
+      const isForfeit = mr.reason === "forfeit";
+
+      if (isForfeit && !state.isGameOver) {
+        // 棄權只由留喺房內嘅勝方負責寫入龍虎榜一次
+        if (Number(mr.winnerSide) === online.side) {
+          recordOnlineMatchOnce(room).then((streaks) => {
+            finishMatch(Number(mr.winnerSide) || 0, {
+              reason: "forfeit",
+              skipRecord: true,
+              overrideStreaks: streaks
+            });
+            updateOnlineRematchUI(online.lastRoom);
+          });
+        } else {
+          finishMatch(Number(mr.winnerSide) || 0, {
+            reason: "forfeit",
+            skipRecord: true,
+            overrideStreaks: { p1Streak: mr.p1Streak || 0, p2Streak: mr.p2Streak || 0 }
+          });
+        }
+      } else if (!isForfeit) {
+        // KO 動畫播放期間即由房主率先寫入雲端，縮短 Guest 等候連勝數字時間
+        if (online.side === 1 && !mr.leaderboardRecorded) {
+          recordOnlineMatchOnce(room);
+        }
+        if (state.isGameOver && mr.leaderboardRecorded) {
+          const myStreak = online.side === 2 ? (mr.p2Streak || 0) : (mr.p1Streak || 0);
+          const firstStatVal = document.querySelector("#go-stats-grid .go-stat-val");
+          if (firstStatVal && typeof myStreak === "number") {
+            firstStatVal.textContent = `${myStreak} 連勝`;
+          }
+          updateOnlineRematchUI(room);
+        }
+      }
+
+      // 雙方確認「再打一局」-> 房主原子開新局
+      if (
+        online.side === 1 &&
+        !isForfeit &&
+        room.p1?.rematchReady &&
+        room.p2?.rematchReady &&
+        room.p1?.connected !== false &&
+        room.p2?.connected !== false
+      ) {
+        const fresh = createInitialOnlineMatchState(room.p1.name, room.p1.hatId, room.p2.name, room.p2.hatId);
+        cloud.startRematchTx(online.roomId, roomMatchIdx, fresh);
+      }
+
+      if (state.isGameOver) {
+        updateOnlineRematchUI(room);
+      }
+    }
+
+    // 同步當前回合結果播放（若啱啱有新 result 尚未播放，先播動畫）
+    const rData = (room.rounds && room.rounds[roomRound]) || {};
+    const animKey = `${roomMatchIdx}:${roomRound}`;
+    if (rData.result && online.lastAnimatedKey !== animKey && !state.isResolving) {
+      online.lastAnimatedKey = animKey;
+      stopOnlineTurnTimer();
+      playResolvedTurnPacket(rData.result, async (pkt) => {
+        if (pkt.willKo) {
+          const latestRoom = online.lastRoom || room;
+          let streaks = {
+            p1Streak: latestRoom.matchResult?.p1Streak || 0,
+            p2Streak: latestRoom.matchResult?.p2Streak || 0
+          };
+          if (online.side === 1) {
+            streaks = await recordOnlineMatchOnce(latestRoom);
+          }
+          finishMatch(Number(pkt.winnerSide) || 0, {
+            isScissorsFinisher: Boolean(pkt.isScissorsFinisher),
+            skipRecord: true,
+            overrideStreaks: streaks
+          });
+          updateOnlineRematchUI(online.lastRoom || latestRoom);
+        } else if (online.side === 1) {
+          cloud.advanceNextRound(online.roomId, roomMatchIdx, roomRound + 1, online.turnDurationSec);
+        }
+      });
+      return;
+    }
+
+    // 若尚未進入結算，同步下一回合與「對手已鎖定」提示
+    if (room.status === "playing" && !state.isResolving) {
+      if (state.round !== roomRound) {
+        state.round = roomRound;
+        online.mySubmittedRound = 0;
+        state.p1.action = null;
+        state.p2.action = null;
+        setPanelLocked(1, false);
+        setPanelLocked(2, false);
+        setReadyBadge(1, "", false);
+        setReadyBadge(2, "", false);
+        clearMoveButtonFocus();
+        updateUI();
+        logMsg(`<div class="action-reveal">準備回合 ${state.round}</div><div class="commentary-line">揀招啦，睇邊個估中對方。</div>`);
+      }
+
+      const mySubmitted = online.side === 1
+        ? rData.p1Move !== undefined && rData.p1Move !== null
+        : rData.p2Move !== undefined && rData.p2Move !== null;
+      const oppSubmitted = online.side === 1
+        ? rData.p2Move !== undefined && rData.p2Move !== null
+        : rData.p1Move !== undefined && rData.p1Move !== null;
+
+      if (mySubmitted) {
+        online.mySubmittedRound = roomRound;
+        setPanelLocked(online.side, true, oppSubmitted ? "開牌結算中" : "已送出，等緊對手出招");
+        setReadyBadge(online.side, "已鎖定", true);
+      } else {
+        setReadyBadge(online.side, "", false);
+        if (!oppDisconnected) setPanelLocked(online.side, false);
+      }
+      setReadyBadge(oppSide, oppSubmitted ? "對手已鎖定" : "", oppSubmitted);
+
+      if (!rData.result) {
+        if (mySubmitted && oppSubmitted && online.side === 1) {
+          resolveOnlineRoundAsHost(room, false);
+        } else if (!oppDisconnected) {
+          startOnlineTurnTimer(room);
+        }
+      }
+    }
+  }
+
+  async function checkUrlAndReconnectOnline() {
+    if (!cloud) return;
+    const urlRoom = getRoomQueryParam();
+    const saved = loadOnlineSession();
+
+    // 若 sessionStorage 留有上一局房間（且網址無指向另一間新房），嘗試 60 秒內自動重連
+    if (saved && (!urlRoom || urlRoom === saved.roomId)) {
+      const res = await cloud.reconnectRoom({
+        roomId: saved.roomId,
+        side: saved.side,
+        clientId: saved.clientId || getOrCreateClientId(),
+        name: saved.name
+      });
+      if (res && res.ok && res.room) {
+        cloudSyncState = "online";
+        online.active = true;
+        online.roomId = res.roomId;
+        online.side = res.side;
+        online.wasWaiting = res.room.status === "waiting";
+        online.hasEnteredGame = false;
+        setRoomQueryParam(res.roomId);
+        if (typeof online.unsubRoom === "function") online.unsubRoom();
+        online.unsubRoom = cloud.watchRoom(res.roomId, onRoomSnapshot);
+        if (res.room.status === "waiting" && res.side === 1) {
+          openOnlineModal("create");
+          $("online-wait-code").textContent = res.roomId;
+          setOnlineModalView("waiting");
+        } else {
+          onRoomSnapshot(res.room, `重連成功！繼續第 ${res.room.currentRound || 1} 回合！`);
+        }
+        return;
+      }
+      clearOnlineSession();
+    }
+
+    // 網址帶 ?room=XXXX -> 自動彈出「加入房間」視窗並預填房號
+    if (urlRoom) {
+      openOnlineModal("join", urlRoom);
+    }
+  }
+
   // ---------- 鍵盤與事件綁定 ----------
   function isInputFocused() {
     const el = document.activeElement;
@@ -2684,8 +4055,27 @@
     // 主選單
     $("btn-open-ai").addEventListener("click", () => { A.unlock(); A.playClick(); openSetupModal("ai"); });
     $("btn-open-pvp").addEventListener("click", () => { A.unlock(); A.playClick(); openSetupModal("pvp"); });
+    $("btn-open-online").addEventListener("click", () => { A.unlock(); A.playClick(); openOnlineModal(onlineTab); });
     $("btn-open-leaderboard").addEventListener("click", () => { A.unlock(); A.playClick(); openLeaderboard(currentLbTab); });
     $("btn-open-instructions").addEventListener("click", () => { A.unlock(); A.playClick(); showOverlay("instructions"); });
+
+    // 線上對戰彈窗
+    $("online-tab-create").addEventListener("click", () => { A.playClick(); setOnlineError(""); setOnlineModalView("create"); });
+    $("online-tab-join").addEventListener("click", () => { A.playClick(); setOnlineError(""); setOnlineModalView("join"); });
+    $("btn-online-create").addEventListener("click", () => { A.unlock(); handleCreateOnlineRoom(); });
+    $("btn-online-join").addEventListener("click", () => { A.unlock(); handleJoinOnlineRoom(); });
+    $("btn-copy-room-link").addEventListener("click", () => { A.unlock(); copyRoomInviteLink(); });
+    $("btn-online-cancel-room").addEventListener("click", handleCancelWaitingRoom);
+    $("input-online-room-id").addEventListener("input", (e) => {
+      e.target.value = String(e.target.value || "").replace(/\D/g, "").slice(0, 4);
+    });
+    $("input-online-room-id").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        A.unlock();
+        handleJoinOnlineRoom();
+      }
+    });
 
     // AI 對手卡片事件委派（確保點擊文字／頭像／空白位皆可選中）
     $("ai-persona-grid").addEventListener("click", (e) => {
@@ -2698,12 +4088,13 @@
       renderAiCards();
     });
 
-    // 關閉彈窗按鈕（關閉龍虎榜時自動重新鎖定管理員模式）
+    // 關閉彈窗按鈕（關閉龍虎榜時自動重新鎖定管理員模式；關閉等待中線上房時自動刪除空房）
     document.querySelectorAll("[data-close]").forEach((btn) => {
       btn.addEventListener("click", () => {
         A.playClick();
         const targetId = btn.getAttribute("data-close");
         if (targetId === "leaderboard-modal") closeLeaderboard();
+        else if (targetId === "online-modal") closeOnlineModal();
         else hideOverlay(targetId);
       });
     });
@@ -2821,11 +4212,12 @@
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         if ($("admin-auth-modal").classList.contains("active")) { hideOverlay("admin-auth-modal"); return; }
+        if ($("online-modal").classList.contains("active")) { closeOnlineModal(); return; }
         if ($("setup-modal").classList.contains("active")) { hideOverlay("setup-modal"); return; }
         if ($("leaderboard-modal").classList.contains("active")) { closeLeaderboard(); return; }
         if ($("instructions").classList.contains("active")) { hideOverlay("instructions"); return; }
         if ($("game-screen").classList.contains("active")) {
-          if (state.isPaused) resumeGame();
+          if ($("pause-menu").classList.contains("active") || state.isPaused) resumeGame();
           else pauseGame();
         }
         return;
@@ -2838,6 +4230,7 @@
       }
       if (
         $("admin-auth-modal").classList.contains("active") ||
+        $("online-modal").classList.contains("active") ||
         $("setup-modal").classList.contains("active") ||
         $("leaderboard-modal").classList.contains("active") ||
         $("instructions").classList.contains("active") ||
@@ -2845,14 +4238,44 @@
       ) {
         return;
       }
-      if (state.isPaused || state.isGameOver || state.isResolving) return;
+      if (state.isGameOver || state.isResolving) return;
+      if (state.mode !== "online" && state.isPaused) return;
 
       const hit = D.KEY_MAP[String(e.key || "").toLowerCase()];
       if (hit) {
         A.unlock();
-        handlePlayerInput(hit.p, hit.a);
+        if (state.mode === "online") {
+          // 線上對戰：P1（藍方）同 P2（紅方）喺各自裝置統一使用 Q W E R A S D
+          if (hit.p === 1) handlePlayerInput(online.side, hit.a);
+        } else {
+          handlePlayerInput(hit.p, hit.a);
+        }
       }
     });
+  }
+
+  function attachCloud(cloudInstance) {
+    if (!cloudInstance || cloud === cloudInstance) return;
+    cloud = cloudInstance;
+    cloudSyncState = "connecting";
+    updateLbSyncStatusUI();
+
+    cloud.fetchLeaderboardSnapshot().then((res) => {
+      if (res && res.ok) {
+        cloudLbCache = { pvp: res.pvp || {}, ai: res.ai || {} };
+        cloudSyncState = "online";
+        lastCloudLbError = null;
+      } else {
+        cloudSyncState = "offline";
+        lastCloudLbError = res && res.error ? res.error : null;
+      }
+      updateLbSyncStatusUI();
+      if ($("leaderboard-modal") && $("leaderboard-modal").classList.contains("active")) {
+        renderLeaderboard();
+      }
+    });
+
+    checkUrlAndReconnectOnline();
   }
 
   function init() {
@@ -2862,20 +4285,31 @@
     buildMoveButtons();
     buildInstructionsMoves();
     bindEvents();
+    if (window.BoxingCloud) {
+      attachCloud(window.BoxingCloud);
+    }
   }
 
   init();
 
   window.BoxingGame = {
+    attachCloud,
     computeTurnOutcome,
+    buildResolvedTurnPacket,
     recordMatchResult,
+    syncMatchToCloud,
     getRankedLeaderboard,
+    getPastPlayerNames,
     deletePlayerFromTab,
     clearLeaderboardTab,
     clearAllLeaderboard,
+    openOnlineModal,
+    openLeaderboard,
     sha256Hex,
     verifyAdminPassword,
+    getCloudStatus: () => ({ state: cloudSyncState, hasCache: Boolean(cloudLbCache), error: lastCloudLbError ? String(lastCloudLbError) : "" }),
     getState: () => state,
-    _keys: { LS_LEADERBOARD_KEY, LS_SETUP_KEY }
+    getOnlineState: () => online,
+    _keys: { LS_LEADERBOARD_KEY, LS_SETUP_KEY, SS_ONLINE_SESSION, SS_CLIENT_ID }
   };
 })();

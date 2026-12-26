@@ -9,6 +9,7 @@
   const MAX_ENERGY = 5;
   const LOW_HP_THRESHOLD = 36; // 僅作視覺警示（出汗／瘀青），無任何數值加成
   const TURN_TIMER_SECONDS = 3;
+  const ONLINE_TURN_SECONDS = 10;
 
   const ACTIONS = {
     CHARGE: {
@@ -382,7 +383,7 @@
   }
 
   function buildShareText(info) {
-    const modeLabel = info.mode === "pvp" ? "真人 PK" : `挑戰 ${info.aiName || "AI"}`;
+    const modeLabel = info.mode === "online" ? "線上對戰" : info.mode === "pvp" ? "真人 PK" : `挑戰 ${info.aiName || "AI"}`;
     if (info.isDraw) {
       return [
         `《拳擊手大對決》${modeLabel} 戰報`,
@@ -392,10 +393,11 @@
         "夠膽再開一局分高下。"
       ].join("\n");
     }
-    if (info.mode === "ai" && info.playerLost) {
+    if ((info.mode === "ai" || info.mode === "online") && info.playerLost) {
+      const oppName = info.mode === "online" ? info.winnerName : info.aiName;
       return [
         `《拳擊手大對決》${modeLabel} 戰報`,
-        `${info.p1Name} 敗俾 ${info.aiName}。`,
+        `${info.mode === "online" ? info.loserName : info.p1Name} 敗俾 ${oppName}。`,
         `你的稱號：${info.title}`,
         `撐咗 ${info.turns} 回合 / 傷害 ${info.stats.dmgDealt || 0} HP / 讀心 ${info.stats.mindReadHits || 0} 次 / 集氣 ${info.stats.charges || 0} 次`,
         "唔服氣，陣間再打過！"
@@ -418,6 +420,7 @@
     MAX_ENERGY,
     LOW_HP_THRESHOLD,
     TURN_TIMER_SECONDS,
+    ONLINE_TURN_SECONDS,
     ACTIONS,
     ACTION_ORDER,
     ACTION_BY_ID,
