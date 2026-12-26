@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#101217" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="《街頭爆破：炸彈人》2.5D 街機爆破對決，支援 3 級真人感 AI、本地雙人、3 張地圖、踢炸彈與防爆護盾道具及 Sudden Death 縮圈。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23101217'/%3E%3Crect x='26' y='13' width='12' height='8' rx='2' fill='%23d97706'/%3E%3Ccircle cx='32' cy='37' r='19' fill='%23272d38' stroke='%23f59e0b' stroke-width='3'/%3E%3Cpath d='M36 13 C42 6 48 8 50 14' fill='none' stroke='%23fef08a' stroke-width='3.5' stroke-linecap='round'/%3E%3Ccircle cx='50' cy='14' r='4' fill='%23f97316'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@500;700;900&display=swap" rel="stylesheet" />
+  <title>街頭爆破：炸彈人 — Street Blast</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 頂部街機狀態欄 -->
+    <header class="top-hud" aria-label="對戰狀態列">
+      <div class="hud-side hud-left">
+        <a href="../../index.html" class="hud-icon-btn hud-back-link" title="返回遊戲合集大廳" aria-label="返回主選單">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span class="btn-text hide-xs">大廳</span>
+        </a>
+        <div id="hud-p1" class="hud-player-card is-p1"></div>
+      </div>
+
+      <div id="hud-timer-box" class="hud-center">
+        <span id="hud-timer" class="hud-timer">2:00</span>
+        <span id="hud-mode-label" class="hud-mode-label">經典標準場</span>
+      </div>
+
+      <div class="hud-side hud-right">
+        <div id="hud-p2" class="hud-player-card is-p2"></div>
+        <div class="hud-utility-group">
+          <button type="button" id="btn-touch-toggle" class="hud-icon-btn" title="切換虛擬觸控按鍵" aria-label="切換虛擬觸控按鍵">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="7" width="20" height="10" rx="4"></rect>
+              <line x1="6" y1="12" x2="10" y2="12"></line>
+              <line x1="8" y1="10" x2="8" y2="14"></line>
+              <circle cx="16" cy="11" r="1" fill="currentColor"></circle>
+              <circle cx="18" cy="13" r="1" fill="currentColor"></circle>
+            </svg>
+            <span class="btn-text hide-md">觸控:自動</span>
+          </button>
+          <button type="button" id="btn-audio-hud" class="hud-icon-btn" title="靜音 / 開啟音效 (M)" aria-label="靜音">
+            <svg class="ico-sound-on" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+              <path d="M19 5a9.5 9.5 0 0 1 0 14"></path>
+            </svg>
+            <svg class="ico-sound-off" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+            <span class="btn-text hide-lg">音效</span>
+          </button>
+          <button type="button" id="btn-pause" class="hud-icon-btn" title="暫停 (Esc / P)" aria-label="暫停遊戲">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+              <rect x="6" y="4" width="4.5" height="16" rx="1"></rect>
+              <rect x="13.5" y="4" width="4.5" height="16" rx="1"></rect>
+            </svg>
+            <span class="btn-text hide-lg">暫停</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 遊戲主舞台（等比例縮放，完整顯示 15x13 場地） -->
+    <main id="stage-wrap" class="stage-wrap">
+      <div id="canvas-frame" class="canvas-frame">
+        <canvas id="game-canvas" width="840" height="740" aria-label="街頭爆破：炸彈人 2.5D 戰場"></canvas>
+      </div>
+    </main>
+
+    <!-- iPad / 觸控裝置虛擬按鍵（橫向懸浮左右兩側，直向貼底獨立欄不擋戰場） -->
+    <div id="touch-controls" class="touch-controls" aria-label="虛擬觸控操作">
+      <div id="virtual-dpad" class="virtual-dpad" role="application" aria-label="虛擬方向鍵">
+        <svg class="dpad-arrows" viewBox="0 0 120 120" aria-hidden="true">
+          <polygon class="arrow-up" points="60,12 50,28 70,28"></polygon>
+          <polygon class="arrow-down" points="60,108 50,92 70,92"></polygon>
+          <polygon class="arrow-left" points="12,60 28,50 28,70"></polygon>
+          <polygon class="arrow-right" points="108,60 92,50 92,70"></polygon>
+        </svg>
+        <div id="dpad-knob" class="dpad-knob"></div>
+      </div>
+
+      <button type="button" id="btn-touch-bomb" class="touch-bomb-btn" aria-label="放置炸彈">
+        <svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true">
+          <path d="M27 11 C31 5 36 5 39 10" fill="none" stroke="#fef08a" stroke-width="3.2" stroke-linecap="round"></path>
+          <circle cx="39" cy="10" r="3.8" fill="#fb923c"></circle>
+          <rect x="20" y="11" width="9" height="6" rx="1.5" fill="#d97706"></rect>
+          <circle cx="24" cy="29" r="14" fill="#181c24" stroke="#f8fafc" stroke-width="2.5"></circle>
+          <path d="M16 23 C17 19 20 17 23 17" fill="none" stroke="rgba(255,255,255,0.6)" stroke-width="2.6" stroke-linecap="round"></path>
+        </svg>
+        <span class="touch-bomb-label">放彈</span>
+        <span id="touch-bomb-pips" class="touch-bomb-pips">1/1</span>
+      </button>
+    </div>
+
+    <!-- 主選單覆蓋層 -->
+    <div id="main-menu" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="menu-title">
+      <div class="arcade-card menu-card">
+        <div class="menu-topbar">
+          <a href="../../index.html" class="pill-link">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+            <span>返回主選單</span>
+          </a>
+          <button type="button" id="btn-audio-menu" class="pill-btn" aria-label="靜音">
+            <svg class="ico-sound-on" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+            </svg>
+            <svg class="ico-sound-off" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+              <line x1="23" y1="9" x2="17" y2="15"></line>
+              <line x1="17" y1="9" x2="23" y2="15"></line>
+            </svg>
+            <span class="btn-text">音效</span>
+          </button>
+        </div>
+
+        <div class="brand-header">
+          <div class="brand-eyebrow">STREET BLAST · 2.5D ARCADE</div>
+          <h1 id="menu-title" class="brand-title">街頭爆破：炸彈人</h1>
+          <p class="brand-sub">實體炸彈圍殺、滑踢偷襲、護盾反打與最後 45 秒鐵塊縮圈</p>
+        </div>
+
+        <div class="setup-section">
+          <span class="section-label">對戰模式</span>
+          <div class="segmented-row">
+            <button type="button" class="seg-btn is-selected" data-mode="ai">單人挑戰 AI</button>
+            <button type="button" class="seg-btn" data-mode="local">本地雙人 PVP</button>
+          </div>
+        </div>
+
+        <div id="difficulty-section" class="setup-section">
+          <span class="section-label">AI 強度</span>
+          <div class="segmented-row cols-3">
+            <button type="button" class="seg-btn" data-diff="rookie">
+              <strong>新手</strong>
+              <small>慢半拍・貪道具</small>
+            </button>
+            <button type="button" class="seg-btn is-selected" data-diff="advanced">
+              <strong>進階</strong>
+              <small>搶裝・計秒避險</small>
+            </button>
+            <button type="button" class="seg-btn" data-diff="master">
+              <strong>大師</strong>
+              <small>連爆・踢彈封路</small>
+            </button>
+          </div>
+        </div>
+
+        <div class="setup-section">
+          <span class="section-label">戰場地圖</span>
+          <div class="map-grid">
+            <button type="button" class="map-card is-selected" data-map="classic">
+              <svg class="map-thumb" viewBox="0 0 75 65" aria-hidden="true">
+                <rect width="75" height="65" fill="#2b3330"></rect>
+                <rect x="0" y="0" width="75" height="5" fill="#525d6c"></rect>
+                <rect x="0" y="60" width="75" height="5" fill="#525d6c"></rect>
+                <rect x="0" y="0" width="5" height="65" fill="#525d6c"></rect>
+                <rect x="70" y="0" width="5" height="65" fill="#525d6c"></rect>
+                <g fill="#525d6c">
+                  <rect x="10" y="10" width="5" height="5"></rect><rect x="20" y="10" width="5" height="5"></rect><rect x="30" y="10" width="5" height="5"></rect><rect x="40" y="10" width="5" height="5"></rect><rect x="50" y="10" width="5" height="5"></rect><rect x="60" y="10" width="5" height="5"></rect>
+                  <rect x="10" y="20" width="5" height="5"></rect><rect x="20" y="20" width="5" height="5"></rect><rect x="30" y="20" width="5" height="5"></rect><rect x="40" y="20" width="5" height="5"></rect><rect x="50" y="20" width="5" height="5"></rect><rect x="60" y="20" width="5" height="5"></rect>
+                  <rect x="10" y="30" width="5" height="5"></rect><rect x="20" y="30" width="5" height="5"></rect><rect x="30" y="30" width="5" height="5"></rect><rect x="40" y="30" width="5" height="5"></rect><rect x="50" y="30" width="5" height="5"></rect><rect x="60" y="30" width="5" height="5"></rect>
+                  <rect x="10" y="40" width="5" height="5"></rect><rect x="20" y="40" width="5" height="5"></rect><rect x="30" y="40" width="5" height="5"></rect><rect x="40" y="40" width="5" height="5"></rect><rect x="50" y="40" width="5" height="5"></rect><rect x="60" y="40" width="5" height="5"></rect>
+                  <rect x="10" y="50" width="5" height="5"></rect><rect x="20" y="50" width="5" height="5"></rect><rect x="30" y="50" width="5" height="5"></rect><rect x="40" y="50" width="5" height="5"></rect><rect x="50" y="50" width="5" height="5"></rect><rect x="60" y="50" width="5" height="5"></rect>
+                </g>
+                <g fill="#b8552f" opacity="0.88">
+                  <rect x="25" y="15" width="5" height="5"></rect><rect x="35" y="25" width="5" height="5"></rect><rect x="45" y="35" width="5" height="5"></rect><rect x="15" y="35" width="5" height="5"></rect><rect x="55" y="25" width="5" height="5"></rect>
+                </g>
+              </svg>
+              <strong>經典標準場</strong>
+              <small>均衡攻守</small>
+            </button>
+
+            <button type="button" class="map-card" data-map="crossfire">
+              <svg class="map-thumb" viewBox="0 0 75 65" aria-hidden="true">
+                <rect width="75" height="65" fill="#34333a"></rect>
+                <rect x="0" y="0" width="75" height="5" fill="#5c6068"></rect>
+                <rect x="0" y="60" width="75" height="5" fill="#5c6068"></rect>
+                <rect x="0" y="0" width="5" height="65" fill="#5c6068"></rect>
+                <rect x="70" y="0" width="5" height="65" fill="#5c6068"></rect>
+                <line x1="37.5" y1="6" x2="37.5" y2="59" stroke="#fbbf24" stroke-width="1.5" opacity="0.45"></line>
+                <line x1="6" y1="32.5" x2="69" y2="32.5" stroke="#fbbf24" stroke-width="1.5" opacity="0.45"></line>
+                <circle cx="37.5" cy="32.5" r="7" fill="none" stroke="#fbbf24" stroke-width="1.4" opacity="0.5"></circle>
+                <g fill="#5c6068">
+                  <rect x="10" y="10" width="5" height="5"></rect><rect x="20" y="10" width="5" height="5"></rect><rect x="10" y="20" width="5" height="5"></rect><rect x="20" y="20" width="5" height="5"></rect>
+                  <rect x="50" y="10" width="5" height="5"></rect><rect x="60" y="10" width="5" height="5"></rect><rect x="50" y="20" width="5" height="5"></rect><rect x="60" y="20" width="5" height="5"></rect>
+                  <rect x="10" y="40" width="5" height="5"></rect><rect x="20" y="40" width="5" height="5"></rect><rect x="10" y="50" width="5" height="5"></rect><rect x="20" y="50" width="5" height="5"></rect>
+                  <rect x="50" y="40" width="5" height="5"></rect><rect x="60" y="40" width="5" height="5"></rect><rect x="50" y="50" width="5" height="5"></rect><rect x="60" y="50" width="5" height="5"></rect>
+                </g>
+              </svg>
+              <strong>十字快攻場</strong>
+              <small>少磚快節奏</small>
+            </button>
+
+            <button type="button" class="map-card" data-map="worksite">
+              <svg class="map-thumb" viewBox="0 0 75 65" aria-hidden="true">
+                <rect width="75" height="65" fill="#39352e"></rect>
+                <rect x="0" y="0" width="75" height="5" fill="#4f565e"></rect>
+                <rect x="0" y="60" width="75" height="5" fill="#4f565e"></rect>
+                <rect x="0" y="0" width="5" height="65" fill="#4f565e"></rect>
+                <rect x="70" y="0" width="5" height="65" fill="#4f565e"></rect>
+                <g fill="#4f565e">
+                  <rect x="10" y="10" width="10" height="5"></rect><rect x="10" y="20" width="5" height="10"></rect>
+                  <rect x="25" y="10" width="10" height="5"></rect><rect x="20" y="20" width="10" height="5"></rect>
+                  <rect x="55" y="50" width="10" height="5"></rect><rect x="60" y="35" width="5" height="10"></rect>
+                  <rect x="40" y="50" width="10" height="5"></rect><rect x="45" y="40" width="10" height="5"></rect>
+                  <rect x="20" y="30" width="5" height="5"></rect><rect x="50" y="30" width="5" height="5"></rect>
+                </g>
+                <g fill="#a63d2d" opacity="0.9">
+                  <rect x="35" y="20" width="5" height="5"></rect><rect x="35" y="40" width="5" height="5"></rect>
+                  <rect x="15" y="40" width="5" height="5"></rect><rect x="55" y="20" width="5" height="5"></rect>
+                </g>
+              </svg>
+              <strong>工地迷宮場</strong>
+              <small>狹道踢彈戰</small>
+            </button>
+          </div>
+        </div>
+
+        <p id="menu-stats-line" class="menu-stats-line">載入戰績中...</p>
+
+        <div class="menu-actions">
+          <button type="button" id="btn-start" class="arcade-btn is-primary">開戰</button>
+          <button type="button" id="btn-help-menu" class="arcade-btn is-secondary">操作與道具</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 暫停覆蓋層 -->
+    <div id="pause-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="arcade-card compact-card">
+        <h2 id="pause-title" class="modal-title">遊戲暫停</h2>
+        <div class="stack-actions">
+          <button type="button" id="btn-resume" class="arcade-btn is-primary">繼續對戰</button>
+          <button type="button" id="btn-pause-restart" class="arcade-btn is-amber">重新開局</button>
+          <button type="button" id="btn-help-pause" class="arcade-btn is-secondary">操作與道具</button>
+          <button type="button" id="btn-pause-menu" class="arcade-btn is-secondary">返回選擇畫面</button>
+          <a href="../../index.html" class="arcade-btn is-ghost">返回主選單</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 結算覆蓋層 -->
+    <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="result-title">
+      <div class="arcade-card compact-card">
+        <div class="result-badge">MATCH RESULT</div>
+        <h2 id="result-title" class="result-title">P1 獲勝</h2>
+        <p id="result-sub" class="result-sub"></p>
+        <div id="result-stats-grid" class="result-stats-grid"></div>
+        <div class="stack-actions">
+          <button type="button" id="btn-rematch" class="arcade-btn is-primary">再戰一局</button>
+          <button type="button" id="btn-result-menu" class="arcade-btn is-secondary">切換地圖 / 模式</button>
+          <a href="../../index.html" class="arcade-btn is-ghost">返回主選單</a>
+        </div>
+      </div>
+    </div>
+
+    <!-- 操作與道具說明 -->
+    <div id="help-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="arcade-card help-card">
+        <div class="help-header">
+          <h2 id="help-title" class="modal-title">操作與道具說明</h2>
+        </div>
+
+        <div class="help-grid">
+          <div class="help-box">
+            <h3>鍵盤操作（支援中文輸入法）</h3>
+            <div class="ctrl-row">
+              <span class="tag-p1">P1</span>
+              <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移動 / <kbd>Space</kbd> 放彈</span>
+            </div>
+            <div class="ctrl-row">
+              <span class="tag-p2">P2</span>
+              <span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 移動 / <kbd>Enter</kbd> 放彈</span>
+            </div>
+            <p class="help-note">單人模式時，WASD 與方向鍵均可操作 P1；按 <kbd>Esc</kbd> 或 <kbd>P</kbd> 暫停，<kbd>M</kbd> 靜音。iPad / 觸控裝置會自動顯示虛擬搖桿。</p>
+          </div>
+
+          <div class="help-box">
+            <h3>六大核心道具（0.6 秒保護期防連爆燒毀）</h3>
+            <div class="item-legend">
+              <div class="legend-item"><span class="ico-dot dot-bomb"></span><div><strong>增加炸彈</strong><small>可同時放更多彈</small></div></div>
+              <div class="legend-item"><span class="ico-dot dot-power"></span><div><strong>火力強化</strong><small>爆炸火柱更長</small></div></div>
+              <div class="legend-item"><span class="ico-dot dot-speed"></span><div><strong>疾風加速</strong><small>移動靈敏轉角順</small></div></div>
+              <div class="legend-item"><span class="ico-dot dot-heal"></span><div><strong>回復生命</strong><small>回復 1 HP（上限 3）</small></div></div>
+              <div class="legend-item"><span class="ico-dot dot-kick"></span><div><strong>踢炸彈</strong><small>推向炸彈滑踢偷襲</small></div></div>
+              <div class="legend-item"><span class="ico-dot dot-shield"></span><div><strong>防爆護盾</strong><small>抵擋一次爆炸（不疊加）</small></div></div>
+            </div>
+          </div>
+        </div>
+
+        <p class="help-sd-note">每局限時 2:00；最後 45 秒進入 <strong>Sudden Death</strong>，外圍會順時針掉落鐵塊（紅圈預警，壓中即死）。</p>
+
+        <div class="stack-actions">
+          <button type="button" id="btn-help-close" class="arcade-btn is-primary">明白，返去開打</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./audio.js"></script>
+  <script src="./maps.js"></script>
+  <script src="./renderer.js"></script>
+  <script src="./ai.js"></script>
+  <script src="./game.js"></script>
+</body>
+</html>

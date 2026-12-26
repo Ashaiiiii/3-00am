@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#090a0d" />
-  <meta name="description" content="獨立網頁小遊戲合集平台，收錄《凌晨三點的手機》、《拳擊手大對決》等原創作品，點擊即玩，持續擴充中。" />
+  <meta name="description" content="獨立網頁小遊戲合集平台，收錄《凌晨三點的手機》、《拳擊手大對決》、《街頭爆破：炸彈人》等原創作品，點擊即玩，持續擴充中。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090a0d'/%3E%3Crect x='14' y='14' width='15' height='15' rx='3' fill='%23e8eaed'/%3E%3Crect x='35' y='14' width='15' height='15' rx='3' fill='%23dc2626'/%3E%3Crect x='14' y='35' width='15' height='15' rx='3' fill='%23d97706'/%3E%3Crect x='35' y='35' width='15' height='15' rx='3' fill='%23e8eaed' opacity='0.35'/%3E%3C/svg%3E" />
   <title>遊戲合集 — Game Hub</title>
   <link rel="stylesheet" href="./hub.css" />
@@ -174,6 +174,170 @@
         return svg;
       }
 
+      function buildBombermanPoster() {
+        const svg = svgEl("svg", {
+          viewBox: "0 0 640 360",
+          class: "card-poster-svg",
+          role: "img",
+          "aria-label": "街頭爆破：炸彈人海報"
+        });
+
+        const defs = svgEl("defs");
+
+        const bgGrad = svgEl("linearGradient", { id: "bm-bg", x1: "0", y1: "0", x2: "0", y2: "1" });
+        bgGrad.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#0e1116" }),
+          svgEl("stop", { offset: "55%", "stop-color": "#1a1412" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#26160e" })
+        );
+
+        const glowGrad = svgEl("radialGradient", { id: "bm-glow", cx: "50%", cy: "50%", r: "52%" });
+        glowGrad.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#fef08a", "stop-opacity": "0.42" }),
+          svgEl("stop", { offset: "28%", "stop-color": "#f97316", "stop-opacity": "0.3" }),
+          svgEl("stop", { offset: "62%", "stop-color": "#dc2626", "stop-opacity": "0.1" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#090a0d", "stop-opacity": "0" })
+        );
+
+        const sphereGrad = svgEl("radialGradient", { id: "bm-sphere", cx: "36%", cy: "30%", r: "65%" });
+        sphereGrad.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#64748b" }),
+          svgEl("stop", { offset: "28%", "stop-color": "#272d38" }),
+          svgEl("stop", { offset: "72%", "stop-color": "#11141a" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#07080c" })
+        );
+
+        const flameGrad = svgEl("linearGradient", { id: "bm-flame", x1: "0", y1: "0", x2: "1", y2: "0" });
+        flameGrad.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#ea580c", "stop-opacity": "0" }),
+          svgEl("stop", { offset: "32%", "stop-color": "#f97316", "stop-opacity": "0.85" }),
+          svgEl("stop", { offset: "50%", "stop-color": "#fef9c3", "stop-opacity": "0.95" }),
+          svgEl("stop", { offset: "68%", "stop-color": "#f97316", "stop-opacity": "0.85" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#ea580c", "stop-opacity": "0" })
+        );
+
+        const flameVGrad = svgEl("linearGradient", { id: "bm-flame-v", x1: "0", y1: "0", x2: "0", y2: "1" });
+        flameVGrad.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#ea580c", "stop-opacity": "0" }),
+          svgEl("stop", { offset: "34%", "stop-color": "#f97316", "stop-opacity": "0.8" }),
+          svgEl("stop", { offset: "50%", "stop-color": "#fef9c3", "stop-opacity": "0.92" }),
+          svgEl("stop", { offset: "66%", "stop-color": "#f97316", "stop-opacity": "0.8" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#ea580c", "stop-opacity": "0" })
+        );
+
+        defs.append(bgGrad, glowGrad, sphereGrad, flameGrad, flameVGrad);
+        svg.append(defs);
+
+        // Backdrop
+        svg.append(svgEl("rect", { width: "640", height: "360", fill: "url(#bm-bg)" }));
+
+        // Subtle stone floor grid lines
+        const floorGroup = svgEl("g", { opacity: "0.22" });
+        for (let gx = 40; gx < 640; gx += 64) {
+          floorGroup.append(svgEl("line", { x1: gx, y1: "0", x2: gx, y2: "360", stroke: "#475569", "stroke-width": "1" }));
+        }
+        for (let gy = 28; gy < 360; gy += 64) {
+          floorGroup.append(svgEl("line", { x1: "0", y1: gy, x2: "640", y2: gy, stroke: "#475569", "stroke-width": "1" }));
+        }
+        svg.append(floorGroup);
+
+        // Ember glow & cross blast flare behind bomb
+        svg.append(
+          svgEl("rect", { width: "640", height: "360", fill: "url(#bm-glow)" }),
+          svgEl("rect", { x: "48", y: "160", width: "544", height: "48", rx: "24", fill: "url(#bm-flame)", opacity: "0.78" }),
+          svgEl("rect", { x: "296", y: "16", width: "48", height: "328", rx: "24", fill: "url(#bm-flame-v)", opacity: "0.68" }),
+          svgEl("rect", { x: "110", y: "174", width: "420", height: "20", rx: "10", fill: "#fff7d6", opacity: "0.52" }),
+          svgEl("rect", { x: "310", y: "52", width: "20", height: "256", rx: "10", fill: "#fff7d6", opacity: "0.46" })
+        );
+
+        // Helper for 2.5D steel wall pillar
+        function addWall(x, y, w, h) {
+          const g = svgEl("g");
+          g.append(
+            svgEl("rect", { x: x + 6, y: y + 8, width: w, height: h + 14, rx: "4", fill: "rgba(0,0,0,0.45)" }),
+            svgEl("rect", { x, y: y + h - 4, width: w, height: "18", rx: "3", fill: "#28313e", stroke: "#141921", "stroke-width": "1.5" }),
+            svgEl("rect", { x, y, width: w, height: h, rx: "4", fill: "#475569", stroke: "#1e2530", "stroke-width": "1.5" }),
+            svgEl("rect", { x: x + 6, y: y + 6, width: w - 12, height: h - 12, rx: "2", fill: "#364152", stroke: "#64748b", "stroke-width": "1" }),
+            svgEl("circle", { cx: x + 11, cy: y + 11, r: "2.2", fill: "#94a3b8" }),
+            svgEl("circle", { cx: x + w - 11, cy: y + 11, r: "2.2", fill: "#94a3b8" }),
+            svgEl("circle", { cx: x + 11, cy: y + h - 11, r: "2.2", fill: "#64748b" }),
+            svgEl("circle", { cx: x + w - 11, cy: y + h - 11, r: "2.2", fill: "#64748b" })
+          );
+          return g;
+        }
+
+        // Helper for 2.5D terracotta brick block
+        function addBrick(x, y, w, h) {
+          const g = svgEl("g");
+          g.append(
+            svgEl("rect", { x: x + 5, y: y + 8, width: w, height: h + 14, rx: "3", fill: "rgba(0,0,0,0.42)" }),
+            svgEl("rect", { x, y: y + h - 3, width: w, height: "16", rx: "2", fill: "#7c2d12", stroke: "#431407", "stroke-width": "1.5" }),
+            svgEl("rect", { x, y, width: w, height: h, rx: "3", fill: "#b45309", stroke: "#431407", "stroke-width": "1.5" }),
+            svgEl("line", { x1: x + 1, y1: y + h * 0.5, x2: x + w - 1, y2: y + h * 0.5, stroke: "#451a03", "stroke-width": "2" }),
+            svgEl("line", { x1: x + w * 0.5, y1: y + 1, x2: x + w * 0.5, y2: y + h * 0.5, stroke: "#451a03", "stroke-width": "2" }),
+            svgEl("line", { x1: x + w * 0.25, y1: y + h * 0.5, x2: x + w * 0.25, y2: y + h - 1, stroke: "#451a03", "stroke-width": "2" }),
+            svgEl("line", { x1: x + w * 0.75, y1: y + h * 0.5, x2: x + w * 0.75, y2: y + h - 1, stroke: "#451a03", "stroke-width": "2" }),
+            svgEl("rect", { x: x + 3, y: y + 2, width: w - 6, height: "4", rx: "1", fill: "rgba(254,215,170,0.28)" })
+          );
+          return g;
+        }
+
+        // Flanking 2.5D arena blocks
+        svg.append(
+          addWall(62, 62, 62, 54),
+          addWall(516, 62, 62, 54),
+          addWall(62, 232, 62, 54),
+          addWall(516, 232, 62, 54),
+          addBrick(148, 86, 56, 48),
+          addBrick(436, 86, 56, 48),
+          addBrick(148, 224, 56, 48),
+          addBrick(436, 224, 56, 48)
+        );
+
+        // Shadow & main glossy cast-iron bomb
+        const bomb = svgEl("g");
+        bomb.append(
+          svgEl("ellipse", { cx: "320", cy: "258", rx: "56", ry: "14", fill: "rgba(0,0,0,0.55)" }),
+          svgEl("path", { d: "M336,120 C354,88 386,86 398,108", fill: "none", stroke: "#d6d3d1", "stroke-width": "6", "stroke-linecap": "round" }),
+          svgEl("path", { d: "M336,120 C354,88 386,86 398,108", fill: "none", stroke: "#78716c", "stroke-width": "2", "stroke-dasharray": "5 5", "stroke-linecap": "round" }),
+          svgEl("rect", { x: "298", y: "108", width: "44", height: "22", rx: "5", fill: "#b45309", stroke: "#451a03", "stroke-width": "2" }),
+          svgEl("rect", { x: "304", y: "112", width: "16", height: "14", rx: "2", fill: "#fbbf24", opacity: "0.45" }),
+          svgEl("circle", { cx: "320", cy: "188", r: "68", fill: "url(#bm-sphere)", stroke: "#0b0d12", "stroke-width": "3" }),
+          svgEl("circle", { cx: "320", cy: "188", r: "65", fill: "none", stroke: "rgba(251,146,60,0.45)", "stroke-width": "3" }),
+          svgEl("path", { d: "M282,158 C288,138 308,130 324,132", fill: "none", stroke: "rgba(241,245,249,0.58)", "stroke-width": "7", "stroke-linecap": "round" }),
+          svgEl("circle", { cx: "276", cy: "173", r: "4.5", fill: "rgba(241,245,249,0.38)" })
+        );
+
+        // Fuse spark starburst
+        const spark = svgEl("g", { transform: "translate(399 109)" });
+        spark.append(
+          svgEl("circle", { r: "16", fill: "#f97316", opacity: "0.42" }),
+          svgEl("polygon", {
+            points: "0,-20 5,-6 19,-8 7,2 14,16 0,7 -12,16 -6,2 -19,-7 -5,-6",
+            fill: "#fde047",
+            stroke: "#ea580c",
+            "stroke-width": "1.2"
+          }),
+          svgEl("circle", { r: "5", fill: "#ffffff" })
+        );
+        bomb.append(spark);
+        svg.append(bomb);
+
+        // Subtle ember motes
+        [
+          [222, 134, 3, "#fbbf24"],
+          [418, 152, 2.5, "#fb923c"],
+          [246, 236, 3, "#f97316"],
+          [406, 224, 2.8, "#fde047"],
+          [198, 168, 2.2, "#fde68a"],
+          [454, 164, 2.5, "#f97316"]
+        ].forEach(([cx, cy, r, fill]) => {
+          svg.append(svgEl("circle", { cx, cy, r, fill, opacity: "0.8" }));
+        });
+
+        return svg;
+      }
+
       function buildMonogramPoster(game) {
         const accent = game.accent || "#9aa2b1";
         const svg = svgEl("svg", {
@@ -231,6 +395,8 @@
           media.appendChild(img);
         } else if (game.artTheme === "boxing") {
           media.appendChild(buildBoxingPoster());
+        } else if (game.artTheme === "bomberman") {
+          media.appendChild(buildBombermanPoster());
         } else {
           media.appendChild(buildMonogramPoster(game));
         }

@@ -58,5 +58,22 @@ window.GAMES = [
     accent: "#d97706",
     badge: "VS",
     createdAt: "2026-12"
+  },
+  {
+    id: "bomberman",
+    order: 3,
+    title: "街頭爆破：炸彈人",
+    subtitle: "STREET BLAST · BOMBERMAN",
+    description:
+      "2.5D 街機質感爆破對決！支援 3 級真人感 AI 與本地雙人、3 張特色地圖、踢炸彈與防爆護盾道具，以及最後 45 秒 Sudden Death 鐵塊縮圈。",
+    tags: ["動作街機", "本地雙人", "爆破對決"],
+    players: "1P vs AI / 2P",
+    path: "./games/bomberman/",
+    storagePrefix: "bomberman_",
+    cover: "",
+    artTheme: "bomberman",
+    accent: "#f97316",
+    badge: "2.5D",
+    createdAt: "2026-12"
   }
 ];
