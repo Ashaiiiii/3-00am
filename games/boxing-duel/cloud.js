@@ -239,13 +239,18 @@ export function createBoxingCloud(customGameDb) {
     }
   }
 
+  function normalizeRoomId(roomId) {
+    return String(roomId || "").replace(/\D/g, "");
+  }
+
   // ---------- 線上對戰房間（4 位數字房號、房主單一結算、60 秒斷線重連、同房再戰） ----------
   async function attachPresence(roomId, side, mode) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false };
-    const roomRef = c.sdk.ref(c.db, paths.room(roomId));
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false };
+    const roomRef = c.sdk.ref(c.db, paths.room(cleanRoomId));
     const seatKey = side === 2 ? "p2" : "p1";
-    const seatRef = c.sdk.ref(c.db, `${paths.room(roomId)}/${seatKey}`);
+    const seatRef = c.sdk.ref(c.db, `${paths.room(cleanRoomId)}/${seatKey}`);
 
     await cancelActiveDisconnects();
 
@@ -279,7 +284,7 @@ export function createBoxingCloud(customGameDb) {
     const duration = Number(turnDurationSec) > 0 ? Number(turnDurationSec) : 10;
 
     for (let attempt = 0; attempt < 12; attempt++) {
-      const roomId = String(Math.floor(1000 + Math.random() * 9000));
+      const roomId = normalizeRoomId(Math.floor(1000 + Math.random() * 9000));
       const roomRef = c.sdk.ref(c.db, paths.room(roomId));
       try {
         const tx = await c.sdk.runTransaction(roomRef, (current) => {
@@ -328,107 +333,99 @@ export function createBoxingCloud(customGameDb) {
   async function joinRoom({ roomId, clientId, name, hatId, initialState }) {
     const c = await ensureConnected();
     if (!c.ok) return { ok: false, code: "OFFLINE", error: c.error };
-    const cleanRoomId = String(roomId || "").trim();
+    const cleanRoomId = normalizeRoomId(roomId);
     if (!/^\d{4}$/.test(cleanRoomId)) return { ok: false, code: "INVALID_ID" };
     const cleanName = String(name || "").trim() || "Player 2";
     const cleanHat = String(hatId || "towel");
     const now = getServerNow();
     const roomRef = c.sdk.ref(c.db, paths.room(cleanRoomId));
 
-    let rejectCode = null;
-    let joinedSide = 2;
-    let isReconnect = false;
-
     try {
-      const tx = await c.sdk.runTransaction(roomRef, (current) => {
-        rejectCode = null;
-        joinedSide = 2;
-        isReconnect = false;
+      // 先向伺服器直接讀取確認房間存在，避免喺未訂閱節點上用 runTransaction 觸發本地空快取 null 提早中止
+      const snap = await c.sdk.get(roomRef);
+      if (!snap || !snap.exists()) {
+        return { ok: false, code: "NOT_FOUND" };
+      }
+      const current = snap.val();
+      if (!current || typeof current !== "object") {
+        return { ok: false, code: "NOT_FOUND" };
+      }
 
-        if (!current || typeof current !== "object") {
-          rejectCode = "NOT_FOUND";
-          return undefined;
-        }
-
-        // 若該座位暫時斷線且喺 60 秒寬限期內，允許同 clientId 或同名自動重連回原位
-        for (const sideNum of [1, 2]) {
-          const seatKey = sideNum === 1 ? "p1" : "p2";
-          const seat = current[seatKey];
-          if (!seat || seat.connected !== false || !seat.disconnectedAt) continue;
-          const elapsed = now - Number(seat.disconnectedAt);
-          const sameIdentity =
-            (clientId && seat.clientId && seat.clientId === clientId) ||
-            (cleanName && seat.name === cleanName);
-          if (sameIdentity && elapsed < DISCONNECT_GRACE_MS) {
-            joinedSide = sideNum;
-            isReconnect = true;
-            const next = { ...current, updatedAt: now };
-            next[seatKey] = {
+      // 若該座位暫時斷線且喺 60 秒寬限期內，允許同 clientId 或同名自動重連回原位
+      for (const sideNum of [1, 2]) {
+        const seatKey = sideNum === 1 ? "p1" : "p2";
+        const otherKey = sideNum === 1 ? "p2" : "p1";
+        const seat = current[seatKey];
+        if (!seat || seat.connected !== false || !seat.disconnectedAt) continue;
+        const elapsed = now - Number(seat.disconnectedAt);
+        const sameIdentity =
+          (clientId && seat.clientId && seat.clientId === clientId) ||
+          (cleanName && seat.name === cleanName);
+        if (sameIdentity && elapsed < DISCONNECT_GRACE_MS) {
+          const patch = {
+            updatedAt: now,
+            [seatKey]: {
               ...seat,
               clientId: String(clientId || seat.clientId || ""),
               connected: true,
               disconnectedAt: null
-            };
-            const otherKey = sideNum === 1 ? "p2" : "p1";
-            if (next.pausedByDisconnect && (!next[otherKey] || next[otherKey].connected !== false)) {
-              next.pausedByDisconnect = false;
-              next.roundStartedAt = now;
             }
-            return next;
+          };
+          if (current.pausedByDisconnect && (!current[otherKey] || current[otherKey].connected !== false)) {
+            patch.pausedByDisconnect = false;
+            patch.roundStartedAt = now;
           }
+          await c.sdk.update(roomRef, patch);
+          const updatedRoom = { ...current, ...patch };
+          await attachPresence(cleanRoomId, sideNum, updatedRoom.status === "waiting" ? "waiting" : "playing");
+          return { ok: true, roomId: cleanRoomId, side: sideNum, reconnected: true, room: updatedRoom };
         }
-
-        if (current.status !== "waiting" || current.p2) {
-          rejectCode = "ROOM_BUSY";
-          return undefined;
-        }
-        if (current.p1 && current.p1.name === cleanName) {
-          rejectCode = "SAME_NAME";
-          return undefined;
-        }
-
-        const duration = Number(current.turnDurationSec) > 0 ? Number(current.turnDurationSec) : 10;
-        const baseState = initialState || current.state || {};
-        return {
-          ...current,
-          status: "playing",
-          currentRound: 1,
-          roundStartedAt: now,
-          remainingTurnMs: duration * 1000,
-          pausedByDisconnect: false,
-          updatedAt: now,
-          p2: {
-            clientId: String(clientId || ""),
-            name: cleanName,
-            hatId: cleanHat,
-            connected: true,
-            disconnectedAt: null,
-            rematchReady: false
-          },
-          state: {
-            ...baseState,
-            p1: {
-              ...(baseState.p1 || {}),
-              name: current.p1 ? current.p1.name : "Player 1",
-              hatId: current.p1 ? current.p1.hatId : "sunglasses"
-            },
-            p2: {
-              ...(baseState.p2 || {}),
-              name: cleanName,
-              hatId: cleanHat
-            }
-          },
-          rounds: null,
-          matchResult: null
-        };
-      });
-
-      if (!tx || !tx.committed) {
-        return { ok: false, code: rejectCode || "ROOM_BUSY" };
       }
-      const room = tx.snapshot.val();
-      await attachPresence(cleanRoomId, joinedSide, room.status === "waiting" ? "waiting" : "playing");
-      return { ok: true, roomId: cleanRoomId, side: joinedSide, reconnected: isReconnect, room };
+
+      if (current.status !== "waiting" || current.p2) {
+        return { ok: false, code: "ROOM_BUSY" };
+      }
+      if (current.p1 && current.p1.name === cleanName) {
+        return { ok: false, code: "SAME_NAME" };
+      }
+
+      const duration = Number(current.turnDurationSec) > 0 ? Number(current.turnDurationSec) : 10;
+      const baseState = initialState || current.state || {};
+      const patch = {
+        status: "playing",
+        currentRound: 1,
+        roundStartedAt: now,
+        remainingTurnMs: duration * 1000,
+        pausedByDisconnect: false,
+        updatedAt: now,
+        p2: {
+          clientId: String(clientId || ""),
+          name: cleanName,
+          hatId: cleanHat,
+          connected: true,
+          disconnectedAt: null,
+          rematchReady: false
+        },
+        state: {
+          ...baseState,
+          p1: {
+            ...(baseState.p1 || {}),
+            name: current.p1 ? current.p1.name : "Player 1",
+            hatId: current.p1 ? current.p1.hatId : "sunglasses"
+          },
+          p2: {
+            ...(baseState.p2 || {}),
+            name: cleanName,
+            hatId: cleanHat
+          }
+        },
+        rounds: null,
+        matchResult: null
+      };
+      await c.sdk.update(roomRef, patch);
+      const updatedRoom = { ...current, ...patch };
+      await attachPresence(cleanRoomId, 2, "playing");
+      return { ok: true, roomId: cleanRoomId, side: 2, reconnected: false, room: updatedRoom };
     } catch (error) {
       return { ok: false, code: "ERROR", error };
     }
@@ -437,55 +434,54 @@ export function createBoxingCloud(customGameDb) {
   async function reconnectRoom({ roomId, side, clientId, name }) {
     const c = await ensureConnected();
     if (!c.ok) return { ok: false, code: "OFFLINE", error: c.error };
-    const cleanRoomId = String(roomId || "").trim();
+    const cleanRoomId = normalizeRoomId(roomId);
     if (!/^\d{4}$/.test(cleanRoomId)) return { ok: false, code: "INVALID_ID" };
     const seatSide = Number(side) === 2 ? 2 : 1;
     const seatKey = seatSide === 2 ? "p2" : "p1";
     const otherKey = seatSide === 2 ? "p1" : "p2";
     const now = getServerNow();
     const roomRef = c.sdk.ref(c.db, paths.room(cleanRoomId));
-    let rejectCode = null;
 
     try {
-      const tx = await c.sdk.runTransaction(roomRef, (current) => {
-        rejectCode = null;
-        if (!current || typeof current !== "object") {
-          rejectCode = "NOT_FOUND";
-          return undefined;
-        }
-        const seat = current[seatKey];
-        if (!seat) {
-          rejectCode = "SEAT_EMPTY";
-          return undefined;
-        }
-        const sameId =
-          (clientId && seat.clientId && seat.clientId === clientId) ||
-          (name && seat.name === String(name).trim());
-        if (!sameId) {
-          rejectCode = "IDENTITY_MISMATCH";
-          return undefined;
-        }
-        if (seat.connected === false && seat.disconnectedAt && now - Number(seat.disconnectedAt) >= DISCONNECT_GRACE_MS) {
-          rejectCode = "EXPIRED";
-          return undefined;
-        }
-        const next = { ...current, updatedAt: now };
-        next[seatKey] = {
+      // 同樣先用 get() 向伺服器讀取，避免重連未訂閱時被 runTransaction 本地 null 快取中止
+      const snap = await c.sdk.get(roomRef);
+      if (!snap || !snap.exists()) {
+        return { ok: false, code: "NOT_FOUND" };
+      }
+      const current = snap.val();
+      if (!current || typeof current !== "object") {
+        return { ok: false, code: "NOT_FOUND" };
+      }
+      const seat = current[seatKey];
+      if (!seat) {
+        return { ok: false, code: "SEAT_EMPTY" };
+      }
+      const sameId =
+        (clientId && seat.clientId && seat.clientId === clientId) ||
+        (name && seat.name === String(name).trim());
+      if (!sameId) {
+        return { ok: false, code: "IDENTITY_MISMATCH" };
+      }
+      if (seat.connected === false && seat.disconnectedAt && now - Number(seat.disconnectedAt) >= DISCONNECT_GRACE_MS) {
+        return { ok: false, code: "EXPIRED" };
+      }
+      const patch = {
+        updatedAt: now,
+        [seatKey]: {
           ...seat,
           clientId: String(clientId || seat.clientId || ""),
           connected: true,
           disconnectedAt: null
-        };
-        if (next.pausedByDisconnect && (!next[otherKey] || next[otherKey].connected !== false)) {
-          next.pausedByDisconnect = false;
-          next.roundStartedAt = now;
         }
-        return next;
-      });
-      if (!tx || !tx.committed) return { ok: false, code: rejectCode || "FAILED" };
-      const room = tx.snapshot.val();
-      await attachPresence(cleanRoomId, seatSide, room.status === "waiting" ? "waiting" : "playing");
-      return { ok: true, roomId: cleanRoomId, side: seatSide, room };
+      };
+      if (current.pausedByDisconnect && (!current[otherKey] || current[otherKey].connected !== false)) {
+        patch.pausedByDisconnect = false;
+        patch.roundStartedAt = now;
+      }
+      await c.sdk.update(roomRef, patch);
+      const updatedRoom = { ...current, ...patch };
+      await attachPresence(cleanRoomId, seatSide, updatedRoom.status === "waiting" ? "waiting" : "playing");
+      return { ok: true, roomId: cleanRoomId, side: seatSide, room: updatedRoom };
     } catch (error) {
       return { ok: false, code: "ERROR", error };
     }
@@ -493,10 +489,11 @@ export function createBoxingCloud(customGameDb) {
 
   async function cancelWaitingRoom(roomId) {
     const c = await ensureConnected();
+    const cleanRoomId = normalizeRoomId(roomId);
     await cancelActiveDisconnects();
-    if (!c.ok || !roomId) return { ok: false };
+    if (!c.ok || !cleanRoomId) return { ok: false };
     try {
-      await c.sdk.remove(c.sdk.ref(c.db, paths.room(roomId)));
+      await c.sdk.remove(c.sdk.ref(c.db, paths.room(cleanRoomId)));
       return { ok: true };
     } catch (error) {
       return { ok: false, error };
@@ -505,14 +502,15 @@ export function createBoxingCloud(customGameDb) {
 
   async function leaveRoom(roomId, side, wasWaiting) {
     const c = await ensureConnected();
+    const cleanRoomId = normalizeRoomId(roomId);
     await cancelActiveDisconnects();
-    if (!c.ok || !roomId) return { ok: false };
+    if (!c.ok || !cleanRoomId) return { ok: false };
     try {
       if (wasWaiting && Number(side) === 1) {
-        await c.sdk.remove(c.sdk.ref(c.db, paths.room(roomId)));
+        await c.sdk.remove(c.sdk.ref(c.db, paths.room(cleanRoomId)));
       } else {
         const seatKey = Number(side) === 2 ? "p2" : "p1";
-        await c.sdk.update(c.sdk.ref(c.db, `${paths.room(roomId)}/${seatKey}`), {
+        await c.sdk.update(c.sdk.ref(c.db, `${paths.room(cleanRoomId)}/${seatKey}`), {
           connected: false,
           disconnectedAt: c.sdk.serverTimestamp(),
           rematchReady: false
@@ -527,6 +525,7 @@ export function createBoxingCloud(customGameDb) {
   function watchRoom(roomId, onSnapshot, onError) {
     let cancelled = false;
     let unsubscribe = null;
+    const cleanRoomId = normalizeRoomId(roomId);
     ensureConnected().then((c) => {
       if (cancelled) return;
       if (!c.ok) {
@@ -534,7 +533,7 @@ export function createBoxingCloud(customGameDb) {
         return;
       }
       try {
-        const rRef = c.sdk.ref(c.db, paths.room(roomId));
+        const rRef = c.sdk.ref(c.db, paths.room(cleanRoomId));
         unsubscribe = c.sdk.onValue(
           rRef,
           (snap) => {
@@ -561,12 +560,13 @@ export function createBoxingCloud(customGameDb) {
 
   async function submitMove(roomId, round, side, actionId) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false, error: c.error };
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false, error: c.error };
     const field = Number(side) === 2 ? "p2Move" : "p1Move";
     const tsField = Number(side) === 2 ? "p2SubmittedAt" : "p1SubmittedAt";
     const now = getServerNow();
     try {
-      await c.sdk.update(c.sdk.ref(c.db, `${paths.room(roomId)}/rounds/${round}`), {
+      await c.sdk.update(c.sdk.ref(c.db, `${paths.room(cleanRoomId)}/rounds/${round}`), {
         [field]: Number(actionId),
         [tsField]: now
       });
@@ -578,8 +578,9 @@ export function createBoxingCloud(customGameDb) {
 
   async function writeRoundResultTx(roomId, round, matchIndex, payload) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false, error: c.error };
-    const roomRef = c.sdk.ref(c.db, paths.room(roomId));
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false, error: c.error };
+    const roomRef = c.sdk.ref(c.db, paths.room(cleanRoomId));
     const now = getServerNow();
     try {
       const tx = await c.sdk.runTransaction(roomRef, (current) => {
@@ -623,8 +624,9 @@ export function createBoxingCloud(customGameDb) {
 
   async function advanceNextRound(roomId, matchIndex, nextRound, turnDurationSec) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false, error: c.error };
-    const roomRef = c.sdk.ref(c.db, paths.room(roomId));
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false, error: c.error };
+    const roomRef = c.sdk.ref(c.db, paths.room(cleanRoomId));
     const now = getServerNow();
     const duration = Number(turnDurationSec) > 0 ? Number(turnDurationSec) : 10;
     try {
@@ -650,7 +652,8 @@ export function createBoxingCloud(customGameDb) {
 
   async function setDisconnectPause(roomId, paused, remainingTurnMs) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false, error: c.error };
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false, error: c.error };
     const now = getServerNow();
     const patch = {
       pausedByDisconnect: Boolean(paused),
@@ -663,7 +666,7 @@ export function createBoxingCloud(customGameDb) {
       patch.roundStartedAt = now;
     }
     try {
-      await c.sdk.update(c.sdk.ref(c.db, paths.room(roomId)), patch);
+      await c.sdk.update(c.sdk.ref(c.db, paths.room(cleanRoomId)), patch);
       return { ok: true };
     } catch (error) {
       return { ok: false, error };
@@ -672,8 +675,9 @@ export function createBoxingCloud(customGameDb) {
 
   async function declareForfeitTx(roomId, winnerSide, forfeitSide, payload = {}) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false, error: c.error };
-    const roomRef = c.sdk.ref(c.db, paths.room(roomId));
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false, error: c.error };
+    const roomRef = c.sdk.ref(c.db, paths.room(cleanRoomId));
     const forfeitKey = Number(forfeitSide) === 2 ? "p2" : "p1";
     const now = getServerNow();
     try {
@@ -711,8 +715,9 @@ export function createBoxingCloud(customGameDb) {
 
   async function claimLeaderboardRecordTx(roomId, matchIndex) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false, claimed: false };
-    const flagRef = c.sdk.ref(c.db, `${paths.room(roomId)}/matchResult`);
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false, claimed: false };
+    const flagRef = c.sdk.ref(c.db, `${paths.room(cleanRoomId)}/matchResult`);
     try {
       const tx = await c.sdk.runTransaction(flagRef, (current) => {
         if (!current || typeof current !== "object") return undefined;
@@ -728,9 +733,10 @@ export function createBoxingCloud(customGameDb) {
 
   async function patchMatchStreaks(roomId, matchIndex, p1Streak, p2Streak) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false };
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false };
     try {
-      await c.sdk.update(c.sdk.ref(c.db, `${paths.room(roomId)}/matchResult`), {
+      await c.sdk.update(c.sdk.ref(c.db, `${paths.room(cleanRoomId)}/matchResult`), {
         p1Streak: Number(p1Streak) || 0,
         p2Streak: Number(p2Streak) || 0
       });
@@ -742,10 +748,11 @@ export function createBoxingCloud(customGameDb) {
 
   async function setRematchReady(roomId, side, ready) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false, error: c.error };
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false, error: c.error };
     const seatKey = Number(side) === 2 ? "p2" : "p1";
     try {
-      await c.sdk.update(c.sdk.ref(c.db, `${paths.room(roomId)}/${seatKey}`), {
+      await c.sdk.update(c.sdk.ref(c.db, `${paths.room(cleanRoomId)}/${seatKey}`), {
         rematchReady: Boolean(ready)
       });
       return { ok: true };
@@ -756,8 +763,9 @@ export function createBoxingCloud(customGameDb) {
 
   async function startRematchTx(roomId, expectedMatchIndex, freshState) {
     const c = await ensureConnected();
-    if (!c.ok || !roomId) return { ok: false, error: c.error };
-    const roomRef = c.sdk.ref(c.db, paths.room(roomId));
+    const cleanRoomId = normalizeRoomId(roomId);
+    if (!c.ok || !cleanRoomId) return { ok: false, error: c.error };
+    const roomRef = c.sdk.ref(c.db, paths.room(cleanRoomId));
     const now = getServerNow();
     try {
       const tx = await c.sdk.runTransaction(roomRef, (current) => {

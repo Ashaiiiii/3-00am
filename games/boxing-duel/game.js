@@ -3223,6 +3223,14 @@
     stopDisconnectGraceTimer();
   }
 
+  function formatCloudError(err) {
+    if (!err) return "";
+    const code = err.code ? String(err.code).trim() : "";
+    const msg = err.message ? String(err.message).trim() : (typeof err === "string" ? err.trim() : String(err));
+    if (code && msg && !msg.includes(code)) return `${code}: ${msg}`;
+    return code || msg;
+  }
+
   function setOnlineError(msg) {
     const el = $("online-error");
     if (!el) return;
@@ -3360,10 +3368,14 @@
     if (btn) btn.disabled = false;
 
     if (!res || !res.ok) {
-      if (res && res.code === "OFFLINE") {
-        setOnlineError("未能連接 Firebase 雲端伺服器，請檢查網絡後再試。");
+      const code = res && res.code;
+      const detail = formatCloudError(res && res.error);
+      if (code === "OFFLINE") {
+        setOnlineError(`未能連接 Firebase 雲端伺服器${detail ? `（${detail}）` : "，請檢查網絡後再試。"}`);
+      } else if (code === "NO_FREE_ROOM") {
+        setOnlineError("暫時搵唔到空房號，請再試一次。");
       } else {
-        setOnlineError("建立房間失敗，請稍後再試。");
+        setOnlineError(`建立房間失敗${detail ? `：${detail}` : "，請稍後再試。"}`);
       }
       A.playError();
       return;
@@ -3397,8 +3409,9 @@
     A.playLock();
 
     if (typeof online.unsubRoom === "function") online.unsubRoom();
-    online.unsubRoom = cloud.watchRoom(res.roomId, onRoomSnapshot, () => {
-      setOnlineError("房間連線中斷，請檢查網絡。");
+    online.unsubRoom = cloud.watchRoom(res.roomId, onRoomSnapshot, (err) => {
+      const detail = formatCloudError(err);
+      setOnlineError(`房間連線中斷${detail ? `：${detail}` : "，請檢查網絡。"}`);
     });
   }
 
@@ -3437,11 +3450,13 @@
 
     if (!res || !res.ok) {
       const code = res && res.code;
+      const detail = formatCloudError(res && res.error);
       if (code === "NOT_FOUND") setOnlineError(`搵唔到房號 ${roomId}，請確認房號係咪打錯。`);
       else if (code === "SAME_NAME") setOnlineError("房主已經用咗呢個名，請改另一個名再入房。");
-      else if (code === "ROOM_BUSY") setOnlineError("呢間房已經滿人開緊打，請搵房主開新房。");
-      else if (code === "OFFLINE") setOnlineError("未能連接 Firebase 雲端伺服器，請檢查網絡後再試。");
-      else setOnlineError("入房失敗，請稍後再試。");
+      else if (code === "ROOM_BUSY") setOnlineError("房間已滿或已開始，請搵房主開新房。");
+      else if (code === "INVALID_ID") setOnlineError("請輸入正確嘅 4 位數字房號。");
+      else if (code === "OFFLINE") setOnlineError(`未能連接 Firebase 雲端伺服器${detail ? `（${detail}）` : "，請檢查網絡後再試。"}`);
+      else setOnlineError(`入房失敗${detail ? `：${detail}` : "，請稍後再試。"}`);
       A.playError();
       return;
     }
@@ -3465,8 +3480,9 @@
     A.playLock();
 
     if (typeof online.unsubRoom === "function") online.unsubRoom();
-    online.unsubRoom = cloud.watchRoom(roomId, onRoomSnapshot, () => {
-      setOnlineError("房間連線中斷，請檢查網絡。");
+    online.unsubRoom = cloud.watchRoom(roomId, onRoomSnapshot, (err) => {
+      const detail = formatCloudError(err);
+      setOnlineError(`房間連線中斷${detail ? `：${detail}` : "，請檢查網絡。"}`);
     });
     onRoomSnapshot(res.room, res.reconnected ? "已重新連回原位，繼續對戰！" : "");
   }
