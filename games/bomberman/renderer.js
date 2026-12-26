@@ -39,8 +39,10 @@
     return s - Math.floor(s);
   }
 
-  function buildFloorCache(mapDef) {
-    if (cachedMapId === mapDef.id && floorCacheCanvas) {
+  function buildFloorCache(mapDef, slotCount) {
+    const countKey = slotCount > 2 ? 4 : 2;
+    const cacheKey = `${mapDef.id}_${countKey}`;
+    if (cachedMapId === cacheKey && floorCacheCanvas) {
       return floorCacheCanvas;
     }
 
@@ -116,14 +118,28 @@
       }
     }
 
-    // Subtle P1 and P2 corner bay floor decals
-    drawSpawnPad(c, 1 * TSIZE + TSIZE / 2, TOP_PAD + 1 * TSIZE + TSIZE / 2, "rgba(59, 130, 246, 0.26)");
+    // Corner bay floor decals
+    drawSpawnPad(c, 1 * TSIZE + TSIZE / 2, TOP_PAD + 1 * TSIZE + TSIZE / 2, "rgba(59, 130, 246, 0.28)");
     drawSpawnPad(
       c,
       (COLS - 2) * TSIZE + TSIZE / 2,
       TOP_PAD + (ROWS - 2) * TSIZE + TSIZE / 2,
-      "rgba(239, 68, 68, 0.26)"
+      "rgba(239, 68, 68, 0.28)"
     );
+    if (countKey > 2) {
+      drawSpawnPad(
+        c,
+        (COLS - 2) * TSIZE + TSIZE / 2,
+        TOP_PAD + 1 * TSIZE + TSIZE / 2,
+        "rgba(16, 185, 129, 0.30)"
+      );
+      drawSpawnPad(
+        c,
+        1 * TSIZE + TSIZE / 2,
+        TOP_PAD + (ROWS - 2) * TSIZE + TSIZE / 2,
+        "rgba(245, 158, 11, 0.30)"
+      );
+    }
 
     // Subtle ambient edge shadow inside the outer wall ring
     const gradTop = c.createLinearGradient(0, TOP_PAD + TSIZE, 0, TOP_PAD + TSIZE + 20);
@@ -132,7 +148,7 @@
     c.fillStyle = gradTop;
     c.fillRect(TSIZE, TOP_PAD + TSIZE, (COLS - 2) * TSIZE, 20);
 
-    cachedMapId = mapDef.id;
+    cachedMapId = cacheKey;
     floorCacheCanvas = off;
     return off;
   }
@@ -726,10 +742,12 @@
     // Owner tint band around bomb equator for clear tactical reading
     const bandColor =
       bomb.ownerId === "P1"
-        ? "rgba(59, 130, 246, 0.72)"
+        ? "rgba(59, 130, 246, 0.78)"
         : bomb.ownerId === "P2"
-        ? "rgba(239, 68, 68, 0.72)"
-        : "rgba(245, 158, 11, 0.75)";
+        ? "rgba(239, 68, 68, 0.78)"
+        : bomb.ownerId === "P3"
+        ? "rgba(16, 185, 129, 0.80)"
+        : "rgba(245, 158, 11, 0.78)";
     ctx.strokeStyle = hotFlash ? "#fef08a" : bandColor;
     ctx.lineWidth = 2.6;
     ctx.beginPath();
@@ -795,6 +813,28 @@
         glove: "#fef3c7"
       };
     }
+    if (p.id === "P3") {
+      return {
+        suit: "#059669",
+        suitDark: "#047857",
+        helmet: "#10b981",
+        helmetDark: "#065f46",
+        trim: "#6ee7b7",
+        visor: "#ecfdf5",
+        glove: "#f8fafc"
+      };
+    }
+    if (p.id === "P4") {
+      return {
+        suit: "#d97706",
+        suitDark: "#b45309",
+        helmet: "#f59e0b",
+        helmetDark: "#92400e",
+        trim: "#fde68a",
+        visor: "#fffbeb",
+        glove: "#fef3c7"
+      };
+    }
     // AI tint by difficulty
     if (p.aiDifficulty === "master") {
       return {
@@ -829,7 +869,7 @@
     };
   }
 
-  function drawPlayer(ctx, p, now, isWinner) {
+  function drawPlayer(ctx, p, now, isWinner, underfootBomb, isLocalOnline) {
     const colors = getCharacterColors(p);
     const moving = Math.hypot(p.vx, p.vy) > 0.05;
 
@@ -847,6 +887,44 @@
     ctx.beginPath();
     ctx.ellipse(p.x, p.y + 15, 16 * shadowScale, 6.5 * shadowScale, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Red pulsing warning halo when standing on the same tile as an active bomb
+    if (!p.dead && underfootBomb) {
+      const maxFuse = underfootBomb.maxTimer || 2.5;
+      const elapsed = clamp(maxFuse - underfootBomb.timer, 0, maxFuse);
+      const urgency = clamp(elapsed / maxFuse, 0, 1);
+      // Smoothly accelerating oscillation frequency as fuse burns down
+      const phase = elapsed * 8 + elapsed * elapsed * 7.5;
+      const pulse = 0.5 + 0.5 * Math.sin(phase);
+
+      ctx.save();
+      ctx.globalAlpha = 1;
+      const glowRx = 26 + pulse * 6;
+      const glowRy = 12 + pulse * 3;
+      const glowGrad = ctx.createRadialGradient(p.x, p.y + 13, 4, p.x, p.y + 13, glowRx);
+      glowGrad.addColorStop(0, `rgba(239, 68, 68, ${0.28 + pulse * 0.38})`);
+      glowGrad.addColorStop(0.7, `rgba(220, 38, 38, ${0.14 + pulse * 0.22})`);
+      glowGrad.addColorStop(1, "rgba(220, 38, 38, 0)");
+      ctx.fillStyle = glowGrad;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 13, glowRx, glowRy, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(248, 113, 113, ${0.58 + pulse * 0.42})`;
+      ctx.lineWidth = 2.4 + urgency * 1.4;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 13, 20 + pulse * 5.5, 9 + pulse * 2.8, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      if (underfootBomb.timer <= 1.0) {
+        ctx.strokeStyle = `rgba(254, 202, 202, ${0.35 + pulse * 0.55})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(p.x, p.y + 13, 14 + pulse * 3.5, 6.2 + pulse * 1.6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Shield outer aura on ground if active
     if (!p.dead && p.hasShield) {
@@ -869,7 +947,7 @@
     // Defeat tumble pose
     if (p.dead) {
       ctx.translate(0, 8);
-      ctx.rotate(p.id === "P1" ? -Math.PI * 0.42 : Math.PI * 0.42);
+      ctx.rotate(p.id === "P1" || p.id === "P4" ? -Math.PI * 0.42 : Math.PI * 0.42);
       ctx.scale(1.04, 0.72);
     } else if (p.placeSquash > 0) {
       const sq = Math.sin(p.placeSquash * Math.PI) * 0.2;
@@ -1058,7 +1136,7 @@
 
     // Orbiting dizzy stars when dead
     if (p.dead) {
-      ctx.rotate(p.id === "P1" ? Math.PI * 0.42 : -Math.PI * 0.42);
+      ctx.rotate(p.id === "P1" || p.id === "P4" ? Math.PI * 0.42 : -Math.PI * 0.42);
       for (let i = 0; i < 3; i++) {
         const ang = now * 4.5 + (i * Math.PI * 2) / 3;
         const sx = Math.cos(ang) * 14;
@@ -1072,16 +1150,22 @@
 
     // Tiny crisp overhead player tag
     if (!p.dead) {
-      const label = p.label || p.id;
+      const baseLabel = p.label || p.id;
+      const label = isLocalOnline ? `◆ ${baseLabel}` : baseLabel;
       const tagY = helmY - 29;
-      ctx.font = '700 9.5px "SF Mono", Menlo, Consolas, monospace';
+      ctx.font = '700 9.5px "SF Mono", "Noto Sans HK", Menlo, Consolas, monospace';
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const tw = ctx.measureText(label).width + 8;
-      ctx.fillStyle = "rgba(10, 12, 16, 0.78)";
-      roundedRectPath(ctx, -tw / 2, tagY - 6, tw, 12, 4);
+      const tw = ctx.measureText(label).width + (isLocalOnline ? 10 : 8);
+      ctx.fillStyle = isLocalOnline ? "rgba(24, 18, 8, 0.92)" : "rgba(10, 12, 16, 0.78)";
+      roundedRectPath(ctx, -tw / 2, tagY - 6.5, tw, 13, 4);
       ctx.fill();
-      ctx.fillStyle = colors.trim;
+      if (isLocalOnline) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.fillStyle = isLocalOnline ? "#fef08a" : colors.trim;
       ctx.fillText(label, 0, tagY + 0.5);
     }
 
@@ -1301,7 +1385,7 @@
     const pal = mapDef.palette;
 
     // 1. Static cached floor
-    const floor = buildFloorCache(mapDef);
+    const floor = buildFloorCache(mapDef, state.players.length);
     ctx.save();
 
     // Screen shake offset
@@ -1338,6 +1422,7 @@
     }
 
     const winnerId = state.winnerId || null;
+    const localSlotId = state.localSlotId || null;
 
     for (let gy = 0; gy < ROWS; gy++) {
       // Blocks in this row
@@ -1371,7 +1456,28 @@
       rowPlayers.sort((a, b) => a.y - b.y);
       for (let i = 0; i < rowPlayers.length; i++) {
         const p = rowPlayers[i];
-        drawPlayer(ctx, p, now, state.scene === "RESULT" && p.id === winnerId);
+        let underfootBomb = null;
+        if (!p.dead) {
+          for (let k = 0; k < state.bombs.length; k++) {
+            const b = state.bombs[k];
+            if (
+              !b.exploded &&
+              ((b.gx === p.gx && b.gy === p.gy) ||
+                (b.passThroughIds && b.passThroughIds.has(p.id)))
+            ) {
+              underfootBomb = b;
+              break;
+            }
+          }
+        }
+        drawPlayer(
+          ctx,
+          p,
+          now,
+          state.scene === "RESULT" && p.id === winnerId,
+          underfootBomb,
+          !!(localSlotId && p.id === localSlotId)
+        );
       }
     }
 

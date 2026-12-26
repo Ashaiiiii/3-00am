@@ -19,13 +19,15 @@
     <!-- 頂部街機狀態欄 -->
     <header class="top-hud" aria-label="對戰狀態列">
       <div class="hud-side hud-left">
-        <a href="../../index.html" class="hud-icon-btn hud-back-link" title="返回遊戲合集大廳" aria-label="返回主選單">
+        <a href="../../index.html" class="hud-icon-btn hud-back-link" title="返回遊戲大廳" aria-label="返回遊戲大廳">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
-          <span class="btn-text hide-xs">大廳</span>
+          <span class="btn-text hide-xs">返回遊戲大廳</span>
         </a>
-        <div id="hud-p1" class="hud-player-card is-p1"></div>
+        <div id="hud-players-left" class="hud-players-group">
+          <div id="hud-p1" class="hud-player-card is-p1"></div>
+        </div>
       </div>
 
       <div id="hud-timer-box" class="hud-center">
@@ -34,7 +36,9 @@
       </div>
 
       <div class="hud-side hud-right">
-        <div id="hud-p2" class="hud-player-card is-p2"></div>
+        <div id="hud-players-right" class="hud-players-group is-right">
+          <div id="hud-p2" class="hud-player-card is-p2"></div>
+        </div>
         <div class="hud-utility-group">
           <button type="button" id="btn-touch-toggle" class="hud-icon-btn" title="切換虛擬觸控按鍵" aria-label="切換虛擬觸控按鍵">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -110,7 +114,7 @@
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="15 18 9 12 15 6"></polyline>
             </svg>
-            <span>返回主選單</span>
+            <span>返回遊戲大廳</span>
           </a>
           <button type="button" id="btn-audio-menu" class="pill-btn" aria-label="靜音">
             <svg class="ico-sound-on" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -134,14 +138,15 @@
 
         <div class="setup-section">
           <span class="section-label">對戰模式</span>
-          <div class="segmented-row">
+          <div class="segmented-row cols-3">
             <button type="button" class="seg-btn is-selected" data-mode="ai">單人挑戰 AI</button>
             <button type="button" class="seg-btn" data-mode="local">本地雙人 PVP</button>
+            <button type="button" class="seg-btn" data-mode="online">線上連線</button>
           </div>
         </div>
 
         <div id="difficulty-section" class="setup-section">
-          <span class="section-label">AI 強度</span>
+          <span id="difficulty-label" class="section-label">AI 強度</span>
           <div class="segmented-row cols-3">
             <button type="button" class="seg-btn" data-diff="rookie">
               <strong>新手</strong>
@@ -156,6 +161,37 @@
               <small>連爆・踢彈封路</small>
             </button>
           </div>
+        </div>
+
+        <!-- 線上開房／加入設定 -->
+        <div id="online-setup-section" class="setup-section online-setup-box hidden">
+          <div class="online-field-group">
+            <label class="section-label" for="input-online-name">你的暱稱</label>
+            <input id="input-online-name" class="online-input" type="text" maxlength="10" placeholder="輸入暱稱（例如：阿明）" autocomplete="off" />
+          </div>
+
+          <div class="online-field-group">
+            <span class="section-label">房間人數類型</span>
+            <div class="segmented-row">
+              <button type="button" class="seg-btn is-selected" data-room-type="1v1">
+                <strong>1v1 單挑房</strong>
+                <small>2 人對決</small>
+              </button>
+              <button type="button" class="seg-btn" data-room-type="ffa">
+                <strong>大亂鬥開房</strong>
+                <small>2–4 人混戰</small>
+              </button>
+            </div>
+          </div>
+
+          <button type="button" id="btn-create-room" class="arcade-btn is-primary">建立房間</button>
+
+          <div class="online-join-row">
+            <input id="input-room-code" class="online-input is-code" type="text" maxlength="6" placeholder="輸入房號" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+            <button type="button" id="btn-join-room" class="arcade-btn is-amber">加入房間</button>
+          </div>
+
+          <p id="online-status-msg" class="online-status hidden" role="status" aria-live="polite"></p>
         </div>
 
         <div class="setup-section">
@@ -231,9 +267,55 @@
 
         <p id="menu-stats-line" class="menu-stats-line">載入戰績中...</p>
 
-        <div class="menu-actions">
+        <div id="menu-actions-row" class="menu-actions">
           <button type="button" id="btn-start" class="arcade-btn is-primary">開戰</button>
           <button type="button" id="btn-help-menu" class="arcade-btn is-secondary">操作與道具</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 線上房間等待室 -->
+    <div id="online-lobby-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="lobby-title">
+      <div class="arcade-card lobby-card">
+        <div class="lobby-header">
+          <div>
+            <span id="lobby-room-type-badge" class="lobby-badge">1v1 單挑房</span>
+            <h2 id="lobby-title" class="modal-title lobby-title">線上房間大廳</h2>
+          </div>
+          <span id="lobby-conn-badge" class="conn-badge">
+            <span class="conn-dot"></span>已連線
+          </span>
+        </div>
+
+        <div class="room-code-banner">
+          <div class="room-code-info">
+            <span class="room-code-label">房號</span>
+            <strong id="lobby-room-code" class="room-code-value">-----</strong>
+          </div>
+          <div class="room-copy-actions">
+            <button type="button" id="btn-copy-code" class="pill-btn">複製房號</button>
+            <button type="button" id="btn-copy-link" class="pill-btn">複製邀請連結</button>
+          </div>
+        </div>
+        <p id="lobby-copy-toast" class="copy-toast hidden" role="status" aria-live="polite"></p>
+
+        <div id="lobby-players-grid" class="lobby-players-grid"></div>
+
+        <div class="setup-section">
+          <span id="lobby-map-label" class="section-label">對戰地圖（房主選擇）</span>
+          <div id="lobby-map-row" class="segmented-row cols-3">
+            <button type="button" class="seg-btn" data-lobby-map="classic">經典標準場</button>
+            <button type="button" class="seg-btn" data-lobby-map="crossfire">十字快攻場</button>
+            <button type="button" class="seg-btn" data-lobby-map="worksite">工地迷宮場</button>
+          </div>
+        </div>
+
+        <p id="lobby-hint" class="lobby-hint">至少 2 位玩家即可開戰</p>
+
+        <div class="stack-actions">
+          <button type="button" id="btn-online-start" class="arcade-btn is-primary hidden">開始對戰</button>
+          <button type="button" id="btn-online-ready" class="arcade-btn is-amber hidden">點擊準備</button>
+          <button type="button" id="btn-leave-room" class="arcade-btn is-secondary">離開房間</button>
         </div>
       </div>
     </div>
@@ -246,8 +328,9 @@
           <button type="button" id="btn-resume" class="arcade-btn is-primary">繼續對戰</button>
           <button type="button" id="btn-pause-restart" class="arcade-btn is-amber">重新開局</button>
           <button type="button" id="btn-help-pause" class="arcade-btn is-secondary">操作與道具</button>
-          <button type="button" id="btn-pause-menu" class="arcade-btn is-secondary">返回選擇畫面</button>
-          <a href="../../index.html" class="arcade-btn is-ghost">返回主選單</a>
+          <button type="button" id="btn-pause-leave-room" class="arcade-btn is-secondary hidden">離開房間</button>
+          <button type="button" id="btn-pause-menu" class="arcade-btn is-secondary">返回標題畫面</button>
+          <a href="../../index.html" class="arcade-btn is-ghost">返回遊戲大廳</a>
         </div>
       </div>
     </div>
@@ -259,10 +342,13 @@
         <h2 id="result-title" class="result-title">P1 獲勝</h2>
         <p id="result-sub" class="result-sub"></p>
         <div id="result-stats-grid" class="result-stats-grid"></div>
+        <p id="result-wait-hint" class="result-wait-hint hidden">等待房主開下一局...</p>
         <div class="stack-actions">
           <button type="button" id="btn-rematch" class="arcade-btn is-primary">再戰一局</button>
-          <button type="button" id="btn-result-menu" class="arcade-btn is-secondary">切換地圖 / 模式</button>
-          <a href="../../index.html" class="arcade-btn is-ghost">返回主選單</a>
+          <button type="button" id="btn-result-lobby" class="arcade-btn is-amber hidden">返回房間大廳</button>
+          <button type="button" id="btn-result-leave-room" class="arcade-btn is-secondary hidden">離開房間</button>
+          <button type="button" id="btn-result-menu" class="arcade-btn is-secondary">返回標題畫面</button>
+          <a href="../../index.html" class="arcade-btn is-ghost">返回遊戲大廳</a>
         </div>
       </div>
     </div>
@@ -285,7 +371,7 @@
               <span class="tag-p2">P2</span>
               <span><kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> 移動 / <kbd>Enter</kbd> 放彈</span>
             </div>
-            <p class="help-note">單人模式時，WASD 與方向鍵均可操作 P1；按 <kbd>Esc</kbd> 或 <kbd>P</kbd> 暫停，<kbd>M</kbd> 靜音。iPad / 觸控裝置會自動顯示虛擬搖桿。</p>
+            <p class="help-note">單人及線上模式（1v1 / 2–4 人大亂鬥）支援 WASD、方向鍵或手機虛擬搖桿操作自己角色；按 <kbd>Esc</kbd> 或 <kbd>P</kbd> 暫停，<kbd>M</kbd> 靜音。</p>
           </div>
 
           <div class="help-box">
@@ -315,5 +401,6 @@
   <script src="./renderer.js"></script>
   <script src="./ai.js"></script>
   <script src="./game.js"></script>
+  <script type="module" src="./online.js"></script>
 </body>
 </html>

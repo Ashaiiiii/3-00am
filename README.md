@@ -47,6 +47,7 @@
         ├── maps.js
         ├── renderer.js
         ├── ai.js
+        ├── online.js
         └── game.js
 ```
 
@@ -72,7 +73,7 @@
 - **命名格式**：`<gameId>_<keyName>`
   - `phone0300` 使用：`phone0300_meta`、`phone0300_run` 等（既有舊存檔 `phone0300_meta_v1`、`phone0300_save_v1`、`phone0300_active_0300_v1` 完整保留）。
   - `boxing-duel` 使用：`boxing-duel_leaderboard`（雙分頁龍虎榜：`pvp` 與 `ai` 獨立累加）、`boxing-duel_audioMuted`、`boxing-duel_lastSetup`。
-  - `bomberman` 使用：`bomberman_audioMuted`、`bomberman_stats`（各難度勝敗/雙人戰績/連勝/拆磚數）、`bomberman_prefs`（地圖、難度、觸控按鈕顯示模式）。
+  - `bomberman` 使用：`bomberman_audioMuted`、`bomberman_stats`（各難度勝敗/雙人戰績/連勝/拆磚數）、`bomberman_prefs`（地圖、難度、觸控按鈕顯示模式）、`bomberman_nickname`（連線暱稱）及 `sessionStorage` `bomberman_clientId`。
   - 大廳本身保留前綴：`hub_`。
 - **禁止**使用通用名稱（如 `save`、`score`、`settings`、`highScore`）。
 - 避免呼叫 `localStorage.clear()` 或 `sessionStorage.clear()`，否則會誤刪其他遊戲的進度；重置存檔時請只移除屬於自己前綴的 Key。

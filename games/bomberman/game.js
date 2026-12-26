@@ -14,7 +14,7 @@
   const STATS_KEY = "bomberman_stats";
   const PREFS_KEY = "bomberman_prefs";
 
-  const PLAYER_HALF = 17.5;
+  const PLAYER_HALF = 17; // 34px hitbox = 60.7% of TSIZE (56px)
   const BOMB_HALF = TSIZE / 2 - 2; // 26px
   const BASE_SPEED = 156; // px/s (~2.78 tiles/s)
   const SPEED_STEP = 28; // px/s per speed item (max 4 levels)
@@ -29,7 +29,7 @@
   const SD_INTERVAL = 0.42;
   const SD_WARNING_DUR = 1.1;
   const SD_FALL_DUR = 0.22;
-  const CORNER_SLIDE_THRESH = 28;
+  const CORNER_SLIDE_MAX = TSIZE * 0.48;
   const RESULT_REVEAL_DELAY = 0.85;
 
   const DIR_VEC = {
@@ -53,8 +53,42 @@
   const hudTimerEl = document.getElementById("hud-timer");
   const hudTimerBox = document.getElementById("hud-timer-box");
   const hudModeLabel = document.getElementById("hud-mode-label");
-  const hudP1Card = document.getElementById("hud-p1");
-  const hudP2Card = document.getElementById("hud-p2");
+  const hudPlayersLeft = document.getElementById("hud-players-left");
+  const hudPlayersRight = document.getElementById("hud-players-right");
+
+  const onlineSetupSection = document.getElementById("online-setup-section");
+  const inputOnlineName = document.getElementById("input-online-name");
+  const inputRoomCode = document.getElementById("input-room-code");
+  const btnCreateRoom = document.getElementById("btn-create-room");
+  const btnJoinRoom = document.getElementById("btn-join-room");
+  const onlineStatusMsg = document.getElementById("online-status-msg");
+  const menuActionsRow = document.getElementById("menu-actions-row");
+  const btnStart = document.getElementById("btn-start");
+
+  const onlineLobbyModal = document.getElementById("online-lobby-modal");
+  const lobbyRoomTypeBadge = document.getElementById("lobby-room-type-badge");
+  const lobbyConnBadge = document.getElementById("lobby-conn-badge");
+  const lobbyRoomCode = document.getElementById("lobby-room-code");
+  const btnCopyCode = document.getElementById("btn-copy-code");
+  const btnCopyLink = document.getElementById("btn-copy-link");
+  const lobbyCopyToast = document.getElementById("lobby-copy-toast");
+  const lobbyPlayersGrid = document.getElementById("lobby-players-grid");
+  const lobbyMapLabel = document.getElementById("lobby-map-label");
+  const lobbyMapRow = document.getElementById("lobby-map-row");
+  const lobbyHint = document.getElementById("lobby-hint");
+  const btnOnlineStart = document.getElementById("btn-online-start");
+  const btnOnlineReady = document.getElementById("btn-online-ready");
+  const btnLeaveRoom = document.getElementById("btn-leave-room");
+
+  const btnPauseRestart = document.getElementById("btn-pause-restart");
+  const btnPauseLeaveRoom = document.getElementById("btn-pause-leave-room");
+  const btnPauseMenu = document.getElementById("btn-pause-menu");
+
+  const resultWaitHint = document.getElementById("result-wait-hint");
+  const btnRematch = document.getElementById("btn-rematch");
+  const btnResultLobby = document.getElementById("btn-result-lobby");
+  const btnResultLeaveRoom = document.getElementById("btn-result-leave-room");
+  const btnResultMenu = document.getElementById("btn-result-menu");
 
   const btnAudioHud = document.getElementById("btn-audio-hud");
   const btnAudioMenu = document.getElementById("btn-audio-menu");
@@ -94,13 +128,15 @@
     mode: "ai",
     difficulty: "advanced",
     mapId: "classic",
-    touchMode: "auto" // "auto" | "on" | "off"
+    touchMode: "auto", // "auto" | "on" | "off"
+    roomType: "1v1" // "1v1" | "ffa"
   };
   let prefs = Object.assign({}, defaultPrefs, loadJSON(PREFS_KEY, {}));
-  if (!["ai", "local"].includes(prefs.mode)) prefs.mode = "ai";
+  if (!["ai", "local", "online"].includes(prefs.mode)) prefs.mode = "ai";
   if (!["rookie", "advanced", "master"].includes(prefs.difficulty)) prefs.difficulty = "advanced";
   if (!M.MAPS.some((m) => m.id === prefs.mapId)) prefs.mapId = "classic";
   if (!["auto", "on", "off"].includes(prefs.touchMode)) prefs.touchMode = "auto";
+  if (!["1v1", "ffa"].includes(prefs.roomType)) prefs.roomType = "1v1";
 
   const defaultStats = {
     ai: {
@@ -137,6 +173,7 @@
     difficulty: prefs.difficulty,
     mapId: prefs.mapId,
     mapDef: M.getMapById(prefs.mapId),
+    localSlotId: null,
     grid: [],
     brickVariants: [],
     players: [],
@@ -159,16 +196,39 @@
     resultRecorded: false,
     winnerId: null,
     winReason: "",
-    matchBricksBroken: 0,
+    bricksBySlot: { P1: 0, P2: 0, P3: 0, P4: 0, AI: 0 },
+    p1BricksBroken: 0,
+    p2BricksBroken: 0,
+    aiBricksBroken: 0,
+    matchBricksTotal: 0,
     maxChain: 0,
     shakeMag: 0,
     animTime: 0,
     banner: null
   };
 
+  // Online room runtime context (Host-authoritative over Firebase RTDB)
+  const onlineCtx = {
+    active: false,
+    isHost: false,
+    roomCode: null,
+    localSlotId: null,
+    mapSeed: 1,
+    roomData: null,
+    remoteInputs: {},
+    lastBombSeqBySlot: { P1: 0, P2: 0, P3: 0, P4: 0 },
+    nextEventId: 0,
+    pendingEvents: [],
+    lastSnapSentAt: 0,
+    lastAppliedEventId: 0,
+    lastRoundNum: 0,
+    clientBombSeq: 0,
+    hostDisconnectShown: false
+  };
+
   // Input state (Last-Key Priority via dirStacks)
-  const dirStacks = { P1: [], P2: [] };
-  const touchDirState = { active: false, pointerId: null, dir: null };
+  const dirStacks = { P1: [], P2: [], P3: [], P4: [] };
+  const touchDirState = { active: false, pointerId: null, touchId: null, dir: null };
   let bombTouchPointerId = null;
   let lastHudSignature = "";
   let helpReturnScene = "MENU";
@@ -292,6 +352,8 @@
       knockVx: 0,
       knockVy: 0,
       dead: false,
+      deathCause: null,
+      killedBy: null,
       targetCell: null,
       aiThinkTimer: 0.15,
       stuckTimer: 0,
@@ -326,6 +388,22 @@
       const b = state.bombs[i];
       if (b === excludeBomb || b.exploded) continue;
       if (b.gx === gx && b.gy === gy) return b;
+    }
+    return null;
+  }
+
+  function isPointBlockedForActor(px, py, actor) {
+    const gx = Math.floor(px / TSIZE);
+    const gy = Math.floor((py - TOP_PAD) / TSIZE);
+    if (isSolidTile(gx, gy)) return { type: "terrain", gx, gy };
+
+    for (let i = 0; i < state.bombs.length; i++) {
+      const b = state.bombs[i];
+      if (b.exploded) continue;
+      if (b.passThroughIds.has(actor.id)) continue;
+      if (Math.abs(px - b.x) < BOMB_HALF && Math.abs(py - b.y) < BOMB_HALF) {
+        return { type: "bomb", bomb: b };
+      }
     }
     return null;
   }
@@ -393,123 +471,92 @@
     actor.kickAnim = 0.16;
     AudioFX.playKick();
     spawnDustBurst(bomb.x, bomb.y + 10, 6);
+    pushNetEvent({ t: "kick", x: Math.round(bomb.x * 10) / 10, y: Math.round(bomb.y * 10) / 10 });
     return true;
   }
 
+  // Authentic single-corner push (horizontal movement blocked on exactly one vertical corner)
   function tryCornerSlideX(actor, stepX) {
-    // Player wanted to move horizontally by stepX, blocked ahead
-    const targetX = actor.x + stepX;
-    const checkTop = isBlockedForActor(targetX, actor.y - PLAYER_HALF - 4, actor);
-    const checkBot = isBlockedForActor(targetX, actor.y + PLAYER_HALF + 4, actor);
-    const slideAmt = Math.abs(stepX) * 0.92;
-    const gx = worldToGridX(actor.x);
-    const gy = worldToGridY(actor.y);
-    const rowCenter = TOP_PAD + gy * TSIZE + TSIZE / 2;
+    const dirX = Math.sign(stepX);
+    if (dirX === 0) return false;
+    const leadX = actor.x + stepX + dirX * PLAYER_HALF;
+    const topHit = isPointBlockedForActor(leadX, actor.y - PLAYER_HALF, actor);
+    const botHit = isPointBlockedForActor(leadX, actor.y + PLAYER_HALF, actor);
 
-    if (!checkTop && checkBot) {
-      // Shift gently toward the row above if close to the corner
-      const targetRowY = TOP_PAD + (gy - 1) * TSIZE + TSIZE / 2;
-      const distToOpen = Math.abs(actor.y - targetRowY);
-      if (distToOpen <= TSIZE + CORNER_SLIDE_THRESH) {
-        const ny = actor.y - Math.min(slideAmt, Math.max(0.5, actor.y - targetRowY));
-        if (!isBlockedForActor(actor.x, ny, actor)) {
-          actor.y = ny;
-          return true;
-        }
-      }
-    } else if (!checkBot && checkTop) {
-      const targetRowY = TOP_PAD + (gy + 1) * TSIZE + TSIZE / 2;
-      const distToOpen = Math.abs(targetRowY - actor.y);
-      if (distToOpen <= TSIZE + CORNER_SLIDE_THRESH) {
-        const ny = actor.y + Math.min(slideAmt, Math.max(0.5, targetRowY - actor.y));
-        if (!isBlockedForActor(actor.x, ny, actor)) {
-          actor.y = ny;
-          return true;
-        }
-      }
-    } else if (!checkTop && !checkBot) {
-      // Center-align inside current corridor row when grazing a pillar edge
-      const dy = rowCenter - actor.y;
-      if (Math.abs(dy) > 1 && Math.abs(dy) <= CORNER_SLIDE_THRESH) {
-        const ny = actor.y + Math.sign(dy) * Math.min(slideAmt, Math.abs(dy));
-        if (!isBlockedForActor(actor.x, ny, actor)) {
-          actor.y = ny;
-          return true;
-        }
-      }
-    }
-
-    // Fallback: direct snap toward nearest open neighboring tile within CORNER_SLIDE_THRESH
-    const probes = [-1, 1];
-    for (let i = 0; i < probes.length; i++) {
-      const py = gy + probes[i];
-      const probeX = worldToGridX(actor.x + Math.sign(stepX) * (PLAYER_HALF + 6));
-      if (!isSolidTile(probeX, py) && !findBombAtTile(probeX, py)) {
-        const openCenterY = TOP_PAD + py * TSIZE + TSIZE / 2;
-        const delta = openCenterY - actor.y;
-        if (Math.abs(delta) <= TSIZE * 0.9 && Math.abs(actor.y - rowCenter) > 4) {
-          const ny = actor.y + Math.sign(delta) * Math.min(slideAmt, Math.abs(delta));
-          if (!isBlockedForActor(actor.x, ny, actor)) {
-            actor.y = ny;
-            return true;
+    if (!topHit && botHit) {
+      const boundaryY =
+        botHit.type === "bomb"
+          ? botHit.bomb.y - BOMB_HALF
+          : TOP_PAD + botHit.gy * TSIZE;
+      const pushNeeded = actor.y + PLAYER_HALF - boundaryY;
+      if (pushNeeded > 0 && pushNeeded <= CORNER_SLIDE_MAX) {
+        const slideStep = Math.min(Math.abs(stepX), pushNeeded + 0.5);
+        if (!isBlockedForActor(actor.x, actor.y - slideStep, actor)) {
+          actor.y -= slideStep;
+          if (!isBlockedForActor(actor.x + stepX, actor.y, actor)) {
+            actor.x += stepX;
           }
+          return true;
+        }
+      }
+    } else if (topHit && !botHit) {
+      const boundaryY =
+        topHit.type === "bomb"
+          ? topHit.bomb.y + BOMB_HALF
+          : TOP_PAD + (topHit.gy + 1) * TSIZE;
+      const pushNeeded = boundaryY - (actor.y - PLAYER_HALF);
+      if (pushNeeded > 0 && pushNeeded <= CORNER_SLIDE_MAX) {
+        const slideStep = Math.min(Math.abs(stepX), pushNeeded + 0.5);
+        if (!isBlockedForActor(actor.x, actor.y + slideStep, actor)) {
+          actor.y += slideStep;
+          if (!isBlockedForActor(actor.x + stepX, actor.y, actor)) {
+            actor.x += stepX;
+          }
+          return true;
         }
       }
     }
     return false;
   }
 
+  // Authentic single-corner push (vertical movement blocked on exactly one horizontal corner)
   function tryCornerSlideY(actor, stepY) {
-    const targetY = actor.y + stepY;
-    const checkLeft = isBlockedForActor(actor.x - PLAYER_HALF - 4, targetY, actor);
-    const checkRight = isBlockedForActor(actor.x + PLAYER_HALF + 4, targetY, actor);
-    const slideAmt = Math.abs(stepY) * 0.92;
-    const gx = worldToGridX(actor.x);
-    const gy = worldToGridY(actor.y);
-    const colCenter = gx * TSIZE + TSIZE / 2;
+    const dirY = Math.sign(stepY);
+    if (dirY === 0) return false;
+    const leadY = actor.y + stepY + dirY * PLAYER_HALF;
+    const leftHit = isPointBlockedForActor(actor.x - PLAYER_HALF, leadY, actor);
+    const rightHit = isPointBlockedForActor(actor.x + PLAYER_HALF, leadY, actor);
 
-    if (!checkLeft && checkRight) {
-      const targetColX = (gx - 1) * TSIZE + TSIZE / 2;
-      if (Math.abs(actor.x - targetColX) <= TSIZE + CORNER_SLIDE_THRESH) {
-        const nx = actor.x - Math.min(slideAmt, Math.max(0.5, actor.x - targetColX));
-        if (!isBlockedForActor(nx, actor.y, actor)) {
-          actor.x = nx;
-          return true;
-        }
-      }
-    } else if (!checkRight && checkLeft) {
-      const targetColX = (gx + 1) * TSIZE + TSIZE / 2;
-      if (Math.abs(targetColX - actor.x) <= TSIZE + CORNER_SLIDE_THRESH) {
-        const nx = actor.x + Math.min(slideAmt, Math.max(0.5, targetColX - actor.x));
-        if (!isBlockedForActor(nx, actor.y, actor)) {
-          actor.x = nx;
-          return true;
-        }
-      }
-    } else if (!checkLeft && !checkRight) {
-      const dx = colCenter - actor.x;
-      if (Math.abs(dx) > 1 && Math.abs(dx) <= CORNER_SLIDE_THRESH) {
-        const nx = actor.x + Math.sign(dx) * Math.min(slideAmt, Math.abs(dx));
-        if (!isBlockedForActor(nx, actor.y, actor)) {
-          actor.x = nx;
-          return true;
-        }
-      }
-    }
-
-    const probes = [-1, 1];
-    for (let i = 0; i < probes.length; i++) {
-      const px = gx + probes[i];
-      const probeY = worldToGridY(actor.y + Math.sign(stepY) * (PLAYER_HALF + 6));
-      if (!isSolidTile(px, probeY) && !findBombAtTile(px, probeY)) {
-        const openCenterX = px * TSIZE + TSIZE / 2;
-        const delta = openCenterX - actor.x;
-        if (Math.abs(delta) <= TSIZE * 0.9 && Math.abs(actor.x - colCenter) > 4) {
-          const nx = actor.x + Math.sign(delta) * Math.min(slideAmt, Math.abs(delta));
-          if (!isBlockedForActor(nx, actor.y, actor)) {
-            actor.x = nx;
-            return true;
+    if (!leftHit && rightHit) {
+      const boundaryX =
+        rightHit.type === "bomb"
+          ? rightHit.bomb.x - BOMB_HALF
+          : rightHit.gx * TSIZE;
+      const pushNeeded = actor.x + PLAYER_HALF - boundaryX;
+      if (pushNeeded > 0 && pushNeeded <= CORNER_SLIDE_MAX) {
+        const slideStep = Math.min(Math.abs(stepY), pushNeeded + 0.5);
+        if (!isBlockedForActor(actor.x - slideStep, actor.y, actor)) {
+          actor.x -= slideStep;
+          if (!isBlockedForActor(actor.x, actor.y + stepY, actor)) {
+            actor.y += stepY;
           }
+          return true;
+        }
+      }
+    } else if (leftHit && !rightHit) {
+      const boundaryX =
+        leftHit.type === "bomb"
+          ? leftHit.bomb.x + BOMB_HALF
+          : (leftHit.gx + 1) * TSIZE;
+      const pushNeeded = boundaryX - (actor.x - PLAYER_HALF);
+      if (pushNeeded > 0 && pushNeeded <= CORNER_SLIDE_MAX) {
+        const slideStep = Math.min(Math.abs(stepY), pushNeeded + 0.5);
+        if (!isBlockedForActor(actor.x + slideStep, actor.y, actor)) {
+          actor.x += slideStep;
+          if (!isBlockedForActor(actor.x, actor.y + stepY, actor)) {
+            actor.y += stepY;
+          }
+          return true;
         }
       }
     }
@@ -543,7 +590,8 @@
       if (!hitX) {
         actor.x += stepX;
       } else if (hitX.type === "bomb") {
-        tryKickBomb(actor, hitX.bomb, stepX, 0);
+        const kicked = tryKickBomb(actor, hitX.bomb, stepX, 0);
+        if (!kicked && inputDy === 0) tryCornerSlideX(actor, stepX);
       } else if (inputDy === 0) {
         tryCornerSlideX(actor, stepX);
       }
@@ -555,7 +603,8 @@
       if (!hitY) {
         actor.y += stepY;
       } else if (hitY.type === "bomb") {
-        tryKickBomb(actor, hitY.bomb, 0, stepY);
+        const kicked = tryKickBomb(actor, hitY.bomb, 0, stepY);
+        if (!kicked && inputDx === 0) tryCornerSlideY(actor, stepY);
       } else if (inputDx === 0) {
         tryCornerSlideY(actor, stepY);
       }
@@ -624,6 +673,8 @@
     actor.placeSquash = 1.0;
     AudioFX.playPlaceBomb();
     spawnDustBurst(bx, by + 12, 4);
+    pushNetEvent({ t: "place", x: Math.round(bx * 10) / 10, y: Math.round(by * 10) / 10 });
+    maybePublishSnapshot(true);
     return true;
   }
 
@@ -648,7 +699,7 @@
     return ITEM_TYPES.BOMB;
   }
 
-  function createExplosion(gx, gy, power, chainLevel) {
+  function createExplosion(gx, gy, power, chainLevel, ownerId) {
     const cells = [{ x: gx, y: gy }];
     const arms = [];
     const dirs = [
@@ -674,9 +725,16 @@
 
         if (tile === TILE.BRICK) {
           state.grid[ny][nx] = TILE.EMPTY;
-          state.matchBricksBroken++;
+          state.matchBricksTotal++;
+          if (ownerId) {
+            state.bricksBySlot[ownerId] = (state.bricksBySlot[ownerId] || 0) + 1;
+          }
+          if (ownerId === "P1") state.p1BricksBroken++;
+          else if (ownerId === "P2") state.p2BricksBroken++;
+          else if (ownerId === "AI") state.aiBricksBroken++;
           brokeBrick = true;
           spawnBrickShards(nx, ny);
+          pushNetEvent({ t: "brick", gx: nx, gy: ny });
 
           const dropped = rollItemDrop();
           if (dropped) {
@@ -709,6 +767,7 @@
       gy,
       cells,
       arms,
+      ownerId: ownerId || null,
       chainLevel,
       elapsed: 0,
       coreDuration: EXPLOSION_CORE,
@@ -723,6 +782,8 @@
     if (brokeBrick) AudioFX.playBrickBreak();
 
     spawnExplosionSparks(gx, gy, cells);
+    pushNetEvent({ t: "exp", gx, gy, chain: chainLevel, pwr: power, broke: brokeBrick, cells });
+    maybePublishSnapshot(true);
   }
 
   function detonateBomb(bomb) {
@@ -731,7 +792,7 @@
     if (bomb.owner) {
       bomb.owner.curBombs = Math.max(0, bomb.owner.curBombs - 1);
     }
-    createExplosion(bomb.gx, bomb.gy, bomb.power, bomb.chainLevel || 0);
+    createExplosion(bomb.gx, bomb.gy, bomb.power, bomb.chainLevel || 0, bomb.ownerId);
   }
 
   function isTileInActiveCoreFlame(gx, gy) {
@@ -743,7 +804,7 @@
     return false;
   }
 
-  function applyExplosionHit(p, exCenterX, exCenterY) {
+  function applyExplosionHit(p, exCenterX, exCenterY, attackerId) {
     if (p.dead) return;
 
     if (p.hasShield) {
@@ -753,6 +814,7 @@
       AudioFX.playShieldBreak();
       spawnPopup(p.x, p.y - 26, "護盾格擋!", "#67e8f9");
       spawnShieldShatter(p.x, p.y);
+      pushNetEvent({ t: "shield", x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
       return;
     }
 
@@ -773,11 +835,15 @@
     if (p.lives <= 0) {
       p.dead = true;
       p.invinc = 0;
+      p.killedBy = attackerId || null;
+      p.deathCause = attackerId === p.id ? "self_bomb" : "enemy_bomb";
       spawnPopup(p.x, p.y - 28, "KO!", "#f87171");
       spawnConfettiOrSparks(p.x, p.y, "#f87171", 16);
+      pushNetEvent({ t: "ko", x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10, txt: "KO!" });
     } else {
       p.invinc = 1.8;
       spawnPopup(p.x, p.y - 26, "-1 HP", "#fca5a5");
+      pushNetEvent({ t: "hit", x: Math.round(p.x * 10) / 10, y: Math.round(p.y * 10) / 10 });
     }
   }
 
@@ -822,7 +888,10 @@
 
         AudioFX.playItemPickup(it.type);
         spawnPopup(p.x, p.y - 24, text, color);
-        spawnRing(it.gx * TSIZE + TSIZE / 2, TOP_PAD + it.gy * TSIZE + TSIZE / 2, color);
+        const rx = it.gx * TSIZE + TSIZE / 2;
+        const ry = TOP_PAD + it.gy * TSIZE + TSIZE / 2;
+        spawnRing(rx, ry, color);
+        pushNetEvent({ t: "pickup", item: it.type, x: Math.round(rx * 10) / 10, y: Math.round(ry * 10) / 10, txt: text, col: color });
         state.items.splice(i, 1);
       }
     }
@@ -1102,6 +1171,7 @@
           b.slideDx = 0;
           b.slideDy = 0;
           AudioFX.playBombStop();
+          pushNetEvent({ t: "bstop" });
           spawnDustBurst(b.x, b.y + 10, 4);
         } else {
           b.x = nextX;
@@ -1161,7 +1231,7 @@
             const cellY = TOP_PAD + c.y * TSIZE + TSIZE / 2;
             return boxOverlaps(p.x, p.y, PLAYER_HALF - 4, cellX, cellY, TSIZE * 0.42);
           });
-          if (hit) applyExplosionHit(p, cx, cy);
+          if (hit) applyExplosionHit(p, cx, cy, ex.ownerId);
         }
       }
 
@@ -1185,6 +1255,7 @@
         state.suddenDeathActive = true;
         state.sdTimer = 0;
         AudioFX.playSuddenDeathAlarm();
+        pushNetEvent({ t: "sd_alarm" });
         state.banner = { text: "SUDDEN DEATH · 鐵塊縮圈！", color: "#ef4444", timer: 2.0 };
         state.shakeMag = Math.max(state.shakeMag, 8);
       }
@@ -1229,6 +1300,7 @@
         const { x, y } = fb;
         state.grid[y][x] = TILE.IRON;
         AudioFX.playIronDrop();
+        pushNetEvent({ t: "iron_drop", x, y });
         state.shakeMag = Math.max(state.shakeMag, 6.5);
         spawnDustBurst(x * TSIZE + TSIZE / 2, TOP_PAD + y * TSIZE + TSIZE / 2, 10);
 
@@ -1257,7 +1329,10 @@
             p.lives = 0;
             p.hasShield = false;
             p.dead = true;
+            p.killedBy = "IRON";
+            p.deathCause = "iron_crush";
             spawnPopup(p.x, p.y - 26, "壓扁!", "#f87171");
+            pushNetEvent({ t: "ko", x: p.x, y: p.y, txt: "壓扁!" });
           }
         }
         state.fallingBlocks.splice(i, 1);
@@ -1266,8 +1341,10 @@
   }
 
   function getActiveDirVector(playerId) {
-    // Touch D-Pad takes priority for P1 when actively held
-    if (playerId === "P1" && touchDirState.active && touchDirState.dir) {
+    const localPlayer = getLocalControlledPlayer();
+    const localId = localPlayer ? localPlayer.id : "P1";
+    // Touch D-Pad drives the locally controlled player when actively held
+    if (playerId === localId && touchDirState.active && touchDirState.dir) {
       return DIR_VEC[touchDirState.dir];
     }
     const stack = dirStacks[playerId];
@@ -1306,6 +1383,21 @@
 
       if (p.isAI) {
         AI.updateAI(p, dt, state, aiActions);
+      } else if (state.mode === "online" && onlineCtx.isHost && p.id !== state.localSlotId) {
+        // Consume remote guest input from RTDB inputs channel
+        const rIn = onlineCtx.remoteInputs[p.id];
+        if (rIn) {
+          const dx = Math.max(-1, Math.min(1, Number(rIn.dx) || 0));
+          const dy = Math.max(-1, Math.min(1, Number(rIn.dy) || 0));
+          moveActor(p, dx, dy, dt);
+          const bSeq = Number(rIn.bombSeq) || 0;
+          if (bSeq > (onlineCtx.lastBombSeqBySlot[p.id] || 0)) {
+            onlineCtx.lastBombSeqBySlot[p.id] = bSeq;
+            placeBomb(p);
+          }
+        } else {
+          moveActor(p, 0, 0, dt);
+        }
       } else {
         const vec = getActiveDirVector(p.id);
         moveActor(p, vec.dx, vec.dy, dt);
@@ -1320,7 +1412,18 @@
   function recordMatchResult() {
     if (state.resultRecorded) return;
     state.resultRecorded = true;
-    stats.bricksBroken += state.matchBricksBroken;
+
+    if (state.mode === "online") {
+      // Keep online matches isolated from offline AI / local PVP records
+      const mySlot = state.localSlotId || "P1";
+      stats.bricksBroken += state.bricksBySlot[mySlot] || 0;
+      saveJSON(STATS_KEY, stats);
+      refreshMenuStats();
+      return;
+    }
+
+    // Career brick total strictly counts only P1's own broken bricks
+    stats.bricksBroken += state.p1BricksBroken;
 
     if (state.mode === "ai") {
       const bucket = stats.ai[state.difficulty] || stats.ai.advanced;
@@ -1351,12 +1454,18 @@
       return true;
     }
     if (state.matchTime <= 0) {
-      // Tiebreak by remaining lives
-      const p1 = state.players[0];
-      const p2 = state.players[1];
-      if (p1.lives > p2.lives) enterResult(p1.id, "timeout");
-      else if (p2.lives > p1.lives) enterResult(p2.id, "timeout");
-      else enterResult(null, "timeout");
+      // Tiebreak across all alive players by remaining lives
+      let bestLives = -1;
+      let leaders = [];
+      alive.forEach((p) => {
+        if (p.lives > bestLives) {
+          bestLives = p.lives;
+          leaders = [p];
+        } else if (p.lives === bestLives) {
+          leaders.push(p);
+        }
+      });
+      enterResult(leaders.length === 1 ? leaders[0].id : null, "timeout");
       return true;
     }
     return false;
@@ -1367,8 +1476,7 @@
     state.winnerId = winnerId;
     state.winReason = reason;
     state.resultRevealTimer = RESULT_REVEAL_DELAY;
-    dirStacks.P1.length = 0;
-    dirStacks.P2.length = 0;
+    clearAllDirStacks();
     resetTouchInputs();
     recordMatchResult();
 
@@ -1378,8 +1486,16 @@
         spawnConfettiOrSparks(winner.x, winner.y - 10, "#fde047", 28);
       }
       AudioFX.playVictory();
+      pushNetEvent({ t: "win", id2: winnerId });
     } else {
       AudioFX.playDraw();
+      pushNetEvent({ t: "draw" });
+    }
+
+    if (state.mode === "online" && onlineCtx.isHost) {
+      const api = getOnlineAPI();
+      if (api) api.setRoomStatus("result");
+      maybePublishSnapshot(true);
     }
   }
 
@@ -1387,35 +1503,92 @@
     const winner = state.winnerId
       ? state.players.find((p) => p.id === state.winnerId)
       : null;
+    const loser = winner && state.players.length === 2
+      ? state.players.find((p) => p.id !== winner.id)
+      : null;
 
     if (winner) {
       resultTitleEl.textContent = `${winner.label} 獲勝`;
       resultTitleEl.className = "result-title is-win";
-      resultSubEl.textContent =
-        state.winReason === "timeout"
-          ? "時間結束，以剩餘生命勝出！"
-          : state.mode === "ai" && winner.id === "P1"
-          ? `擊敗 ${AI.getConfig(state.difficulty).label}！連勝 ${stats.currentStreak} 場`
-          : "精準爆破，主宰全場！";
+      if (state.winReason === "timeout") {
+        resultSubEl.textContent = "時間結束，以剩餘生命勝出！";
+      } else if (loser && loser.deathCause === "self_bomb") {
+        if (state.mode === "ai" && loser.id === "P1") {
+          resultSubEl.textContent = "自己炸自己？下次記得走快兩步！";
+        } else if (state.mode === "ai" && loser.id === "AI") {
+          resultSubEl.textContent = "對手自己炸死自己，不戰而勝！";
+        } else {
+          resultSubEl.textContent = `${loser.label} 自己炸自己？下次記得走快兩步！`;
+        }
+      } else if (loser && loser.deathCause === "iron_crush") {
+        if (state.mode === "ai" && loser.id === "P1") {
+          resultSubEl.textContent = "走唔切俾縮圈鐵塊壓成薄餅！";
+        } else {
+          resultSubEl.textContent = `${loser.label} 俾縮圈鐵塊壓扁！`;
+        }
+      } else if (loser && loser.deathCause === "disconnect") {
+        resultSubEl.textContent = `${loser.label} 中途離線，直接勝出！`;
+      } else if (state.mode === "ai" && winner.id === "P1") {
+        resultSubEl.textContent = `擊敗 ${AI.getConfig(state.difficulty).label}！連勝 ${stats.currentStreak} 場`;
+      } else if (state.mode === "online" && winner.id === state.localSlotId) {
+        resultSubEl.textContent = "全場最後生還者，爆破王！";
+      } else {
+        resultSubEl.textContent = "精準爆破，主宰全場！";
+      }
     } else {
       resultTitleEl.textContent = "平手 — 同歸於盡";
       resultTitleEl.className = "result-title is-draw";
-      resultSubEl.textContent =
-        state.winReason === "timeout"
-          ? "時間耗盡，雙方生命相同！"
-          : "最後一刻雙方同時倒下！";
+      const allSelf = state.players.every((p) => p.deathCause === "self_bomb");
+      const anyIron = state.players.some((p) => p.deathCause === "iron_crush");
+      if (state.winReason === "timeout") {
+        resultSubEl.textContent = "時間耗盡，雙方生命相同！";
+      } else if (allSelf) {
+        resultSubEl.textContent = "雙雙自己炸自己？呢局真係攬炒大師！";
+      } else if (anyIron) {
+        resultSubEl.textContent = "縮圈鐵塊無情清空全場！";
+      } else {
+        resultSubEl.textContent = "最後一刻雙方同時倒下！";
+      }
     }
 
     const elapsedSec = Math.max(0, Math.round(MATCH_DURATION - state.matchTime));
     const mm = Math.floor(elapsedSec / 60);
     const ss = String(elapsedSec % 60).padStart(2, "0");
 
+    const isOnline = state.mode === "online";
+    const brickLabel = state.mode === "ai" || isOnline ? "你的拆磚數" : "總拆磚數";
+    const mySlot = state.localSlotId || "P1";
+    const brickCount = isOnline
+      ? (state.bricksBySlot[mySlot] || 0)
+      : state.mode === "ai"
+      ? state.p1BricksBroken
+      : state.matchBricksTotal;
+
+    const fourthLabel = isOnline ? "總拆磚數" : "目前連勝";
+    const fourthVal = isOnline ? state.matchBricksTotal : stats.currentStreak;
+
     resultStatsEl.innerHTML = `
       <div class="stat-box"><span class="stat-label">對戰時間</span><strong class="stat-value">${mm}:${ss}</strong></div>
-      <div class="stat-box"><span class="stat-label">拆磚數</span><strong class="stat-value">${state.matchBricksBroken}</strong></div>
+      <div class="stat-box"><span class="stat-label">${brickLabel}</span><strong class="stat-value">${brickCount}</strong></div>
       <div class="stat-box"><span class="stat-label">最高連爆</span><strong class="stat-value">${state.maxChain}x</strong></div>
-      <div class="stat-box"><span class="stat-label">目前連勝</span><strong class="stat-value">${stats.currentStreak}</strong></div>
+      <div class="stat-box"><span class="stat-label">${fourthLabel}</span><strong class="stat-value">${fourthVal}</strong></div>
     `;
+
+    // Configure Result modal buttons for Offline vs Online Host vs Online Guest
+    if (isOnline) {
+      const host = onlineCtx.isHost;
+      btnRematch.classList.toggle("hidden", !host);
+      btnResultLobby.classList.toggle("hidden", !host);
+      btnResultLeaveRoom.classList.remove("hidden");
+      btnResultMenu.classList.add("hidden");
+      resultWaitHint.classList.toggle("hidden", host);
+    } else {
+      btnRematch.classList.remove("hidden");
+      btnResultLobby.classList.add("hidden");
+      btnResultLeaveRoom.classList.add("hidden");
+      btnResultMenu.classList.remove("hidden");
+      resultWaitHint.classList.add("hidden");
+    }
 
     resultModalEl.classList.remove("hidden");
   }
@@ -1439,7 +1612,7 @@
 
     return `
       <div class="hud-player-top">
-        <span class="hud-name">${p.label}</span>
+        <span class="hud-name">${escapeHtml(p.label)}</span>
         <span class="hud-hearts" aria-label="生命 ${p.lives}">${hearts}</span>
       </div>
       <div class="hud-player-stats">
@@ -1451,31 +1624,52 @@
     `;
   }
 
+  function buildHudCardHtml(p) {
+    const slotCls = p.id === "P1" ? "is-p1" : p.id === "P3" ? "is-p3" : p.id === "P4" ? "is-p4" : "is-p2";
+    const meCls = state.mode === "online" && p.id === state.localSlotId ? " is-me" : "";
+    const deadCls = p.dead ? " is-dead" : "";
+    return `<div class="hud-player-card ${slotCls}${meCls}${deadCls}">${renderPlayerHudMarkup(p)}</div>`;
+  }
+
   function updateHUD() {
     if (state.players.length < 2) return;
-    const p1 = state.players[0];
-    const p2 = state.players[1];
     const timeStr = formatTime(state.matchTime);
-    const sig = [
-      timeStr,
-      state.suddenDeathActive ? 1 : 0,
-      p1.lives, p1.maxBombs, p1.curBombs, p1.power, p1.speedLevel, p1.canKick ? 1 : 0, p1.hasShield ? 1 : 0,
-      p2.lives, p2.maxBombs, p2.curBombs, p2.power, p2.speedLevel, p2.canKick ? 1 : 0, p2.hasShield ? 1 : 0
-    ].join("|");
-
+    const sigParts = [timeStr, state.suddenDeathActive ? 1 : 0, state.localSlotId || ""];
+    state.players.forEach((p) => {
+      sigParts.push(
+        p.id, p.label, p.lives, p.maxBombs, p.curBombs, p.power, p.speedLevel,
+        p.canKick ? 1 : 0, p.hasShield ? 1 : 0, p.dead ? 1 : 0
+      );
+    });
+    const sig = sigParts.join("|");
     if (sig === lastHudSignature) return;
     lastHudSignature = sig;
 
     hudTimerEl.textContent = timeStr;
     hudTimerBox.classList.toggle("is-urgent", state.suddenDeathActive);
-    hudP1Card.innerHTML = renderPlayerHudMarkup(p1);
-    hudP2Card.innerHTML = renderPlayerHudMarkup(p2);
 
-    // Update touch bomb button available bomb pips
-    if (touchBombPips) {
-      const avail = p1.maxBombs - p1.curBombs;
-      touchBombPips.textContent = `${avail}/${p1.maxBombs}`;
-      btnTouchBomb.classList.toggle("is-empty", avail <= 0);
+    const isFour = state.players.length > 2;
+    hudPlayersLeft.classList.toggle("is-compact", isFour);
+    hudPlayersRight.classList.toggle("is-compact", isFour);
+
+    const leftPlayers = [];
+    const rightPlayers = [];
+    state.players.forEach((p, idx) => {
+      if (p.id === "P1" || p.id === "P3" || (idx % 2 === 0 && p.id !== "P2" && p.id !== "P4")) {
+        leftPlayers.push(p);
+      } else {
+        rightPlayers.push(p);
+      }
+    });
+    hudPlayersLeft.innerHTML = leftPlayers.map(buildHudCardHtml).join("");
+    hudPlayersRight.innerHTML = rightPlayers.map(buildHudCardHtml).join("");
+
+    // Update touch bomb button available bomb pips for local controlled player
+    const me = getLocalControlledPlayer();
+    if (touchBombPips && me) {
+      const avail = Math.max(0, me.maxBombs - me.curBombs);
+      touchBombPips.textContent = `${avail}/${me.maxBombs}`;
+      btnTouchBomb.classList.toggle("is-empty", avail <= 0 || me.dead);
     }
   }
 
@@ -1485,40 +1679,67 @@
     if (prefs.mode === "ai") {
       const diffName = AI.getConfig(prefs.difficulty).shortLabel;
       menuStatsEl.textContent = `${diffName}戰績：${a.wins}勝 ${a.losses}敗 ${a.draws}和 · 最佳連勝 ${stats.bestStreak} · 累積拆磚 ${stats.bricksBroken}`;
-    } else {
+    } else if (prefs.mode === "local") {
       menuStatsEl.textContent = `雙人戰績：P1 ${stats.pvp.p1Wins}勝 · P2 ${stats.pvp.p2Wins}勝 · ${stats.pvp.draws}和`;
+    } else {
+      menuStatsEl.textContent = "支援跨裝置連線：1v1 單挑房或 2–4 人大亂鬥開房";
     }
   }
 
   function syncMenuSelections() {
+    const isAi = prefs.mode === "ai";
+    const isOnline = prefs.mode === "online";
+
     document.querySelectorAll("[data-mode]").forEach((btn) => {
       btn.classList.toggle("is-selected", btn.dataset.mode === prefs.mode);
     });
     document.querySelectorAll("[data-diff]").forEach((btn) => {
       btn.classList.toggle("is-selected", btn.dataset.diff === prefs.difficulty);
+      btn.disabled = !isAi;
+      btn.tabIndex = isAi ? 0 : -1;
+    });
+    document.querySelectorAll("[data-room-type]").forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.dataset.roomType === prefs.roomType);
     });
     document.querySelectorAll("[data-map]").forEach((btn) => {
       btn.classList.toggle("is-selected", btn.dataset.map === prefs.mapId);
     });
+
     const diffSection = document.getElementById("difficulty-section");
     if (diffSection) {
-      diffSection.classList.toggle("is-disabled", prefs.mode !== "ai");
+      diffSection.classList.toggle("hidden", isOnline);
+      diffSection.classList.toggle("is-disabled", !isAi);
+      diffSection.setAttribute("aria-disabled", isAi ? "false" : "true");
+    }
+    const diffLabel = document.getElementById("difficulty-label");
+    if (diffLabel) {
+      diffLabel.textContent = isAi ? "AI 強度" : "AI 強度（雙人模式已停用）";
+    }
+    if (onlineSetupSection) {
+      onlineSetupSection.classList.toggle("hidden", !isOnline);
+    }
+    if (btnStart) {
+      btnStart.classList.toggle("hidden", isOnline);
+    }
+    if (menuActionsRow) {
+      menuActionsRow.classList.toggle("is-single", isOnline);
     }
     refreshMenuStats();
   }
 
   function startMatch() {
-    if (document.activeElement && document.activeElement.blur) {
-      document.activeElement.blur();
-    }
+    blurActiveElement();
     AudioFX.unlock();
     AudioFX.playUiClick();
 
     const gen = M.generateMapState(prefs.mapId);
     R.invalidateCache();
 
+    onlineCtx.active = false;
+    onlineCtx.isHost = false;
     state.scene = "COUNTDOWN";
-    state.mode = prefs.mode;
+    state.mode = prefs.mode === "local" ? "local" : "ai";
+    state.localSlotId = null;
     state.difficulty = prefs.difficulty;
     state.mapId = gen.mapDef.id;
     state.mapDef = gen.mapDef;
@@ -1543,7 +1764,11 @@
     state.resultRecorded = false;
     state.winnerId = null;
     state.winReason = "";
-    state.matchBricksBroken = 0;
+    state.bricksBySlot = { P1: 0, P2: 0, P3: 0, P4: 0, AI: 0 };
+    state.p1BricksBroken = 0;
+    state.p2BricksBroken = 0;
+    state.aiBricksBroken = 0;
+    state.matchBricksTotal = 0;
     state.maxChain = 0;
     state.shakeMag = 0;
     state.banner = { text: "READY", color: "#fbbf24", timer: 0.45 };
@@ -1555,8 +1780,7 @@
         : createCharacter("P2", "P2", SPAWNS.p2.gx, SPAWNS.p2.gy, false);
 
     state.players = [p1, p2];
-    dirStacks.P1.length = 0;
-    dirStacks.P2.length = 0;
+    clearAllDirStacks();
     resetTouchInputs();
     lastHudSignature = "";
     lastTs = 0;
@@ -1567,6 +1791,7 @@
         : `${state.mapDef.name} · 雙人對決`;
 
     mainMenuEl.classList.add("hidden");
+    onlineLobbyModal.classList.add("hidden");
     pauseModalEl.classList.add("hidden");
     helpModalEl.classList.add("hidden");
     resultModalEl.classList.add("hidden");
@@ -1577,10 +1802,12 @@
   }
 
   function resetToMenu() {
+    blurActiveElement();
     AudioFX.playUiClick();
     state.scene = "MENU";
-    dirStacks.P1.length = 0;
-    dirStacks.P2.length = 0;
+    state.mode = prefs.mode;
+    state.localSlotId = null;
+    clearAllDirStacks();
     resetTouchInputs();
 
     // Generate preview background arena
@@ -1599,13 +1826,14 @@
     state.fallingBlocks = [];
     state.players = [
       createCharacter("P1", "P1", SPAWNS.p1.gx, SPAWNS.p1.gy, false),
-      state.mode === "ai"
+      prefs.mode === "ai"
         ? createCharacter("AI", AI.getConfig(prefs.difficulty).shortLabel + "AI", SPAWNS.p2.gx, SPAWNS.p2.gy, true, prefs.difficulty)
         : createCharacter("P2", "P2", SPAWNS.p2.gx, SPAWNS.p2.gy, false)
     ];
     state.banner = null;
 
     mainMenuEl.classList.remove("hidden");
+    onlineLobbyModal.classList.add("hidden");
     pauseModalEl.classList.add("hidden");
     helpModalEl.classList.add("hidden");
     resultModalEl.classList.add("hidden");
@@ -1614,17 +1842,38 @@
   }
 
   function togglePause() {
+    if (state.mode === "online") {
+      // Non-blocking overlay during online matches so world stays live
+      if (pauseModalEl.classList.contains("hidden")) {
+        if (state.scene !== "PLAYING" && state.scene !== "COUNTDOWN") return;
+        clearAllDirStacks();
+        resetTouchInputs();
+        if (!onlineCtx.isHost) sendLocalOnlineInput(true);
+        btnPauseRestart.classList.add("hidden");
+        btnPauseLeaveRoom.classList.remove("hidden");
+        btnPauseMenu.classList.add("hidden");
+        pauseModalEl.classList.remove("hidden");
+      } else {
+        pauseModalEl.classList.add("hidden");
+      }
+      blurActiveElement();
+      AudioFX.playUiClick();
+      return;
+    }
+
+    btnPauseRestart.classList.remove("hidden");
+    btnPauseLeaveRoom.classList.add("hidden");
+    btnPauseMenu.classList.remove("hidden");
+
     if (state.scene === "PLAYING") {
       state.scene = "PAUSED";
-      dirStacks.P1.length = 0;
-      dirStacks.P2.length = 0;
+      clearAllDirStacks();
       resetTouchInputs();
       pauseModalEl.classList.remove("hidden");
+      blurActiveElement();
       AudioFX.playUiClick();
     } else if (state.scene === "PAUSED") {
-      if (document.activeElement && document.activeElement.blur) {
-        document.activeElement.blur();
-      }
+      blurActiveElement();
       state.scene = "PLAYING";
       lastTs = 0;
       pauseModalEl.classList.add("hidden");
@@ -1634,21 +1883,22 @@
   }
 
   function openHelp() {
+    blurActiveElement();
     AudioFX.playUiClick();
     helpReturnScene = state.scene;
-    if (state.scene === "PLAYING") {
+    if (state.scene === "PLAYING" && state.mode !== "online") {
       state.scene = "PAUSED";
-      dirStacks.P1.length = 0;
-      dirStacks.P2.length = 0;
+      clearAllDirStacks();
       resetTouchInputs();
     }
     helpModalEl.classList.remove("hidden");
   }
 
   function closeHelp() {
+    blurActiveElement();
     AudioFX.playUiClick();
     helpModalEl.classList.add("hidden");
-    if (helpReturnScene === "PLAYING") {
+    if (helpReturnScene === "PLAYING" && state.mode !== "online") {
       state.scene = "PLAYING";
       lastTs = 0;
     }
@@ -1682,10 +1932,41 @@
     ArrowRight: "right"
   };
 
+  function blurActiveElement() {
+    if (document.activeElement && typeof document.activeElement.blur === "function") {
+      document.activeElement.blur();
+    }
+  }
+
+  function isEditableTarget(target) {
+    return !!(target && target.closest && target.closest("input, textarea"));
+  }
+
+  function getLocalControlledPlayer() {
+    if (state.mode === "online" && state.localSlotId) {
+      return state.players.find((p) => p.id === state.localSlotId) || null;
+    }
+    return state.players[0] || null;
+  }
+
+  function triggerLocalBomb() {
+    if (state.scene !== "PLAYING") return;
+    if (state.mode === "online" && !onlineCtx.isHost) {
+      const me = getLocalControlledPlayer();
+      if (!me || me.dead) return;
+      onlineCtx.clientBombSeq++;
+      sendLocalOnlineInput(true);
+      return;
+    }
+    const me = getLocalControlledPlayer();
+    if (me) placeBomb(me);
+  }
+
   window.addEventListener("keydown", (e) => {
+    if (isEditableTarget(e.target)) return;
     const code = e.code;
 
-    // Prevent browser scrolling on Arrow keys and Space during active play / countdown / pause
+    // Prevent browser scrolling or button activation on Arrow keys and Space during active play / countdown / pause
     const isScrollKey =
       code === "Space" ||
       code === "ArrowUp" ||
@@ -1693,8 +1974,17 @@
       code === "ArrowLeft" ||
       code === "ArrowRight";
 
-    if (isScrollKey && state.scene !== "MENU") {
+    if (isScrollKey && (state.scene === "PLAYING" || state.scene === "COUNTDOWN")) {
       e.preventDefault();
+      blurActiveElement();
+    } else if (isScrollKey && state.scene === "PAUSED") {
+      const inModalBtn =
+        document.activeElement &&
+        document.activeElement.closest &&
+        document.activeElement.closest(".modal-backdrop");
+      if (!inModalBtn) {
+        e.preventDefault();
+      }
     }
 
     if (e.repeat) return;
@@ -1716,50 +2006,70 @@
 
     if (state.scene !== "PLAYING" && state.scene !== "COUNTDOWN") return;
 
-    // P1 WASD
+    const mySlot = state.mode === "online" ? (state.localSlotId || "P1") : "P1";
+
+    // WASD -> local player (P1 offline, or mySlot online)
     if (P1_DIR_CODES[code]) {
-      pushDir("P1", P1_DIR_CODES[code]);
+      pushDir(mySlot, P1_DIR_CODES[code]);
+      if (state.mode === "online" && !onlineCtx.isHost) sendLocalOnlineInput(false);
       return;
     }
     if (code === "Space") {
-      if (state.scene === "PLAYING") placeBomb(state.players[0]);
+      triggerLocalBomb();
       return;
     }
 
-    // Arrow keys + Enter: control P1 in AI mode, P2 in local 2P mode
+    // Arrow keys + Enter: control self in AI/online modes, P2 in local 2P mode
     if (ARROW_DIR_CODES[code]) {
-      pushDir(state.mode === "ai" ? "P1" : "P2", ARROW_DIR_CODES[code]);
+      const targetSlot = state.mode === "local" ? "P2" : mySlot;
+      pushDir(targetSlot, ARROW_DIR_CODES[code]);
+      if (state.mode === "online" && !onlineCtx.isHost) sendLocalOnlineInput(false);
       return;
     }
     if (code === "Enter" || code === "NumpadEnter") {
-      if (state.scene === "PLAYING") {
-        const targetPlayer = state.mode === "ai" ? state.players[0] : state.players[1];
-        if (targetPlayer) placeBomb(targetPlayer);
+      if (state.mode === "local") {
+        if (state.scene === "PLAYING" && state.players[1]) placeBomb(state.players[1]);
+      } else {
+        triggerLocalBomb();
       }
     }
   });
 
   window.addEventListener("keyup", (e) => {
     const code = e.code;
-    if (P1_DIR_CODES[code]) removeDir("P1", P1_DIR_CODES[code]);
+    const mySlot = state.mode === "online" ? (state.localSlotId || "P1") : "P1";
+    if (P1_DIR_CODES[code]) {
+      removeDir(mySlot, P1_DIR_CODES[code]);
+      removeDir("P1", P1_DIR_CODES[code]);
+      if (state.mode === "online" && !onlineCtx.isHost) sendLocalOnlineInput(false);
+    }
     if (ARROW_DIR_CODES[code]) {
+      removeDir(mySlot, ARROW_DIR_CODES[code]);
       removeDir("P1", ARROW_DIR_CODES[code]);
       removeDir("P2", ARROW_DIR_CODES[code]);
+      if (state.mode === "online" && !onlineCtx.isHost) sendLocalOnlineInput(false);
     }
   });
 
+  function clearAllDirStacks() {
+    Object.keys(dirStacks).forEach((k) => {
+      dirStacks[k].length = 0;
+    });
+  }
+
   window.addEventListener("blur", () => {
-    dirStacks.P1.length = 0;
-    dirStacks.P2.length = 0;
+    clearAllDirStacks();
     resetTouchInputs();
+    if (state.mode === "online" && !onlineCtx.isHost) sendLocalOnlineInput(true);
   });
 
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
-      dirStacks.P1.length = 0;
-      dirStacks.P2.length = 0;
+      clearAllDirStacks();
       resetTouchInputs();
-      if (state.scene === "PLAYING") {
+      if (state.mode === "online" && !onlineCtx.isHost) {
+        sendLocalOnlineInput(true);
+      } else if (state.scene === "PLAYING" && state.mode !== "online") {
         togglePause();
       }
     } else {
@@ -1767,12 +2077,80 @@
     }
   });
 
-  // iPad / Touch Virtual Controls (Multi-Touch via independent pointerIds)
+  // iPad / Phone Safari Anti-Zoom, Anti-Selection & Anti-Highlight Protections
+  ["gesturestart", "gesturechange", "gestureend"].forEach((ev) => {
+    document.addEventListener(
+      ev,
+      (e) => {
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  });
+
+  ["contextmenu", "selectstart", "dragstart"].forEach((ev) => {
+    document.addEventListener(
+      ev,
+      (e) => {
+        if (isEditableTarget(e.target)) return;
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+  });
+
+  let lastTouchEndMs = 0;
+  document.addEventListener(
+    "touchend",
+    (e) => {
+      if (isEditableTarget(e.target)) return;
+      const nowMs = Date.now();
+      const target = e.target;
+      const isInteractiveChrome =
+        target &&
+        target.closest &&
+        target.closest(".modal-backdrop button, .modal-backdrop a, .top-hud button, .top-hud a");
+      if (nowMs - lastTouchEndMs < 300 && !isInteractiveChrome) {
+        e.preventDefault();
+      }
+      lastTouchEndMs = nowMs;
+    },
+    { passive: false }
+  );
+
+  // Stop Safari rubber-band dragging outside scrollable modals during gameplay
+  document.addEventListener(
+    "touchmove",
+    (e) => {
+      if (state.scene !== "PLAYING" && state.scene !== "COUNTDOWN") return;
+      if (e.target && e.target.closest && e.target.closest(".arcade-card")) return;
+      e.preventDefault();
+    },
+    { passive: false }
+  );
+
+  ["touchstart", "touchmove"].forEach((ev) => {
+    canvas.addEventListener(
+      ev,
+      (e) => {
+        if (state.scene === "PLAYING" || state.scene === "COUNTDOWN") {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+  });
+
+  // iPad / Touch Virtual Controls (Multi-Touch via independent touch.identifier + mouse pointer fallback)
+  let bombTouchId = null;
+
   function resetTouchInputs() {
     touchDirState.active = false;
     touchDirState.pointerId = null;
+    touchDirState.touchId = null;
     touchDirState.dir = null;
     bombTouchPointerId = null;
+    bombTouchId = null;
     if (dpadKnobEl) {
       dpadKnobEl.style.transform = "translate(-50%, -50%)";
     }
@@ -1784,13 +2162,13 @@
     }
   }
 
-  function handleDpadPointer(e) {
+  function handleDpadPoint(clientX, clientY) {
     if (!dpadEl) return;
     const rect = dpadEl.getBoundingClientRect();
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
-    const dx = e.clientX - cx;
-    const dy = e.clientY - cy;
+    const dx = clientX - cx;
+    const dy = clientY - cy;
     const dist = Math.hypot(dx, dy);
     const maxKnob = rect.width * 0.28;
     const clamped = Math.min(dist, maxKnob);
@@ -1802,66 +2180,925 @@
       dpadKnobEl.style.transform = `translate(calc(-50% + ${kx.toFixed(1)}px), calc(-50% + ${ky.toFixed(1)}px))`;
     }
 
-    if (dist < 14) {
+    const deadzone = Math.max(14, rect.width * 0.13);
+    if (dist < deadzone) {
       touchDirState.dir = null;
       dpadEl.removeAttribute("data-dir");
       return;
     }
 
+    // Strict cardinal 4-direction lock with 18% hysteresis to eliminate diagonal wobble
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
+    const prev = touchDirState.dir;
     let dir;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      dir = dx > 0 ? "right" : "left";
+    if (prev === "left" || prev === "right") {
+      dir = ay > ax * 1.18 ? (dy > 0 ? "down" : "up") : dx > 0 ? "right" : "left";
+    } else if (prev === "up" || prev === "down") {
+      dir = ax > ay * 1.18 ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
     } else {
-      dir = dy > 0 ? "down" : "up";
+      dir = ax >= ay ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
     }
+
     touchDirState.dir = dir;
     dpadEl.setAttribute("data-dir", dir);
   }
 
+  function findTouchById(touchList, id) {
+    if (!touchList || id === null) return null;
+    for (let i = 0; i < touchList.length; i++) {
+      if (touchList[i].identifier === id) return touchList[i];
+    }
+    return null;
+  }
+
   if (dpadEl) {
+    dpadEl.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        AudioFX.unlock();
+        if (touchDirState.touchId !== null) return;
+        const t = e.changedTouches[0];
+        if (!t) return;
+        touchDirState.active = true;
+        touchDirState.touchId = t.identifier;
+        handleDpadPoint(t.clientX, t.clientY);
+      },
+      { passive: false }
+    );
+    dpadEl.addEventListener(
+      "touchmove",
+      (e) => {
+        const t = findTouchById(e.touches, touchDirState.touchId);
+        if (!t) return;
+        e.preventDefault();
+        handleDpadPoint(t.clientX, t.clientY);
+      },
+      { passive: false }
+    );
+    const endDpadTouch = (e) => {
+      if (touchDirState.touchId === null) return;
+      if (!findTouchById(e.changedTouches, touchDirState.touchId)) return;
+      e.preventDefault();
+      touchDirState.active = false;
+      touchDirState.touchId = null;
+      touchDirState.dir = null;
+      if (dpadKnobEl) dpadKnobEl.style.transform = "translate(-50%, -50%)";
+      dpadEl.removeAttribute("data-dir");
+    };
+    dpadEl.addEventListener("touchend", endDpadTouch, { passive: false });
+    dpadEl.addEventListener("touchcancel", endDpadTouch, { passive: false });
+
     dpadEl.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") return;
       e.preventDefault();
       if (touchDirState.pointerId !== null) return;
       dpadEl.setPointerCapture(e.pointerId);
       touchDirState.active = true;
       touchDirState.pointerId = e.pointerId;
-      handleDpadPointer(e);
+      handleDpadPoint(e.clientX, e.clientY);
     });
     dpadEl.addEventListener("pointermove", (e) => {
-      if (e.pointerId !== touchDirState.pointerId) return;
+      if (e.pointerType === "touch" || e.pointerId !== touchDirState.pointerId) return;
       e.preventDefault();
-      handleDpadPointer(e);
+      handleDpadPoint(e.clientX, e.clientY);
     });
-    const endDpad = (e) => {
-      if (e.pointerId !== touchDirState.pointerId) return;
+    const endDpadPointer = (e) => {
+      if (e.pointerType === "touch" || e.pointerId !== touchDirState.pointerId) return;
       touchDirState.active = false;
       touchDirState.pointerId = null;
       touchDirState.dir = null;
-      dpadKnobEl.style.transform = "translate(-50%, -50%)";
+      if (dpadKnobEl) dpadKnobEl.style.transform = "translate(-50%, -50%)";
       dpadEl.removeAttribute("data-dir");
     };
-    dpadEl.addEventListener("pointerup", endDpad);
-    dpadEl.addEventListener("pointercancel", endDpad);
+    dpadEl.addEventListener("pointerup", endDpadPointer);
+    dpadEl.addEventListener("pointercancel", endDpadPointer);
   }
 
   if (btnTouchBomb) {
+    btnTouchBomb.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        AudioFX.unlock();
+        const t = e.changedTouches[0];
+        if (!t) return;
+        bombTouchId = t.identifier;
+        btnTouchBomb.classList.add("is-pressed");
+        triggerLocalBomb();
+      },
+      { passive: false }
+    );
+    btnTouchBomb.addEventListener(
+      "touchmove",
+      (e) => {
+        if (findTouchById(e.touches, bombTouchId)) {
+          e.preventDefault();
+        }
+      },
+      { passive: false }
+    );
+    const endBombTouch = (e) => {
+      if (bombTouchId === null) return;
+      if (!findTouchById(e.changedTouches, bombTouchId)) return;
+      e.preventDefault();
+      bombTouchId = null;
+      btnTouchBomb.classList.remove("is-pressed");
+    };
+    btnTouchBomb.addEventListener("touchend", endBombTouch, { passive: false });
+    btnTouchBomb.addEventListener("touchcancel", endBombTouch, { passive: false });
+
     btnTouchBomb.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "touch") return;
       e.preventDefault();
       AudioFX.unlock();
       bombTouchPointerId = e.pointerId;
       btnTouchBomb.setPointerCapture(e.pointerId);
       btnTouchBomb.classList.add("is-pressed");
-      if (state.scene === "PLAYING" && state.players[0]) {
-        placeBomb(state.players[0]);
-      }
+      triggerLocalBomb();
     });
-    const endBomb = (e) => {
-      if (e.pointerId !== bombTouchPointerId) return;
+    const endBombPointer = (e) => {
+      if (e.pointerType === "touch" || e.pointerId !== bombTouchPointerId) return;
       bombTouchPointerId = null;
       btnTouchBomb.classList.remove("is-pressed");
     };
-    btnTouchBomb.addEventListener("pointerup", endBomb);
-    btnTouchBomb.addEventListener("pointercancel", endBomb);
+    btnTouchBomb.addEventListener("pointerup", endBombPointer);
+    btnTouchBomb.addEventListener("pointercancel", endBombPointer);
+  }
+
+  // ---------------- Online Multiplayer Helpers (Firebase RTDB) ----------------
+  function getOnlineAPI() {
+    return window.BombermanOnline || null;
+  }
+
+  function showOnlineStatus(msg, isInfo) {
+    if (!onlineStatusMsg) return;
+    if (!msg) {
+      onlineStatusMsg.classList.add("hidden");
+      onlineStatusMsg.textContent = "";
+      return;
+    }
+    onlineStatusMsg.textContent = msg;
+    onlineStatusMsg.classList.toggle("is-info", !!isInfo);
+    onlineStatusMsg.classList.remove("hidden");
+  }
+
+  let copyToastTimer = null;
+  function showCopyToast(msg) {
+    if (!lobbyCopyToast) return;
+    lobbyCopyToast.textContent = msg;
+    lobbyCopyToast.classList.remove("hidden");
+    if (copyToastTimer) clearTimeout(copyToastTimer);
+    copyToastTimer = setTimeout(() => {
+      lobbyCopyToast.classList.add("hidden");
+    }, 1800);
+  }
+
+  async function copyText(text, okMsg) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        showCopyToast(okMsg);
+        return;
+      }
+    } catch (_) {}
+    // Fallback
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showCopyToast(okMsg);
+    } catch (_) {
+      showCopyToast("複製失敗，請手動選取");
+    }
+  }
+
+  function pushNetEvent(ev) {
+    if (state.mode !== "online" || !onlineCtx.isHost) return;
+    onlineCtx.pendingEvents.push(Object.assign({ id: ++onlineCtx.nextEventId }, ev));
+    if (onlineCtx.pendingEvents.length > 24) {
+      onlineCtx.pendingEvents.shift();
+    }
+  }
+
+  function buildHostSnapshot() {
+    return {
+      scene: state.scene,
+      roundNum: onlineCtx.lastRoundNum,
+      mapId: state.mapId,
+      mapSeed: onlineCtx.mapSeed || 1,
+      matchTime: Math.round(state.matchTime * 100) / 100,
+      suddenDeathActive: !!state.suddenDeathActive,
+      gridStr: M.encodeGrid(state.grid),
+      winnerId: state.winnerId || null,
+      winReason: state.winReason || "",
+      maxChain: state.maxChain || 0,
+      bricksBySlot: Object.assign({}, state.bricksBySlot),
+      matchBricksTotal: state.matchBricksTotal || 0,
+      banner: state.banner
+        ? { text: state.banner.text, color: state.banner.color, timer: Math.round(state.banner.timer * 100) / 100 }
+        : null,
+      players: state.players.map((p) => ({
+        id: p.id,
+        label: p.label,
+        x: Math.round(p.x * 10) / 10,
+        y: Math.round(p.y * 10) / 10,
+        gx: p.gx,
+        gy: p.gy,
+        vx: Math.round(p.vx * 10) / 10,
+        vy: Math.round(p.vy * 10) / 10,
+        facing: p.facing,
+        lives: p.lives,
+        maxBombs: p.maxBombs,
+        curBombs: p.curBombs,
+        power: p.power,
+        speedLevel: p.speedLevel,
+        canKick: !!p.canKick,
+        hasShield: !!p.hasShield,
+        invinc: Math.round(p.invinc * 100) / 100,
+        hitFlashTimer: Math.round(p.hitFlashTimer * 100) / 100,
+        placeSquash: Math.round(p.placeSquash * 100) / 100,
+        kickAnim: Math.round(p.kickAnim * 100) / 100,
+        dead: !!p.dead,
+        deathCause: p.deathCause || null
+      })),
+      bombs: state.bombs.map((b) => ({
+        gx: b.gx,
+        gy: b.gy,
+        x: Math.round(b.x * 10) / 10,
+        y: Math.round(b.y * 10) / 10,
+        ownerId: b.ownerId,
+        power: b.power,
+        timer: Math.round(b.timer * 100) / 100,
+        maxTimer: b.maxTimer,
+        sliding: !!b.sliding,
+        slideDx: b.slideDx || 0,
+        slideDy: b.slideDy || 0,
+        seed: Math.round((b.seed || 0) * 100) / 100,
+        pt: b.passThroughIds ? Array.from(b.passThroughIds) : []
+      })),
+      items: state.items.map((it) => ({
+        gx: it.gx,
+        gy: it.gy,
+        type: it.type,
+        protectTimer: Math.round(it.protectTimer * 100) / 100
+      })),
+      explosions: state.explosions.map((ex) => ({
+        gx: ex.gx,
+        gy: ex.gy,
+        cells: ex.cells,
+        arms: ex.arms,
+        ownerId: ex.ownerId,
+        chainLevel: ex.chainLevel || 0,
+        elapsed: Math.round(ex.elapsed * 100) / 100,
+        coreDuration: ex.coreDuration,
+        totalDuration: ex.totalDuration
+      })),
+      sdWarnings: state.sdWarnings.map((w) => ({
+        x: w.x,
+        y: w.y,
+        timer: Math.round(w.timer * 100) / 100,
+        duration: w.duration
+      })),
+      fallingBlocks: state.fallingBlocks.map((fb) => ({
+        x: fb.x,
+        y: fb.y,
+        timer: Math.round(fb.timer * 100) / 100,
+        duration: fb.duration
+      })),
+      ev: onlineCtx.pendingEvents.slice()
+    };
+  }
+
+  function maybePublishSnapshot(force) {
+    const api = getOnlineAPI();
+    if (!api || state.mode !== "online" || !onlineCtx.isHost || !onlineCtx.active) return;
+    const now = performance.now();
+    if (!force && now - onlineCtx.lastSnapSentAt < 50) return;
+    onlineCtx.lastSnapSentAt = now;
+    api.publishSnapshot(buildHostSnapshot(), force);
+  }
+
+  function sendLocalOnlineInput(force) {
+    const api = getOnlineAPI();
+    if (!api || state.mode !== "online" || onlineCtx.isHost || !onlineCtx.active) return;
+    const slotId = state.localSlotId;
+    if (!slotId) return;
+    const vec = getActiveDirVector(slotId);
+    api.sendInput({
+      dx: vec.dx,
+      dy: vec.dy,
+      bombSeq: onlineCtx.clientBombSeq,
+      force: !!force
+    });
+  }
+
+  function replayNetEvents(events) {
+    if (!events || !events.length) return;
+    for (let i = 0; i < events.length; i++) {
+      const ev = events[i];
+      if (!ev || !ev.id || ev.id <= onlineCtx.lastAppliedEventId) continue;
+      onlineCtx.lastAppliedEventId = ev.id;
+
+      if (ev.t === "place") {
+        AudioFX.playPlaceBomb();
+        spawnDustBurst(ev.x, ev.y + 12, 4);
+      } else if (ev.t === "exp") {
+        AudioFX.playExplosion(ev.chain || 0, ev.pwr || 2);
+        const shakeBoost = Math.min(18, 6.5 + (ev.chain || 0) * 3.0 + (ev.pwr || 2) * 0.55);
+        state.shakeMag = Math.max(state.shakeMag, shakeBoost);
+        const cx = ev.gx * TSIZE + TSIZE / 2;
+        const cy = TOP_PAD + ev.gy * TSIZE + TSIZE / 2;
+        spawnRing(cx, cy, "#fde047");
+        if (ev.cells) {
+          ev.cells.forEach((c) => {
+            const existing = state.scorches.find((s) => s.x === c.x && s.y === c.y);
+            if (existing) existing.life = existing.maxLife;
+            else state.scorches.push({ x: c.x, y: c.y, life: 7.0, maxLife: 7.0 });
+          });
+          spawnExplosionSparks(ev.gx, ev.gy, ev.cells);
+        }
+        if (ev.broke) AudioFX.playBrickBreak();
+      } else if (ev.t === "brick") {
+        spawnBrickShards(ev.gx, ev.gy);
+      } else if (ev.t === "kick") {
+        AudioFX.playKick();
+        spawnDustBurst(ev.x, ev.y + 10, 6);
+      } else if (ev.t === "bstop") {
+        AudioFX.playBombStop();
+      } else if (ev.t === "pickup") {
+        AudioFX.playItemPickup(ev.item);
+        spawnPopup(ev.x, ev.y - 24, ev.txt || "", ev.col || "#fef08a");
+        spawnRing(ev.x, ev.y, ev.col || "#fef08a");
+      } else if (ev.t === "shield") {
+        AudioFX.playShieldBreak();
+        spawnPopup(ev.x, ev.y - 26, "護盾格擋!", "#67e8f9");
+        spawnShieldShatter(ev.x, ev.y);
+      } else if (ev.t === "hit") {
+        AudioFX.playPlayerHit();
+        state.shakeMag = Math.max(state.shakeMag, 10);
+        spawnPopup(ev.x, ev.y - 26, "-1 HP", "#fca5a5");
+      } else if (ev.t === "ko") {
+        AudioFX.playPlayerHit();
+        state.shakeMag = Math.max(state.shakeMag, 12);
+        spawnPopup(ev.x, ev.y - 28, ev.txt || "KO!", "#f87171");
+        spawnConfettiOrSparks(ev.x, ev.y, "#f87171", 14);
+      } else if (ev.t === "sd_alarm") {
+        AudioFX.playSuddenDeathAlarm();
+        state.shakeMag = Math.max(state.shakeMag, 8);
+      } else if (ev.t === "iron_drop") {
+        AudioFX.playIronDrop();
+        state.shakeMag = Math.max(state.shakeMag, 6.5);
+        spawnDustBurst(ev.x * TSIZE + TSIZE / 2, TOP_PAD + ev.y * TSIZE + TSIZE / 2, 10);
+      } else if (ev.t === "cd_go") {
+        AudioFX.playCountdown(true);
+      } else if (ev.t === "win") {
+        const w = state.players.find((p) => p.id === ev.id2);
+        if (w) spawnConfettiOrSparks(w.x, w.y - 10, "#fde047", 28);
+        AudioFX.playVictory();
+      } else if (ev.t === "draw") {
+        AudioFX.playDraw();
+      }
+    }
+  }
+
+  function applyClientSnapshot(snap) {
+    if (!snap || !onlineCtx.active || onlineCtx.isHost) return;
+    if (snap.roundNum && snap.roundNum !== onlineCtx.lastRoundNum) return;
+    const api = getOnlineAPI();
+
+    if (snap.mapId && (snap.mapId !== state.mapId || snap.mapSeed !== onlineCtx.mapSeed)) {
+      const seeded = M.generateMapState(snap.mapId, M.createSeededRng(snap.mapSeed || 1));
+      R.invalidateCache();
+      state.mapId = snap.mapId;
+      state.mapDef = seeded.mapDef;
+      state.brickVariants = seeded.brickVariants;
+      onlineCtx.mapSeed = snap.mapSeed || 1;
+    }
+
+    if (snap.gridStr) {
+      state.grid = M.decodeGrid(snap.gridStr);
+    }
+
+    state.matchTime = typeof snap.matchTime === "number" ? snap.matchTime : state.matchTime;
+    state.suddenDeathActive = !!snap.suddenDeathActive;
+    state.maxChain = snap.maxChain || 0;
+    state.matchBricksTotal = snap.matchBricksTotal || 0;
+    state.bricksBySlot = Object.assign({ P1: 0, P2: 0, P3: 0, P4: 0, AI: 0 }, snap.bricksBySlot || {});
+    state.banner = snap.banner || null;
+
+    // Smoothly reconcile players by slot id
+    const snapPlayers = api ? api.toArray(snap.players) : (snap.players || []);
+    if (state.players.length !== snapPlayers.length) {
+      state.players = snapPlayers.map((sp) => {
+        const ch = createCharacter(sp.id, sp.label, sp.gx, sp.gy, false);
+        ch.x = sp.x;
+        ch.y = sp.y;
+        ch.targetX = sp.x;
+        ch.targetY = sp.y;
+        return ch;
+      });
+    }
+    snapPlayers.forEach((sp) => {
+      const p = state.players.find((x) => x.id === sp.id);
+      if (!p) return;
+      p.label = sp.label;
+      p.targetX = sp.x;
+      p.targetY = sp.y;
+      if (Math.hypot(p.x - sp.x, p.y - sp.y) > TSIZE * 2) {
+        p.x = sp.x;
+        p.y = sp.y;
+      }
+      p.gx = sp.gx;
+      p.gy = sp.gy;
+      p.vx = sp.vx;
+      p.vy = sp.vy;
+      p.facing = sp.facing;
+      p.lives = sp.lives;
+      p.maxBombs = sp.maxBombs;
+      p.curBombs = sp.curBombs;
+      p.power = sp.power;
+      p.speedLevel = sp.speedLevel;
+      p.canKick = !!sp.canKick;
+      p.hasShield = !!sp.hasShield;
+      p.invinc = sp.invinc || 0;
+      p.hitFlashTimer = sp.hitFlashTimer || 0;
+      p.placeSquash = sp.placeSquash || 0;
+      p.kickAnim = sp.kickAnim || 0;
+      p.dead = !!sp.dead;
+      p.deathCause = sp.deathCause || null;
+    });
+
+    const snapBombs = api ? api.toArray(snap.bombs) : (snap.bombs || []);
+    state.bombs = snapBombs.map((b) => ({
+      gx: b.gx,
+      gy: b.gy,
+      x: b.x,
+      y: b.y,
+      ownerId: b.ownerId,
+      power: b.power,
+      timer: b.timer,
+      maxTimer: b.maxTimer || BOMB_FUSE,
+      sliding: !!b.sliding,
+      slideDx: b.slideDx || 0,
+      slideDy: b.slideDy || 0,
+      seed: b.seed || 0,
+      exploded: false,
+      passThroughIds: new Set(api ? api.toArray(b.pt) : (b.pt || []))
+    }));
+
+    state.items = api ? api.toArray(snap.items) : (snap.items || []);
+    const snapExps = api ? api.toArray(snap.explosions) : (snap.explosions || []);
+    state.explosions = snapExps.map((ex) => ({
+      gx: ex.gx,
+      gy: ex.gy,
+      cells: api ? api.toArray(ex.cells) : (ex.cells || []),
+      arms: api ? api.toArray(ex.arms) : (ex.arms || []),
+      ownerId: ex.ownerId || null,
+      chainLevel: ex.chainLevel || 0,
+      elapsed: ex.elapsed || 0,
+      coreDuration: ex.coreDuration || EXPLOSION_CORE,
+      totalDuration: ex.totalDuration || EXPLOSION_TOTAL
+    }));
+    state.sdWarnings = api ? api.toArray(snap.sdWarnings) : (snap.sdWarnings || []);
+    state.fallingBlocks = api ? api.toArray(snap.fallingBlocks) : (snap.fallingBlocks || []);
+
+    const snapEvents = api ? api.toArray(snap.ev) : (snap.ev || []);
+    replayNetEvents(snapEvents);
+
+    if (
+      snap.scene === "RESULT" &&
+      (state.scene === "COUNTDOWN" || state.scene === "PLAYING")
+    ) {
+      state.scene = "RESULT";
+      state.winnerId = snap.winnerId || null;
+      state.winReason = snap.winReason || "";
+      state.resultRevealTimer = RESULT_REVEAL_DELAY;
+      clearAllDirStacks();
+      resetTouchInputs();
+      recordMatchResult();
+    } else if (snap.scene === "PLAYING" || snap.scene === "COUNTDOWN") {
+      if (state.scene !== "PAUSED") {
+        state.scene = snap.scene;
+      }
+      if (!onlineLobbyModal.classList.contains("hidden")) {
+        onlineLobbyModal.classList.add("hidden");
+      }
+      mainMenuEl.classList.add("hidden");
+      resultModalEl.classList.add("hidden");
+    }
+
+    updateTouchVisibility();
+    updateHUD();
+  }
+
+  function renderOnlineLobby(room) {
+    if (!room) return;
+    const api = getOnlineAPI();
+    const myCid = api.getClientId();
+    const host = room.hostId === myCid;
+    const maxP = room.maxPlayers || 2;
+    const playersArr = Object.values(room.players || {}).filter((p) => p && p.connected !== false);
+    const bySlot = new Map();
+    playersArr.forEach((p) => bySlot.set(p.slot, p));
+
+    lobbyRoomTypeBadge.textContent = room.roomType === "ffa" ? `大亂鬥 (${playersArr.length}/${maxP}人)` : `1v1 單挑房 (${playersArr.length}/2人)`;
+    lobbyRoomCode.textContent = room.code || api.getRoomCode() || "-----";
+
+    const slotsHtml = [];
+    for (let s = 0; s < maxP; s++) {
+      const slotId = M.SLOT_IDS[s];
+      const p = bySlot.get(s);
+      if (p) {
+        const isMe = p.clientId === myCid;
+        const isSlotHost = p.clientId === room.hostId;
+        const pills = [
+          isSlotHost ? `<span class="slot-pill is-host">房主</span>` : "",
+          isMe ? `<span class="slot-pill">你</span>` : "",
+          isSlotHost
+            ? `<span class="slot-pill is-ready">就緒</span>`
+            : p.ready
+            ? `<span class="slot-pill is-ready">已準備</span>`
+            : `<span class="slot-pill is-wait">未準備</span>`
+        ].join("");
+        slotsHtml.push(`
+          <div class="lobby-slot is-${slotId.toLowerCase()}">
+            <div class="lobby-slot-top">
+              <span class="lobby-slot-id">${slotId}</span>
+              <div class="lobby-slot-tags">${pills}</div>
+            </div>
+            <div class="lobby-slot-name">${escapeHtml(p.name || slotId)}</div>
+          </div>
+        `);
+      } else {
+        slotsHtml.push(`
+          <div class="lobby-slot is-empty is-${slotId.toLowerCase()}">
+            <div class="lobby-slot-top">
+              <span class="lobby-slot-id">${slotId}</span>
+              <span class="slot-pill is-wait">空位</span>
+            </div>
+            <div class="lobby-slot-name">等待玩家加入...</div>
+          </div>
+        `);
+      }
+    }
+    lobbyPlayersGrid.innerHTML = slotsHtml.join("");
+
+    // Map selector buttons (Host clickable, Guests read-only)
+    document.querySelectorAll("[data-lobby-map]").forEach((btn) => {
+      btn.classList.toggle("is-selected", btn.dataset.lobbyMap === room.mapId);
+      btn.disabled = !host;
+    });
+    lobbyMapLabel.textContent = host ? "對戰地圖（點擊切換）" : "對戰地圖（房主選擇中）";
+
+    const nonHostPlayers = playersArr.filter((p) => p.clientId !== room.hostId);
+    const allGuestsReady = nonHostPlayers.every((p) => !!p.ready);
+    const canStart = host && playersArr.length >= 2 && allGuestsReady;
+
+    btnOnlineStart.classList.toggle("hidden", !host);
+    btnOnlineStart.disabled = !canStart;
+    btnOnlineReady.classList.toggle("hidden", host);
+
+    if (!host) {
+      const me = room.players && room.players[myCid];
+      btnOnlineReady.textContent = me && me.ready ? "取消準備" : "點擊準備";
+      btnOnlineReady.classList.toggle("is-primary", !(me && me.ready));
+      btnOnlineReady.classList.toggle("is-amber", !!(me && me.ready));
+      lobbyHint.textContent =
+        playersArr.length < 2
+          ? "等待更多玩家加入..."
+          : me && me.ready
+          ? "已準備，等待房主開戰..."
+          : "請按「點擊準備」";
+    } else {
+      lobbyHint.textContent =
+        playersArr.length < 2
+          ? "至少 2 位玩家即可開戰（複製房號或邀請連結畀朋友）"
+          : !allGuestsReady
+          ? "等待其他玩家準備完成..."
+          : "所有玩家已就緒，可以開戰！";
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function startOnlineHostMatch(room) {
+    const api = getOnlineAPI();
+    const mapSeed = Math.floor(Math.random() * 2147483647) || 1;
+    const chosenMap = room.mapId || prefs.mapId || "classic";
+    const gen = M.generateMapState(chosenMap, M.createSeededRng(mapSeed));
+    R.invalidateCache();
+
+    onlineCtx.active = true;
+    onlineCtx.isHost = true;
+    onlineCtx.roomCode = room.code;
+    onlineCtx.localSlotId = api.getMySlotId(room) || "P1";
+    onlineCtx.mapSeed = mapSeed;
+    onlineCtx.lastRoundNum = (room.roundNum || 0) + 1;
+    onlineCtx.pendingEvents = [];
+    onlineCtx.nextEventId = 0;
+    onlineCtx.lastAppliedEventId = 0;
+    onlineCtx.lastBombSeqBySlot = { P1: 0, P2: 0, P3: 0, P4: 0 };
+    onlineCtx.remoteInputs = {};
+    onlineCtx.hostDisconnectShown = false;
+
+    state.scene = "COUNTDOWN";
+    state.mode = "online";
+    state.localSlotId = onlineCtx.localSlotId;
+    state.mapId = gen.mapDef.id;
+    state.mapDef = gen.mapDef;
+    state.grid = gen.grid;
+    state.brickVariants = gen.brickVariants;
+    state.bombs = [];
+    state.explosions = [];
+    state.items = [];
+    state.particles = [];
+    state.popups = [];
+    state.scorches = [];
+    state.sdSpiral = M.generateSuddenDeathSpiral(gen.grid);
+    state.sdIndex = 0;
+    state.sdTimer = 0;
+    state.sdWarnings = [];
+    state.fallingBlocks = [];
+    state.suddenDeathActive = false;
+    state.matchTime = MATCH_DURATION;
+    state.countdownTimer = 0.85;
+    state.countdownStage = 0;
+    state.resultRevealTimer = 0;
+    state.resultRecorded = false;
+    state.winnerId = null;
+    state.winReason = "";
+    state.bricksBySlot = { P1: 0, P2: 0, P3: 0, P4: 0, AI: 0 };
+    state.p1BricksBroken = 0;
+    state.p2BricksBroken = 0;
+    state.aiBricksBroken = 0;
+    state.matchBricksTotal = 0;
+    state.maxChain = 0;
+    state.shakeMag = 0;
+    state.banner = { text: "READY", color: "#fbbf24", timer: 0.45 };
+
+    const connected = api.getConnectedPlayers(room);
+    state.players = connected.map((rp) => {
+      const sp = M.SPAWN_LIST[rp.slot] || M.SPAWNS.p1;
+      const ch = createCharacter(rp.slotId, rp.name || rp.slotId, sp.gx, sp.gy, false);
+      ch.clientId = rp.clientId;
+      ch.facing = rp.slotId === "P1" || rp.slotId === "P3" ? "down" : "up";
+      return ch;
+    });
+
+    clearAllDirStacks();
+    resetTouchInputs();
+    lastHudSignature = "";
+    lastTs = 0;
+
+    hudModeLabel.textContent = `${state.mapDef.name} · 房號 ${room.code}`;
+    mainMenuEl.classList.add("hidden");
+    onlineLobbyModal.classList.add("hidden");
+    pauseModalEl.classList.add("hidden");
+    helpModalEl.classList.add("hidden");
+    resultModalEl.classList.add("hidden");
+
+    updateTouchVisibility();
+    updateHUD();
+    AudioFX.playCountdown(false);
+
+    const initialSnap = buildHostSnapshot();
+    onlineCtx.lastSnapSentAt = performance.now();
+    api.startMatch({ mapId: state.mapId, mapSeed, initialSnap }).catch((err) => {
+      console.warn("[BombermanOnline] startMatch failed:", err);
+    });
+  }
+
+  function startOnlineClientMatch(room) {
+    const api = getOnlineAPI();
+    onlineCtx.active = true;
+    onlineCtx.isHost = false;
+    onlineCtx.roomCode = room.code;
+    onlineCtx.localSlotId = api.getMySlotId(room);
+    onlineCtx.mapSeed = room.mapSeed || 1;
+    onlineCtx.lastRoundNum = room.roundNum || 0;
+    onlineCtx.lastAppliedEventId = 0;
+    onlineCtx.clientBombSeq = 0;
+    onlineCtx.hostDisconnectShown = false;
+
+    const gen = M.generateMapState(room.mapId || "classic", M.createSeededRng(onlineCtx.mapSeed));
+    R.invalidateCache();
+
+    state.scene = "COUNTDOWN";
+    state.mode = "online";
+    state.localSlotId = onlineCtx.localSlotId;
+    state.mapId = gen.mapDef.id;
+    state.mapDef = gen.mapDef;
+    state.grid = gen.grid;
+    state.brickVariants = gen.brickVariants;
+    state.bombs = [];
+    state.explosions = [];
+    state.items = [];
+    state.particles = [];
+    state.popups = [];
+    state.scorches = [];
+    state.sdWarnings = [];
+    state.fallingBlocks = [];
+    state.suddenDeathActive = false;
+    state.matchTime = MATCH_DURATION;
+    state.resultRevealTimer = 0;
+    state.resultRecorded = false;
+    state.winnerId = null;
+    state.winReason = "";
+    state.bricksBySlot = { P1: 0, P2: 0, P3: 0, P4: 0, AI: 0 };
+    state.matchBricksTotal = 0;
+    state.maxChain = 0;
+    state.shakeMag = 0;
+    state.banner = { text: "READY", color: "#fbbf24", timer: 0.45 };
+
+    const connected = api.getConnectedPlayers(room);
+    state.players = connected.map((rp) => {
+      const sp = M.SPAWN_LIST[rp.slot] || M.SPAWNS.p1;
+      const ch = createCharacter(rp.slotId, rp.name || rp.slotId, sp.gx, sp.gy, false);
+      ch.targetX = ch.x;
+      ch.targetY = ch.y;
+      return ch;
+    });
+
+    clearAllDirStacks();
+    resetTouchInputs();
+    lastHudSignature = "";
+    lastTs = 0;
+
+    hudModeLabel.textContent = `${state.mapDef.name} · 房號 ${room.code}`;
+    mainMenuEl.classList.add("hidden");
+    onlineLobbyModal.classList.add("hidden");
+    pauseModalEl.classList.add("hidden");
+    helpModalEl.classList.add("hidden");
+    resultModalEl.classList.add("hidden");
+
+    updateTouchVisibility();
+    updateHUD();
+    AudioFX.playCountdown(false);
+    sendLocalOnlineInput(true);
+    if (room.snap && (!room.snap.roundNum || room.snap.roundNum === onlineCtx.lastRoundNum)) {
+      applyClientSnapshot(room.snap);
+    }
+  }
+
+  function handleRoomUpdate(room) {
+    const api = getOnlineAPI();
+    if (!room) {
+      if (onlineCtx.active) {
+        onlineCtx.active = false;
+        onlineCtx.isHost = false;
+        onlineCtx.roomCode = null;
+        onlineCtx.roomData = null;
+        onlineCtx.localSlotId = null;
+        state.localSlotId = null;
+        onlineLobbyModal.classList.add("hidden");
+        showOnlineStatus("房間已關閉或已離開。", true);
+        resetToMenu();
+      }
+      return;
+    }
+
+    onlineCtx.roomData = room;
+    onlineCtx.roomCode = room.code;
+    onlineCtx.isHost = api.isHost(room);
+    onlineCtx.localSlotId = api.getMySlotId(room);
+    state.localSlotId = onlineCtx.localSlotId;
+
+    // Preview the selected map behind the waiting lobby
+    if (room.status === "lobby") {
+      onlineCtx.lastRoundNum = room.roundNum || 0;
+      if (room.mapId && room.mapId !== state.mapId) {
+        const gen = M.generateMapState(room.mapId);
+        R.invalidateCache();
+        state.mapId = gen.mapDef.id;
+        state.mapDef = gen.mapDef;
+        state.grid = gen.grid;
+        state.brickVariants = gen.brickVariants;
+      }
+      state.scene = "MENU";
+      mainMenuEl.classList.add("hidden");
+      pauseModalEl.classList.add("hidden");
+      helpModalEl.classList.add("hidden");
+      resultModalEl.classList.add("hidden");
+      onlineLobbyModal.classList.remove("hidden");
+      renderOnlineLobby(room);
+      updateTouchVisibility();
+      return;
+    }
+
+    // Host/Client match launch triggered by roundNum advancing
+    if (
+      (room.status === "countdown" || room.status === "playing") &&
+      !onlineCtx.isHost &&
+      (room.roundNum || 0) !== onlineCtx.lastRoundNum
+    ) {
+      startOnlineClientMatch(room);
+    }
+
+    // Check host disconnect during active online match for clients
+    if (
+      !onlineCtx.isHost &&
+      (state.scene === "COUNTDOWN" || state.scene === "PLAYING") &&
+      room.players &&
+      room.players[room.hostId] &&
+      room.players[room.hostId].connected === false &&
+      !onlineCtx.hostDisconnectShown
+    ) {
+      onlineCtx.hostDisconnectShown = true;
+      state.scene = "RESULT";
+      state.winnerId = null;
+      resultTitleEl.textContent = "房主已斷線";
+      resultTitleEl.className = "result-title is-draw";
+      resultSubEl.textContent = "連線中斷，對戰已結束。";
+      resultStatsEl.innerHTML = "";
+      resultWaitHint.classList.add("hidden");
+      btnRematch.classList.add("hidden");
+      btnResultLobby.classList.add("hidden");
+      btnResultLeaveRoom.classList.remove("hidden");
+      btnResultMenu.classList.add("hidden");
+      resultModalEl.classList.remove("hidden");
+    }
+
+    // Mark disconnected players out during Host simulation so match always resolves
+    if (onlineCtx.isHost && state.scene === "PLAYING" && room.players) {
+      state.players.forEach((p) => {
+        if (p.dead || !p.clientId) return;
+        const rp = room.players[p.clientId];
+        if (!rp || rp.connected === false) {
+          p.lives = 0;
+          p.hasShield = false;
+          p.dead = true;
+          p.deathCause = "disconnect";
+          spawnPopup(p.x, p.y - 26, "離線", "#94a3b8");
+          pushNetEvent({ t: "ko", x: p.x, y: p.y, txt: "離線" });
+        }
+      });
+    }
+
+    if (onlineLobbyModal && !onlineLobbyModal.classList.contains("hidden")) {
+      renderOnlineLobby(room);
+    }
+  }
+
+  async function leaveOnlineRoom() {
+    const api = getOnlineAPI();
+    onlineCtx.active = false;
+    onlineCtx.isHost = false;
+    onlineCtx.roomCode = null;
+    onlineCtx.roomData = null;
+    onlineCtx.localSlotId = null;
+    state.localSlotId = null;
+    onlineLobbyModal.classList.add("hidden");
+    if (api) {
+      await api.leaveRoom();
+    }
+    resetToMenu();
+  }
+
+  function bindOnlineModule() {
+    const api = getOnlineAPI();
+    if (!api) return;
+    if (inputOnlineName && !inputOnlineName.value) {
+      inputOnlineName.value = api.getSavedNickname();
+    }
+    api.onRoomChange(handleRoomUpdate);
+    api.onInputsChange((inputs) => {
+      onlineCtx.remoteInputs = inputs || {};
+    });
+    api.onSnapChange(applyClientSnapshot);
+    api.onError((errObj) => {
+      showOnlineStatus(errObj.message || "連線發生錯誤", false);
+    });
+    checkUrlRoomParam();
+  }
+
+  function checkUrlRoomParam() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const roomParam = params.get("room");
+      if (roomParam) {
+        const api = getOnlineAPI();
+        const cleaned = api ? api.sanitizeRoomCode(roomParam) : String(roomParam).toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+        if (cleaned) {
+          prefs.mode = "online";
+          if (inputRoomCode) inputRoomCode.value = cleaned;
+          syncMenuSelections();
+          showOnlineStatus(`已自動填入房號 ${cleaned}，輸入暱稱後即可加入。`, true);
+        }
+      }
+    } catch (_) {}
   }
 
   // UI Event Bindings
@@ -1870,16 +3107,30 @@
       prefs.mode = btn.dataset.mode;
       saveJSON(PREFS_KEY, prefs);
       AudioFX.playUiClick();
+      showOnlineStatus("");
       syncMenuSelections();
+      blurActiveElement();
     });
   });
 
   document.querySelectorAll("[data-diff]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      if (prefs.mode !== "ai") return;
       prefs.difficulty = btn.dataset.diff;
       saveJSON(PREFS_KEY, prefs);
       AudioFX.playUiClick();
       syncMenuSelections();
+      blurActiveElement();
+    });
+  });
+
+  document.querySelectorAll("[data-room-type]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      prefs.roomType = btn.dataset.roomType === "ffa" ? "ffa" : "1v1";
+      saveJSON(PREFS_KEY, prefs);
+      AudioFX.playUiClick();
+      syncMenuSelections();
+      blurActiveElement();
     });
   });
 
@@ -1894,8 +3145,152 @@
       state.grid = gen.grid;
       state.brickVariants = gen.brickVariants;
       syncMenuSelections();
+      blurActiveElement();
     });
   });
+
+  if (btnCreateRoom) {
+    btnCreateRoom.addEventListener("click", async () => {
+      const api = getOnlineAPI();
+      if (!api || !api.isAvailable()) {
+        showOnlineStatus("Firebase 尚未載入或無法連線，請檢查網絡。", false);
+        return;
+      }
+      btnCreateRoom.disabled = true;
+      showOnlineStatus("建立房間中...", true);
+      AudioFX.unlock();
+      try {
+        const room = await api.createRoom({
+          nickname: inputOnlineName ? inputOnlineName.value : "",
+          roomType: prefs.roomType,
+          mapId: prefs.mapId
+        });
+        onlineCtx.active = true;
+        onlineCtx.roomCode = room.code;
+        onlineCtx.roomData = room;
+        onlineCtx.isHost = true;
+        onlineCtx.localSlotId = "P1";
+        showOnlineStatus("");
+        mainMenuEl.classList.add("hidden");
+        onlineLobbyModal.classList.remove("hidden");
+        renderOnlineLobby(room);
+      } catch (err) {
+        showOnlineStatus(err?.message || "建立房間失敗", false);
+      } finally {
+        btnCreateRoom.disabled = false;
+        blurActiveElement();
+      }
+    });
+  }
+
+  if (btnJoinRoom) {
+    btnJoinRoom.addEventListener("click", async () => {
+      const api = getOnlineAPI();
+      if (!api || !api.isAvailable()) {
+        showOnlineStatus("Firebase 尚未載入或無法連線，請檢查網絡。", false);
+        return;
+      }
+      btnJoinRoom.disabled = true;
+      showOnlineStatus("加入房間中...", true);
+      AudioFX.unlock();
+      try {
+        const code = inputRoomCode ? inputRoomCode.value : "";
+        const room = await api.joinRoom({
+          roomCode: code,
+          nickname: inputOnlineName ? inputOnlineName.value : ""
+        });
+        onlineCtx.active = true;
+        onlineCtx.roomCode = room.code;
+        onlineCtx.roomData = room;
+        onlineCtx.isHost = api.isHost(room);
+        onlineCtx.localSlotId = api.getMySlotId(room);
+        showOnlineStatus("");
+        mainMenuEl.classList.add("hidden");
+        onlineLobbyModal.classList.remove("hidden");
+        renderOnlineLobby(room);
+      } catch (err) {
+        showOnlineStatus(err?.message || "加入房間失敗", false);
+      } finally {
+        btnJoinRoom.disabled = false;
+        blurActiveElement();
+      }
+    });
+  }
+
+  if (inputRoomCode) {
+    inputRoomCode.addEventListener("input", () => {
+      inputRoomCode.value = inputRoomCode.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    });
+    inputRoomCode.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && btnJoinRoom) btnJoinRoom.click();
+    });
+  }
+
+  if (btnCopyCode) {
+    btnCopyCode.addEventListener("click", () => {
+      const code = onlineCtx.roomCode || "";
+      if (code) copyText(code, `已複製房號：${code}`);
+      blurActiveElement();
+    });
+  }
+
+  if (btnCopyLink) {
+    btnCopyLink.addEventListener("click", () => {
+      const code = onlineCtx.roomCode || "";
+      if (code) {
+        const base = window.location.href.split("?")[0].split("#")[0];
+        copyText(`${base}?room=${code}`, "已複製邀請連結");
+      }
+      blurActiveElement();
+    });
+  }
+
+  document.querySelectorAll("[data-lobby-map]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const api = getOnlineAPI();
+      if (!api || !onlineCtx.isHost) return;
+      AudioFX.playUiClick();
+      api.setMap(btn.dataset.lobbyMap);
+      blurActiveElement();
+    });
+  });
+
+  if (btnOnlineStart) {
+    btnOnlineStart.addEventListener("click", () => {
+      if (!onlineCtx.isHost || !onlineCtx.roomData) return;
+      AudioFX.unlock();
+      AudioFX.playUiClick();
+      startOnlineHostMatch(onlineCtx.roomData);
+      blurActiveElement();
+    });
+  }
+
+  if (btnOnlineReady) {
+    btnOnlineReady.addEventListener("click", () => {
+      const api = getOnlineAPI();
+      if (!api || !onlineCtx.roomData) return;
+      const me = api.getMyPlayer(onlineCtx.roomData);
+      AudioFX.unlock();
+      AudioFX.playUiClick();
+      api.setReady(!(me && me.ready));
+      blurActiveElement();
+    });
+  }
+
+  if (btnLeaveRoom) btnLeaveRoom.addEventListener("click", leaveOnlineRoom);
+  if (btnPauseLeaveRoom) btnPauseLeaveRoom.addEventListener("click", leaveOnlineRoom);
+  if (btnResultLeaveRoom) btnResultLeaveRoom.addEventListener("click", leaveOnlineRoom);
+
+  if (btnResultLobby) {
+    btnResultLobby.addEventListener("click", () => {
+      const api = getOnlineAPI();
+      if (api && onlineCtx.isHost) {
+        AudioFX.playUiClick();
+        api.returnToLobby();
+      }
+      blurActiveElement();
+    });
+  }
 
   document.getElementById("btn-start").addEventListener("click", startMatch);
   document.getElementById("btn-help-menu").addEventListener("click", openHelp);
@@ -1903,14 +3298,26 @@
   document.getElementById("btn-help-pause").addEventListener("click", () => {
     helpReturnScene = "PAUSED";
     helpModalEl.classList.remove("hidden");
+    blurActiveElement();
   });
 
-  btnPause.addEventListener("click", togglePause);
+  btnPause.addEventListener("click", () => {
+    togglePause();
+    blurActiveElement();
+  });
   document.getElementById("btn-resume").addEventListener("click", togglePause);
   document.getElementById("btn-pause-restart").addEventListener("click", startMatch);
   document.getElementById("btn-pause-menu").addEventListener("click", resetToMenu);
 
-  document.getElementById("btn-rematch").addEventListener("click", startMatch);
+  document.getElementById("btn-rematch").addEventListener("click", () => {
+    if (state.mode === "online") {
+      if (onlineCtx.isHost && onlineCtx.roomData) {
+        startOnlineHostMatch(onlineCtx.roomData);
+      }
+      return;
+    }
+    startMatch();
+  });
   document.getElementById("btn-result-menu").addEventListener("click", resetToMenu);
 
   [btnAudioHud, btnAudioMenu].forEach((btn) => {
@@ -1918,6 +3325,7 @@
     btn.addEventListener("click", () => {
       AudioFX.toggleMute();
       updateAudioButtons();
+      blurActiveElement();
     });
   });
 
@@ -1928,6 +3336,7 @@
     saveJSON(PREFS_KEY, prefs);
     AudioFX.playUiClick();
     updateTouchVisibility();
+    blurActiveElement();
   });
 
   window.addEventListener("resize", resizeCanvas);
@@ -1942,16 +3351,54 @@
     const dt = Math.min(Math.max((ts - lastTs) / 1000, 0), 0.05);
     lastTs = ts;
 
-    if (state.scene === "COUNTDOWN") {
+    const isOnlineClient = state.mode === "online" && !onlineCtx.isHost;
+
+    if (isOnlineClient) {
+      if (state.scene === "COUNTDOWN" || state.scene === "PLAYING") {
+        // Send local input & smoothly interpolate remote player positions
+        sendLocalOnlineInput(false);
+        const lerpAlpha = Math.min(1, dt * 20);
+        for (let i = 0; i < state.players.length; i++) {
+          const p = state.players[i];
+          if (typeof p.targetX === "number" && typeof p.targetY === "number") {
+            p.x += (p.targetX - p.x) * lerpAlpha;
+            p.y += (p.targetY - p.y) * lerpAlpha;
+          }
+          if (!p.dead && Math.hypot(p.vx, p.vy) > 0.05) {
+            p.walkPhase += dt * (11 + p.speedLevel * 1.6);
+          }
+        }
+        updateParticlesAndEffects(dt);
+        updateHUD();
+      } else if (state.scene === "RESULT") {
+        updateExplosionsVisualOnly(dt);
+        updateParticlesAndEffects(dt);
+        if (state.resultRevealTimer > 0) {
+          state.resultRevealTimer -= dt;
+          if (state.resultRevealTimer <= 0) showResultModal();
+        }
+      } else if (state.scene === "MENU") {
+        state.animTime += dt;
+      }
+    } else if (state.scene === "COUNTDOWN") {
       state.countdownTimer -= dt;
       updateParticlesAndEffects(dt);
       if (state.countdownStage === 0 && state.countdownTimer <= 0.36) {
         state.countdownStage = 1;
         state.banner = { text: "BLAST!", color: "#f97316", timer: 0.42 };
         AudioFX.playCountdown(true);
+        pushNetEvent({ t: "cd_go" });
+        maybePublishSnapshot(true);
       }
       if (state.countdownTimer <= 0) {
         state.scene = "PLAYING";
+        if (state.mode === "online" && onlineCtx.isHost) {
+          const api = getOnlineAPI();
+          if (api) api.setRoomStatus("playing");
+          maybePublishSnapshot(true);
+        }
+      } else if (state.mode === "online" && onlineCtx.isHost) {
+        maybePublishSnapshot(false);
       }
       updateHUD();
     } else if (state.scene === "PLAYING") {
@@ -1963,7 +3410,10 @@
       updateSuddenDeath(dt);
       updateParticlesAndEffects(dt);
       updateHUD();
-      checkMatchEnd();
+      const ended = checkMatchEnd();
+      if (state.mode === "online" && onlineCtx.isHost) {
+        maybePublishSnapshot(ended);
+      }
     } else if (state.scene === "RESULT") {
       // Strictly frozen gameplay logic! Visual polish only:
       updateExplosionsVisualOnly(dt);
@@ -1982,9 +3432,17 @@
     requestAnimationFrame(tick);
   }
 
+  // Listen for Firebase ESM module initialization
+  if (window.BombermanOnline) {
+    bindOnlineModule();
+  } else {
+    window.addEventListener("bomberman-online-ready", bindOnlineModule, { once: true });
+  }
+
   // Boot
   updateAudioButtons();
   resetToMenu();
+  checkUrlRoomParam();
   resizeCanvas();
   requestAnimationFrame(tick);
 })();

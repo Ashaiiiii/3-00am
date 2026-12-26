@@ -30,10 +30,15 @@
 
   const SPAWNS = Object.freeze({
     p1: { gx: 1, gy: 1 },
-    p2: { gx: COLS - 2, gy: ROWS - 2 }
+    p2: { gx: COLS - 2, gy: ROWS - 2 },
+    p3: { gx: COLS - 2, gy: 1 },
+    p4: { gx: 1, gy: ROWS - 2 }
   });
 
-  // L-shaped safe pockets around both spawns so players are never boxed in
+  const SPAWN_LIST = Object.freeze([SPAWNS.p1, SPAWNS.p2, SPAWNS.p3, SPAWNS.p4]);
+  const SLOT_IDS = Object.freeze(["P1", "P2", "P3", "P4"]);
+
+  // L-shaped safe pockets around all 4 corner spawns so players are never boxed in
   function isSpawnPocket(x, y) {
     const p1Pocket =
       (x === 1 && y === 1) || (x === 2 && y === 1) || (x === 1 && y === 2);
@@ -41,7 +46,15 @@
       (x === COLS - 2 && y === ROWS - 2) ||
       (x === COLS - 3 && y === ROWS - 2) ||
       (x === COLS - 2 && y === ROWS - 3);
-    return p1Pocket || p2Pocket;
+    const p3Pocket =
+      (x === COLS - 2 && y === 1) ||
+      (x === COLS - 3 && y === 1) ||
+      (x === COLS - 2 && y === 2);
+    const p4Pocket =
+      (x === 1 && y === ROWS - 2) ||
+      (x === 2 && y === ROWS - 2) ||
+      (x === 1 && y === ROWS - 3);
+    return p1Pocket || p2Pocket || p3Pocket || p4Pocket;
   }
 
   function isPerimeter(x, y) {
@@ -244,16 +257,54 @@
       brickVariants.push(vRow);
     }
 
-    // Double-check both spawn pockets are clean
+    // Double-check all 4 spawn pockets are clean
     [
       [1, 1], [2, 1], [1, 2],
-      [COLS - 2, ROWS - 2], [COLS - 3, ROWS - 2], [COLS - 2, ROWS - 3]
+      [COLS - 2, ROWS - 2], [COLS - 3, ROWS - 2], [COLS - 2, ROWS - 3],
+      [COLS - 2, 1], [COLS - 3, 1], [COLS - 2, 2],
+      [1, ROWS - 2], [2, ROWS - 2], [1, ROWS - 3]
     ].forEach(([sx, sy]) => {
       grid[sy][sx] = TILE.EMPTY;
     });
 
-    // Guarantee at least 1 brick adjacent to spawn pockets isn't blocking? Already clear.
     return { mapDef, grid, brickVariants };
+  }
+
+  // Mulberry32 deterministic PRNG so Host & Clients share identical brickVariants from mapSeed
+  function createSeededRng(seed) {
+    let t = (Number(seed) || 1) >>> 0;
+    return function () {
+      t += 0x6d2b79f5;
+      let r = Math.imul(t ^ (t >>> 15), 1 | t);
+      r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+      return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Compact 195-char string encoding for Firebase Realtime Database sync
+  function encodeGrid(grid) {
+    let out = "";
+    for (let y = 0; y < ROWS; y++) {
+      const row = grid[y] || [];
+      for (let x = 0; x < COLS; x++) {
+        out += String(row[x] || 0);
+      }
+    }
+    return out;
+  }
+
+  function decodeGrid(str) {
+    const grid = [];
+    const s = String(str || "");
+    for (let y = 0; y < ROWS; y++) {
+      const row = [];
+      for (let x = 0; x < COLS; x++) {
+        const ch = s.charCodeAt(y * COLS + x);
+        row.push(ch >= 48 && ch <= 51 ? ch - 48 : 0);
+      }
+      grid.push(row);
+    }
+    return grid;
   }
 
   /**
@@ -309,10 +360,15 @@
     TILE,
     ITEM_TYPES,
     SPAWNS,
+    SPAWN_LIST,
+    SLOT_IDS,
     MAPS,
     isSpawnPocket,
     getMapById,
     generateMapState,
+    createSeededRng,
+    encodeGrid,
+    decodeGrid,
     generateSuddenDeathSpiral
   };
 })();
