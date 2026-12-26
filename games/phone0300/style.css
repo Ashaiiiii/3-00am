@@ -1139,8 +1139,8 @@ body.theme-day .screen-home {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 10px 11px;
   border-radius: 14px;
   background: var(--accent-soft);
   border: 1px solid var(--border-strong);
@@ -1151,9 +1151,15 @@ body.theme-day .screen-home {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 11.5px;
+  font-size: 11px;
+  line-height: 1.4;
   color: var(--text-primary);
   min-width: 0;
+}
+
+#home-action-label {
+  line-height: 1.4;
+  text-wrap: balance;
 }
 
 .action-banner-dot {
@@ -1555,12 +1561,18 @@ body.theme-day .screen-home {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--text-primary);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .contact-time {
   font-size: 10.5px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .contact-preview {
@@ -1948,14 +1960,22 @@ body.theme-day .screen-home {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 14px 14px 12px;
   border-bottom: 1px solid var(--border);
+}
+
+.lightbox-title-wrap {
+  min-width: 0;
 }
 
 .lightbox-title {
   font-family: var(--font-mono);
   font-size: 12.5px;
   color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .lightbox-meta {
@@ -3203,6 +3223,10 @@ body.theme-day .screen-home {
     padding-bottom: calc(28px + env(safe-area-inset-bottom));
   }
 
+  .lightbox-header {
+    padding-top: calc(14px + env(safe-area-inset-top));
+  }
+
   .lightbox-footer {
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
   }
@@ -3219,7 +3243,7 @@ body.theme-day .screen-home {
     height: 42px;
   }
 
-  /* 頂部抽屜觸發鈕 */
+  /* 頂部抽屜觸發鈕（暗黑動態島膠囊） */
   .sys-drawer-toggle {
     position: fixed;
     top: calc(8px + env(safe-area-inset-top));
@@ -3230,10 +3254,10 @@ body.theme-day .screen-home {
     align-items: center;
     gap: 5px;
     height: 24px;
-    padding: 0 9px;
+    padding: 0 10px;
     border-radius: 999px;
     background: rgba(12, 14, 20, 0.88);
-    border: 1px solid rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.18);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     font-family: var(--font-mono);
@@ -3241,6 +3265,32 @@ body.theme-day .screen-home {
     letter-spacing: 0.08em;
     color: #d0d7e3;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    transition: transform 0.14s ease, opacity 0.2s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .sys-drawer-toggle:active {
+    transform: translateX(-50%) scale(0.95);
+  }
+
+  .drawer-gear-icon {
+    display: block;
+    flex-shrink: 0;
+    opacity: 0.82;
+  }
+
+  @keyframes pillHintGlow {
+    0%, 100% {
+      border-color: rgba(255, 255, 255, 0.18);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+    45%, 60% {
+      border-color: rgba(255, 255, 255, 0.48);
+      box-shadow: 0 0 14px rgba(255, 255, 255, 0.22), 0 4px 12px rgba(0, 0, 0, 0.45);
+    }
+  }
+
+  .sys-drawer-toggle.is-first-hint {
+    animation: pillHintGlow 2s ease-in-out 1;
   }
 
   .drawer-caret {
@@ -4316,7 +4366,8 @@ body.theme-day .screen-home {
 body.intro-wake-active .sys-drawer-toggle,
 body.incoming-call-active .sys-drawer-toggle,
 body.archive-modal-active .sys-drawer-toggle,
-body.cloud-modal-active .sys-drawer-toggle {
+body.cloud-modal-active .sys-drawer-toggle,
+body.lightbox-active .sys-drawer-toggle {
   opacity: 0;
   pointer-events: none;
 }
@@ -5203,7 +5254,8 @@ body.tier-pollution::after {
   body:has(#status-bar:not(.hidden)) .hub-back-btn,
   body.incoming-call-active .hub-back-btn,
   body.archive-modal-active .hub-back-btn,
-  body.cloud-modal-active .hub-back-btn {
+  body.cloud-modal-active .hub-back-btn,
+  body.lightbox-active .hub-back-btn {
     opacity: 0;
     pointer-events: none;
   }

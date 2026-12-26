@@ -194,11 +194,11 @@ window.STORY_DATA = {
       id: "lin_zhixia",
       name: "林知夏",
       avatarChar: "夏",
-      role: "情感線重要對象",
+      role: "公司鄰組 · 常一起買咖啡",
       surfaceTrait: "溫柔體貼、細心記住你的生活習慣",
       deepTrait: "內心缺乏安全感，高佔有欲，察覺隱瞞時會出現控制欲或冷暴力",
       speechStyle: "溫和、常用省略號與關心問句，深夜偶爾情緒外露",
-      profileBio: "總是記得你喝咖啡的習慣與行程細節，對你的情緒變化極度敏銳。平時溫和柔軟，但一旦感覺被刻意隱瞞，語氣就會變得異常安靜。",
+      profileBio: "總記得我喝咖啡不加糖的習慣，連我加班沒吃飯都看得出來。平常說話溫溫柔柔的，但察覺我瞞她事情時會突然安靜下來。",
       initialStats: { affection: 62, trust: 48, possessiveness: 65, suspicion: 15, anomalyAwareness: 5 },
       anchorOverrides: {
         day5: {
@@ -215,11 +215,11 @@ window.STORY_DATA = {
       id: "zhou_yuan",
       name: "周予安",
       avatarChar: "安",
-      role: "多年死黨／好友",
+      role: "大學死黨",
       surfaceTrait: "嘴賤、務實、理性派，常吐槽你想太多",
       deepTrait: "極度重義氣，但私下隱瞞了一筆財務壓力；成為異常錨點時理性崩潰反差最強",
       speechStyle: "短句、口語化、常用語助詞與反問",
-      profileBio: "認識十幾年的老友，總是把最沉重的話用開玩笑的語氣說出口。雖然平常滿嘴吐槽，但真出事時從不掉鏈子。",
+      profileBio: "認識十幾年的死黨，平常嘴最賤、最愛吐槽我想太多，但真遇到麻煩時從來沒掉過鏈子。最近好像手頭有點緊，問他都笑著帶過去。",
       initialStats: { affection: 60, trust: 50, possessiveness: 20, suspicion: 10, anomalyAwareness: 5 },
       anchorOverrides: {
         day5: {
@@ -236,11 +236,11 @@ window.STORY_DATA = {
       id: "xu_jiayan",
       name: "許嘉言",
       avatarChar: "言",
-      role: "職場前輩／合夥人",
+      role: "技術部前輩",
       surfaceTrait: "冷淡克制、公事公辦、重視效率與邊界感",
       deepTrait: "極度忠誠且敏銳，暗中掌握城市通訊異常與三年前 1209 舊檔；與宋清霧有過節",
       speechStyle: "簡潔、邏輯清晰、多用句號，極少使用表情符號",
-      profileBio: "作風冷峻、公私分明的前輩，對數據與異常紀錄有著近乎偏執的敏感度。三年前曾接觸過被封存的北區檔案。",
+      profileBio: "做事公私分明的前輩，回訊息一向簡短直接，對數據和系統異常紀錄特別敏感。聽說三年前在北區專案看過一批後來被封存的舊檔案。",
       initialStats: { affection: 42, trust: 45, possessiveness: 15, suspicion: 25, anomalyAwareness: 15 },
       anchorOverrides: {
         day5: {
@@ -256,11 +256,11 @@ window.STORY_DATA = {
       id: "sister_nian",
       name: "阿念",
       avatarChar: "念",
-      role: "親妹妹（直系親人）",
+      role: "親妹 · 住舊家附近",
       surfaceTrait: "古靈精怪、愛撒嬌但其實很細心，常跟哥哥要宵夜或報備近況",
       deepTrait: "與主角共享外人絕不知情的童年私密記憶（舊家陽台鐵盒裡的玻璃彈珠與手腕疤痕），是驗證對方身份的核心試金石",
       speechStyle: "輕快自然、偶爾帶點吐槽哥哥的語氣，焦急時會連發短句",
-      profileBio: "你的親妹妹，目前在市區念大學兼職。小時候你們在舊家陽台花盆下埋過一個生鏽的鐵皮糖果盒，裡面裝著一顆缺角的藍色彈珠，這件事連爸媽都不知道。",
+      profileBio: "在市區念大學兼職的親妹妹，平常嘴上愛吐槽我其實最愛操心。小時候我跟她在舊家陽台花盆底埋過生鏽的鐵皮糖果盒，裡面放著一顆缺角的藍色彈珠，連爸媽都不知道。",
       initialStats: { affection: 78, trust: 52, possessiveness: 30, suspicion: 5, anomalyAwareness: 5 },
       anchorOverrides: {
         day5: {
@@ -277,11 +277,11 @@ window.STORY_DATA = {
       id: "dr_gu",
       name: "顧沉",
       avatarChar: "顧",
-      role: "聖安醫院主治醫生",
+      role: "聖安醫院急診醫生",
       surfaceTrait: "溫和理性、說話條理分明，習慣從臨床睡眠與壓力角度分析問題",
       deepTrait: "表面常懷疑主角因壓力過大產生幻覺而動搖玩家，實則私下背負 2023/12/09 聖安醫院急診封存紀錄的愧疚，掌握死亡證明編號與事故點資料",
       speechStyle: "克制、專業、語氣平穩，被觸及三年前紀錄時會出現明顯停頓",
-      profileBio: "聖安醫院內科與睡眠門診醫生，先前因失眠求診而認識。平時態度溫和理性，但對 2023 年 12 月 9 日深夜聖安醫院的急診封存紀錄諱莫如深。",
+      profileBio: "之前失眠去聖安醫院看診認識的醫生，平時態度溫和有條理。但只要話題沾到 2023 年 12 月 9 日深夜醫院的舊事，他都會明顯停頓一下。",
       initialStats: { affection: 40, trust: 42, possessiveness: 10, suspicion: 30, anomalyAwareness: 12 },
       anchorOverrides: {
         day5: {
@@ -297,11 +297,11 @@ window.STORY_DATA = {
       id: "reporter_song",
       name: "宋清霧",
       avatarChar: "宋",
-      role: "獨立調查記者",
+      role: "認識的都市線記者",
       surfaceTrait: "犀利有魅力、消息靈通、擅長從新聞與商業權力縫隙裡挖出真相",
       deepTrait: "野心極大且不擇手段：低信任度下可能把主角的截圖賣上熱搜當誘餌；高信任度下則是曝光 1209 陰謀的最強拍檔",
       speechStyle: "乾脆俐落、帶點試探與玩味，掌握猛料時語氣極具壓迫感",
-      profileBio: "前主流報社深度記者，三年前因追查「1209 靜默事故」與北區舊檔案被迫離職，轉為獨立調查記者。與許嘉言之間似乎存在未解的舊怨。",
+      profileBio: "以前在大報社跑深度報導，三年前追查 1209 事故後離職當獨立記者。消息很靈通、講話直接帶刺，跟許嘉言之間好像有點沒解開的舊心結。",
       initialStats: { affection: 45, trust: 38, possessiveness: 15, suspicion: 35, anomalyAwareness: 18 },
       anchorOverrides: {
         day5: {
@@ -1825,8 +1825,8 @@ window.STORY_DATA = {
       category: "normal",
       scene: "childhood_photo",
       dateStamp: "舊家陽台回憶",
-      caption: "泛黃的童年合照。你和妹妹阿念站在舊家陽台花盆旁笑得很開心，那時候誰也沒想過長大後會遇到這些事。",
-      unstableCaption: "泛黃的童年合照——但照片邊緣浮現微弱雜訊，站在阿念身旁的你的輪廓似乎比昨天更模糊了一些。",
+      caption: "泛黃的童年合照。你和妹妹阿念站在舊家陽台花盆旁笑得很開心。照片背面留著小時候用鉛筆寫的歪斜字跡：『陽台花盆底生鏽鐵皮糖果盒＝缺角藍色彈珠＋秘密基地』——那天為了藏盒子還摔破左手腕留了道疤，一直沒敢告訴媽。",
+      unstableCaption: "泛黃的童年合照——照片邊緣浮現微弱雜訊，站在阿念身旁的你的輪廓比昨天更模糊了一些；背面寫著『陽台花盆底鐵皮糖果盒＝缺角藍色彈珠』與摔破左手腕那道疤的鉛筆字也淡得快看不清了。",
       inspectClue: "花盆底下正是你和阿念小時候藏著生鏽糖果鐵盒與缺角藍色彈珠的位置。"
     }
   },
@@ -3168,6 +3168,45 @@ window.STORY_DATA = {
   /* ========================================================================
      十五、夜間單一行動配額（Opportunity Cost：Day 3 晚與 Day 4 晚各 1 次重大抉擇）
      ======================================================================== */
+  day4InvitesByNpc: {
+    lin_zhixia: {
+      invite: "「你這兩天黑眼圈好像越來越重了……今天下午如果不忙，要不要一起去巷口走走、喝杯熱的？」",
+      checkinLabel: "「先跟林知夏報個平安，請她別太擔心。」",
+      checkinPlayer: "「我這邊還好，只是這幾天事情多了一點。先跟你報個平安，下午有空再約。」",
+      checkinReply: "「……好，聽到你語氣平穩我就稍微安心一點了。別自己硬撐，想找人說話的時候隨時敲我。」"
+    },
+    sister_nian: {
+      invite: "「哥！我下午剛好沒課，要不要順路碰個面吃點熱的？順便看看你這幾天有沒有好好吃飯！」",
+      checkinLabel: "「先跟阿念報個平安，晚上再看時間。」",
+      checkinPlayer: "「哥沒事，只是案子比較緊，先跟你報個平安，晚點再看能不能碰面。」",
+      checkinReply: "「好喔，知道你平安我就放心啦！記得準時吃飯，不要只喝黑咖啡喔！」"
+    },
+    zhou_yuan: {
+      invite: "「喂，下午要不要溜出來吃頓好的透透氣？看你這兩天悶得要命，出來讓我吐槽兩句也好啊。」",
+      checkinLabel: "「先回周予安一聲沒事，下午再約。」",
+      checkinPlayer: "「我人好好的啦，先跟你報個平安，下午忙完再看要不要碰面。」",
+      checkinReply: "「行吧，聽你講話還算正常我就放心了。有事直接一通電話叫我，別跟我客氣。」"
+    },
+    xu_jiayan: {
+      invite: "「下午我整理完手邊紀錄會有半小時空檔。如果你方便，找個安靜的地方把這幾天的異常時間線核對一下。」",
+      checkinLabel: "「先跟許嘉言回報目前狀況穩定，稍後再確認時間。」",
+      checkinPlayer: "「我這邊目前一切正常，先跟你同步一下狀況，下午排開時間再碰面核對。」",
+      checkinReply: "「收到。保持冷靜並留存原始紀錄，確定方便見面的時間直接傳定位給我。」"
+    },
+    dr_gu: {
+      invite: "「下午門診中間有二十分鐘空檔。你最近的睡眠與精神壓力偏高，方便的話過來聊聊。」",
+      checkinLabel: "「先跟顧沉簡短報個平安，表示目前情緒平穩。」",
+      checkinPlayer: "「顧醫生，謝謝關心，我現在狀態還算平穩。下午如果時間允許我再過去。」",
+      checkinReply: "「了解。注意規律作息，避免過度熬夜與反覆自我暗示。有需要隨時聯繫。」"
+    },
+    reporter_song: {
+      invite: "「下午有空碰個面嗎？我手邊剛拼出幾條跟 1209 有關的新線頭，電話裡不方便細講。」",
+      checkinLabel: "「先跟宋清霧知會一聲平安，晚點再確認碰面細節。」",
+      checkinPlayer: "「我這邊暫時沒出狀況，先跟你打聲招呼，下午確認好時間再約地點。」",
+      checkinReply: "「行，人沒事就好。記得別在公開網路傳敏感截圖，確定要碰面再敲我。」"
+    }
+  },
+
   nightActionQuota: {
     day3: {
       title: "Day 3 晚間行動配額（今晚僅餘 1 次外出時間）",
@@ -3222,7 +3261,7 @@ window.STORY_DATA = {
         id: "night_d4_bond",
         label: "C. 維繫現實情感錨點：回舊家陪妹妹阿念喝熱湯確認童年舊物",
         npcId: "sister_nian",
-        summary: "舊家客廳的燈光溫暖明亮，阿念拉著你確認了陽台花盆下的生鏽鐵盒。熱湯的蒸氣與她踏實清脆的笑聲慢慢散開，盤踞在耳後整天的 03:00 低頻嗡鳴終於漸漸平息。",
+        summary: "舊家客廳的燈光溫暖明亮，阿念拉著你走到陽台，一起打開花盆下那個生鏽的鐵皮糖果盒——裡面那顆缺角的藍色彈珠還安安靜靜躺在原位，你左手腕當年藏盒子摔出的那道淺疤也依舊清晰。熱湯的蒸氣與她踏實清脆的笑聲慢慢散開，盤踞在耳後整天的 03:00 低頻嗡鳴終於漸漸平息。",
         npcReply: "「哥，你今晚能回家喝湯真的太好了！剛才我還怕你一直忙到不見人影呢。記住喔，不管外面多亂，家裡永遠留著燈等你。」",
         effects: { npc: "sister_nian", affection: 18, trust: 22, timelineStability: 10, anomalyLevel: -20, realityAnchorShield: 1 }
       }
@@ -3308,15 +3347,42 @@ window.STORY_DATA = {
         promptMessage: "「明天下午公司有份外勤急件本來輪到你送，別自己去——找藉口推給周予安代跑。那個路口明天下午會出小意外，別讓自己受傷。」",
         obeyOption: {
           label: "【聽從指令】找藉口請周予安代跑外勤",
-          resultSummary: "你避開了下午的傾盆驟雨與路口混亂，但周予安代跑時滑倒扭傷腳踝，對你頗有怨言。",
-          contactReply: "「很好，至少你沒受傷。至於周予安……只是輕微扭傷，活過 12 月 9 日比什麼都重要。」",
-          effects: { trustContact: 10, timelineShift: "T1", timelineStability: -8, npc: "zhou_yuan", trust: -12, affection: -8 }
+          resultSummary: "你決定明天下午找藉口將外勤急件轉交周予安代跑。",
+          contactReply: "「好，明天找藉口推給他就行。放心，他最多只是輕微扭傷，活過 12 月 9 日比什麼都重要。」",
+          effects: { trustContact: 10 },
+          nextDayFallout: {
+            targetDay: 3,
+            time: "15:45",
+            npcId: "zhou_yuan",
+            npcMessage: "「靠，今天下午幫你代跑那份外勤急件，走到那個路口突然下起傾盆驟雨，地上積水害我滑倒扭傷腳踝……剛在聖安醫院包紮完，早知道不答應幫你跑這趟了。」",
+            effects: { timelineShift: "T1", timelineStability: -8, npc: "zhou_yuan", trust: -12, affection: -8 },
+            timelineLogReason: "Day 3 下午：依昨晚 03:00 指令請周予安代跑外勤，你避開了驟雨路口混亂，但周予安滑倒扭傷腳踝。",
+            suppressRandomT1Collateral: true,
+            newsHeadline: "【午後天氣快訊】市區突降傾盆驟雨路面濕滑，商辦路口傳出外勤人員滑倒扭傷腳踝",
+            newsSummary: "今日下午三點半後市區突降短時強降雨，多處路口積水濕滑，一名趕件上班族於路口滑倒扭傷腳踝，送聖安醫院包紮後無大礙。",
+            clueId: "clue_fallout_zhou_ankle",
+            clueTitle: "因果代價：周予安代跑外勤扭傷腳踝",
+            clueText: "你依昨晚 03:00 指令將外勤急件推給周予安代跑，下午果然突降驟雨；周予安在該路口滑倒扭傷腳踝，對你頗有怨言。",
+            toastTitle: "昨日抉擇的後續",
+            toastBody: "你避開了下午的傾盆驟雨，但周予安代跑外勤時滑倒扭傷腳踝。",
+            toastAnomaly: true
+          }
         },
         defyOption: {
           label: "【違抗指令】自己硬著頭皮把急件送完",
-          resultSummary: "你在雨中閃避失控機車時手肘擦傷，但準時送達文件，周予安得知後對你更加佩服。",
-          contactReply: "「你總是這麼固執。這次只是擦傷算你走運，別每次都拿命去賭。」",
-          effects: { trustContact: -10, npc: "zhou_yuan", trust: 12, affection: 8 }
+          resultSummary: "你決定不把風險轉嫁給周予安，明天下午自己把這份外勤急件送完。",
+          contactReply: "「你總是這麼固執。既然你不肯聽，明天下午過那個路口時自己多留神，別把命搭進去。」",
+          effects: { trustContact: -10 },
+          nextDayFallout: {
+            targetDay: 3,
+            time: "15:50",
+            npcId: "zhou_yuan",
+            npcMessage: "「聽同事說你下午冒著暴雨自己把那份急件送完了，閃車的時候手肘還擦傷？靠，這種鬼天氣怎麼不叫我幫你跑一趟，夠義氣但下次別這麼硬撐啊。」",
+            effects: { npc: "zhou_yuan", trust: 12, affection: 8 },
+            toastTitle: "昨日抉擇的後續",
+            toastBody: "你在午後驟雨中親手送達急件，手肘輕微擦傷，周予安對你更加信任。",
+            toastAnomaly: false
+          }
         }
       },
       day4: {
@@ -3325,15 +3391,29 @@ window.STORY_DATA = {
         promptMessage: "「今晚立刻把手機定位與許嘉言的內網監測腳本全部關掉。你暴露在系統掃描下越久，12 月 9 日鎖定你就越緊。」",
         obeyOption: {
           label: "【聽從指令】切斷內網監測並關閉定位",
-          resultSummary: "異常雜訊暫時減弱，但許嘉言因追蹤斷線錯過了一批關鍵封包，眉頭緊鎖。",
+          resultSummary: "你當場關掉了手機定位與許嘉言的內網監測腳本，耳底的異常雜訊暫時減弱。",
           contactReply: "「明智。保護自己永遠排在查案前面。」",
-          effects: { trustContact: 10, anomalyLevel: -6, npc: "xu_jiayan", trust: -10 }
+          effects: { trustContact: 10, anomalyLevel: -6 },
+          nextDayFallout: {
+            targetDay: 5,
+            time: "10:15",
+            npcId: "xu_jiayan",
+            npcMessage: "「你昨晚把手機定位和我的監測腳本關了？凌晨有一批關鍵封包剛好斷線沒錄到，我眉頭都快打結了。」",
+            effects: { npc: "xu_jiayan", trust: -10 }
+          }
         },
         defyOption: {
           label: "【違抗指令】保留監測腳本繼續收集封包",
-          resultSummary: "手機短暫發燙並冒出異常雜訊，但許嘉言順利攔截到一段高價值時間戳紀錄。",
+          resultSummary: "你保留了監測腳本繼續收集封包，手機短暫發燙並冒出異常雜訊。",
           contactReply: "「你簡直瘋了……隨你吧，希望這些紀錄真能救你的命。」",
-          effects: { trustContact: -8, anomalyLevel: 10, npc: "xu_jiayan", trust: 12 }
+          effects: { trustContact: -8, anomalyLevel: 10 },
+          nextDayFallout: {
+            targetDay: 5,
+            time: "10:15",
+            npcId: "xu_jiayan",
+            npcMessage: "「昨晚監測腳本撐住了，順利攔截到一段高價值時間戳紀錄，已經整理進你的比對清單。」",
+            effects: { npc: "xu_jiayan", trust: 12 }
+          }
         }
       }
     },
@@ -3342,18 +3422,38 @@ window.STORY_DATA = {
       day2: {
         id: "dir_imp_d2",
         type: "sweet_bait",
-        promptMessage: "「送你一個實用的小提醒：今天下班前，把你電腦裡那份明天要交的季度報表另存一份到隨身碟。明天早上公司雲端會異常回檔，這能幫你躲過大麻煩。」",
+        promptMessage: "「送你一個實用的小提醒：早上進公司第一時間，先把你電腦裡那份季度報表另存一份到隨身碟。中午前公司雲端會異常回檔，這能幫你躲過大麻煩。」",
         obeyOption: {
           label: "【聽從指令】提前將報表備份到隨身碟",
-          resultSummary: "隔天早上公司雲端果然發生異常回檔！多虧你的隨身碟備份，許嘉言罕見地稱讚你反應迅速。",
-          contactReply: "「看吧，我給你的每條建議都是為了讓你更順利。接下來也請放心配合我。」",
-          effects: { trustContact: 18, npc: "xu_jiayan", trust: 8, affection: 5 }
+          resultSummary: "你記下這則提醒，打算早上進公司後立刻將季度報表備份到隨身碟。",
+          contactReply: "「明智。明天早上照做就好，你會發現我給你的每條建議都是為了讓你更順利。」",
+          effects: { trustContact: 18 },
+          nextDayFallout: {
+            targetDay: 3,
+            time: "11:20",
+            npcId: "xu_jiayan",
+            npcMessage: "「剛才公司雲端突然異常回檔，好幾個組的報表都白做了。還好你今早提前備份在隨身碟，這次反應很及時。」",
+            effects: { npc: "xu_jiayan", trust: 8, affection: 5 },
+            toastTitle: "雲端異常回檔",
+            toastBody: "公司雲端果然回檔！多虧隨身碟備份，許嘉言稱讚你反應迅速。",
+            toastAnomaly: false
+          }
         },
         defyOption: {
           label: "【違抗指令】不理會提醒，照常存雲端",
-          resultSummary: "隔天雲端真的回檔，你花了一整個上午才把報表重新補完。",
-          contactReply: "「真可惜，你本來可以省下三個小時的。下次希望你願意相信我。」",
-          effects: { trustContact: -10, npc: "xu_jiayan", trust: -5 }
+          resultSummary: "你不打算理會來路不明的提醒，決定照常只用公司雲端存檔。",
+          contactReply: "「真可惜，你本來可以省下三個小時的。明天早上別後悔。」",
+          effects: { trustContact: -10 },
+          nextDayFallout: {
+            targetDay: 3,
+            time: "11:25",
+            npcId: "xu_jiayan",
+            npcMessage: "「公司雲端剛才異常回檔，你那份季度報表沒本地備份吧？先抓緊重補一份，中午前給我。」",
+            effects: { npc: "xu_jiayan", trust: -5 },
+            toastTitle: "雲端異常回檔",
+            toastBody: "公司雲端真的發生回檔，你被迫重新補做季度報表。",
+            toastAnomaly: true
+          }
         }
       },
       day4: {
@@ -3384,9 +3484,19 @@ window.STORY_DATA = {
         promptMessage: "「如果你願意的話，明天傍晚順路去聖安醫院對面的舊紅色郵筒旁，幫我拿走夾在報箱縫裡的一張 2023 年舊剪報吧。那上面有能幫你避開 12 月 9 日的細節。」",
         obeyOption: {
           label: "【聽從指令】傍晚去聖安醫院對面郵筒拿取舊剪報",
-          resultSummary: "你在微雨中拿到了那張泛黃剪報，四周風平浪靜，只覺得路過聖安醫院門口時手機微微發燙了一秒。",
-          contactReply: "「謝謝你願意走這一趟……拿到了就好，好好收著，我不會害你的。」",
-          effects: { trustContact: 12, trapDepth: 1 }
+          resultSummary: "你答應明天傍晚順路去聖安醫院對面的舊郵筒拿取那張 2023 年舊剪報。",
+          contactReply: "「謝謝你願意走這一趟……明天拿到後好好收著，我不會害你的。」",
+          effects: { trustContact: 12, trapDepth: 1 },
+          nextDayFallout: {
+            targetDay: 3,
+            time: "16:10",
+            toastTitle: "聖安醫院對面的舊剪報",
+            toastBody: "你在微雨中拿到了郵筒縫裡的泛黃剪報，經過醫院門口時手機微微發燙了一秒。",
+            clueId: "clue_ds_clipping",
+            clueTitle: "聖安醫院郵筒舊剪報",
+            clueText: "依 03:00 聯絡人指示於聖安醫院對面郵筒取得 2023 年舊剪報，路過醫院門口時手機短暫發燙。",
+            toastAnomaly: true
+          }
         },
         defyOption: {
           label: "【違抗指令】覺得地點可疑，直接回家不去拿",
@@ -3398,12 +3508,20 @@ window.STORY_DATA = {
       day4: {
         id: "dir_ds_d4",
         type: "gentle_trap",
-        promptMessage: "「為了確保 12 月 9 日萬無一失，今天傍晚你可以自己一個人去北岸舊防波堤外圍走一圈、確認一下那邊的訊號盲區位置嗎？不用進去，站在門口十分鐘就好。」",
+        promptMessage: "「為了確保 12 月 9 日萬無一失，明天傍晚你可以自己一個人去北岸舊防波堤外圍走一圈、確認一下那邊的訊號盲區位置嗎？不用進去，站在門口十分鐘就好。」",
         obeyOption: {
           label: "【聽從指令】傍晚獨自去北岸舊防波堤外圍踩點十分鐘",
-          resultSummary: "海風冰冷刺骨，防波堤側門空無一人。你站了十分鐘後手機訊號突然跳動了一下，隨即恢復正常。",
-          contactReply: "「太好了……訊號頻率已經對齊了。謝謝你，真的謝謝你。」",
-          effects: { trustContact: 15, trapDepth: 2, anomalyLevel: 10 }
+          resultSummary: "你答應明天傍晚獨自前往北岸舊防波堤外圍停留十分鐘確認訊號。",
+          contactReply: "「太好了……明天傍晚站滿十分鐘就行。謝謝你，真的謝謝你。」",
+          effects: { trustContact: 15, trapDepth: 2 },
+          nextDayFallout: {
+            targetDay: 5,
+            time: "16:40",
+            effects: { anomalyLevel: 10 },
+            toastTitle: "北岸防波堤踩點完成",
+            toastBody: "海風刺骨、側門空無一人。你站滿十分鐘後，手機訊號突然跳動了一下隨即恢復正常。",
+            toastAnomaly: true
+          }
         },
         defyOption: {
           label: "【違抗指令】拒絕獨自前往偏僻防波堤",
@@ -3423,13 +3541,20 @@ window.STORY_DATA = {
         promptMessage: "「從今天起，請把林知夏的訊息先設為靜音，這週盡量不要單獨跟她見面。1209 共振會優先波及與你互動最頻繁的對象，保持距離是為了保護她。」",
         obeyOption: {
           label: "【聽從指令】刻意疏遠林知夏並將其設為靜音",
-          resultSummary: "你冷淡地推掉了林知夏的關心。她雖然沒有發脾氣，但回覆變得越來越短，兩人之間築起一道無形的牆。",
+          resultSummary: "你先將林知夏的對話設為靜音，決定天亮後刻意與她保持距離。",
           contactReply: "「暫時的疏離是必要的。等 12 月 9 日過去，她才會安全。」",
-          effects: { trustContact: 12, trapDepth: 1, realityAnchorShield: -1, npc: "lin_zhixia", affection: -18, trust: -15, suspicion: 12 }
+          effects: { trustContact: 12, trapDepth: 1, realityAnchorShield: -1 },
+          nextDayFallout: {
+            targetDay: 3,
+            time: "13:15",
+            npcId: "lin_zhixia",
+            npcMessage: "「……你今天一直沒回訊息，剛在茶水間碰面也直接走開了。如果我有哪裡惹你不高興可以直接說，不用這樣突然冷下來。」",
+            effects: { npc: "lin_zhixia", affection: -18, trust: -15, suspicion: 12 }
+          }
         },
         defyOption: {
           label: "【違抗指令】照常與林知夏保持聯絡",
-          resultSummary: "你沒有照辦，依然認真回覆了林知夏的每一句關心，現實感反而踏實了許多。",
+          resultSummary: "你沒有將林知夏設為靜音，決定天亮後照常跟她保持聯絡。",
           contactReply: "「……你還是不肯聽。希望 12 月 9 日那天，你不會後悔把她捲進來。」",
           effects: { trustContact: -10, npc: "lin_zhixia", affection: 8, trust: 8 }
         }
@@ -3437,16 +3562,23 @@ window.STORY_DATA = {
       day4: {
         id: "dir_al_d4",
         type: "warm_isolation",
-        promptMessage: "「血親之間的記憶共振比外人更劇烈。今晚找個藉口騙妹妹阿念說你出差一週，這三天不要回舊家也不要接她電話，等事情結束再解釋。」",
+        promptMessage: "「血親之間的記憶共振比外人更劇烈。天亮後找個藉口騙妹妹阿念說你出差一週，這兩天不要回舊家也不要接她電話，等事情結束再解釋。」",
         obeyOption: {
           label: "【聽從指令】謊稱出差一週，暫停與阿念聯絡",
-          resultSummary: "阿念傳來好幾條擔心的問句，你忍著沒有回撥。手機安靜下來，你卻覺得自己與現實的聯繫又斷了一根。",
+          resultSummary: "你決定天亮後謊稱出差一週，暫時切斷與妹妹阿念的聯絡。",
           contactReply: "「這樣阿念就不會被波及了。現在你只需要專心準備 12 月 9 日的盲區避難。」",
-          effects: { trustContact: 12, trapDepth: 1, realityAnchorShield: -1, npc: "sister_nian", affection: -18, trust: -18 }
+          effects: { trustContact: 12, trapDepth: 1, realityAnchorShield: -1 },
+          nextDayFallout: {
+            targetDay: 5,
+            time: "11:05",
+            npcId: "sister_nian",
+            npcMessage: "「哥？你真的突然出差一週喔……我打你電話都沒接，家裡這邊沒事吧？看到訊息回我一下好不好……」",
+            effects: { npc: "sister_nian", affection: -18, trust: -18 }
+          }
         },
         defyOption: {
           label: "【違抗指令】不騙妹妹，照常跟阿念報平安",
-          resultSummary: "你打消了撒謊的念頭，如常跟阿念報平安，對方不斷要求隔離親友的態度讓你愈發懷疑。",
+          resultSummary: "你打消了騙妹妹的念頭，決定天亮後照常跟阿念報平安。",
           contactReply: "「……罷了，既然你執意把所有人都留在身邊，我只能提前調整隔離場參數。」",
           effects: { trustContact: -10, npc: "sister_nian", affection: 8, trust: 8 }
         }
@@ -3457,20 +3589,36 @@ window.STORY_DATA = {
       day2: {
         id: "dir_gi_d2",
         type: "counterintuitive_risk",
-        promptMessage: "「聽起來很冒險，但趁今晚十一點公司內網重啟前的五分鐘空窗，登入舊檔案檢索頁把『1209_NORTH_ARCHIVE』的編號截圖存下來。錯過今晚高層就會把權限徹底鎖死。」",
+        promptMessage: "「聽起來很冒險，但趁明天午休前公司內網維護重啟的五分鐘空窗，登入舊檔案檢索頁把『1209_NORTH_ARCHIVE』的編號截圖存下來。錯過明天高層就會把權限徹底鎖死。」",
         obeyOption: {
           label: "【冒險執行】趁內網重啟空窗潛入截圖 1209 舊檔編號",
-          resultSummary: "你在最後十秒驚險完成截圖，系統跳出一次異常存取警示，但你成功拿到了 1209 封存卷宗影像！",
-          contactReply: "「你真的敢動手……太好了。這張編號是坐實三年前掩蓋的關鍵物證，收好它。」",
-          effects: { trustContact: 15, anomalyLevel: 10, photoUnlock: "archive_1209", unlockClue: "clue_gi_archive_proof" },
-          clueTitle: "冒險取得的 1209 封存卷宗編號",
-          clueText: "趁內網重啟空窗截下 2023/12/09 北區封存檔案編號，證實高層曾手動鎖死當日紀錄。"
+          resultSummary: "你決定明天趁午休內網維護空窗，冒險登入舊檔案檢索頁截圖。",
+          contactReply: "「你真的敢動手……太好了。明天一拿到那張編號立刻收好，那是坐實三年前掩蓋的關鍵物證。」",
+          effects: { trustContact: 15 },
+          nextDayFallout: {
+            targetDay: 3,
+            time: "12:08",
+            effects: { anomalyLevel: 10, photoUnlock: "archive_1209", unlockClue: "clue_gi_archive_proof", fieldEvidence: true },
+            clueId: "clue_gi_archive_proof",
+            clueTitle: "冒險取得的 1209 封存卷宗編號",
+            clueText: "趁午休內網重啟空窗截下 2023/12/09 北區封存檔案編號，證實高層曾手動鎖死當日紀錄。",
+            toastTitle: "取得 1209 舊檔截圖",
+            toastBody: "你在內網維護空窗最後十秒完成截圖，系統跳出存取警示，檔案已存入相簿。",
+            toastAnomaly: true
+          }
         },
         defyOption: {
           label: "【保守避險】太危險了，拒絕擅自登入舊檔案系統",
-          resultSummary: "你選擇明哲保身沒有碰內網。隔天早上該舊檔目錄果然顯示「權限永久封存」，你錯失了一次取證機會。",
-          contactReply: "「……我理解你的顧慮。但少了這份底檔，後面要讓外界相信真相會難上許多。」",
-          effects: { trustContact: -8 }
+          resultSummary: "你選擇明哲保身，明天不打算擅自登入公司內網舊檔案系統。",
+          contactReply: "「……我理解你的顧慮。但等明天權限徹底鎖死，後面要讓外界相信真相會難上許多。」",
+          effects: { trustContact: -8 },
+          nextDayFallout: {
+            targetDay: 3,
+            time: "12:10",
+            toastTitle: "舊檔權限已鎖死",
+            toastBody: "今日中午查看公司內網舊檔目錄，果然已顯示「權限永久封存」。",
+            toastAnomaly: false
+          }
         }
       },
       day4: {
@@ -3501,20 +3649,20 @@ window.STORY_DATA = {
       {
         id: "fallout_xu_injury",
         npcId: "xu_jiayan",
-        newsHeadline: "【都會短訊】商辦區外牆廣告玻璃夜間破裂，一名路過職員手臂劃傷送聖安醫院縫合",
-        newsSummary: "昨晚一名企業職員於加班獨行途中遭高空破裂玻璃劃傷，經聖安醫院急診縫合六針後無大礙。",
-        npcMessage: "「別擔心，只是昨天幫你補位跑外勤回來時衰到被玻璃劃傷手臂，剛在聖安醫院縫了幾針。奇怪的是，原本那個時間點應該是你在那條路上的。」",
+        newsHeadline: "【都會短訊】商辦區外牆廣告玻璃破裂，一名路過職員手臂劃傷送聖安醫院縫合",
+        newsSummary: "稍早一名企業職員於獨行途中遭高空破裂玻璃劃傷，經聖安醫院急診縫合六針後無大礙。",
+        npcMessage: "「別擔心，只是剛才替你補位跑外勤回來時衰到被玻璃劃傷手臂，剛在聖安醫院縫了幾針。奇怪的是，原本那個時間點應該是你在那條路上的。」",
         clueTitle: "因果守恆：厄運轉嫁至許嘉言",
         clueText: "進入 T1 避開既定行程後，許嘉言於相同時段遭玻璃劃傷送醫，彷彿原本的厄運被轉移到關聯對象身上。"
       },
       {
         id: "fallout_zhou_accident",
         npcId: "zhou_yuan",
-        newsHeadline: "【交通快訊】市區路口外送機車雨夜失控打滑，一名行人閃避不及手腕骨折",
-        newsSummary: "昨晚市中心巷口發生外送車打滑意外，一名路過男子閃避時摔傷手腕，已送往聖安醫院固定包紮。",
-        npcMessage: "「靠，我昨晚走你平常回家那條巷口，差點被失控外送車撞飛，摔得右手腕打石膏……你說邪不邪門，我平常根本不走那條路的！」",
+        newsHeadline: "【交通與天氣快訊】午後驟雨導致商辦路口積水濕滑，一名行人滑倒扭傷腳踝送醫",
+        newsSummary: "稍早市中心商辦路口突降傾盆驟雨，一名路過男子閃避積水時滑倒扭傷腳踝，已送往聖安醫院固定包紮。",
+        npcMessage: "「靠，我下午路過你平常跑外勤那個路口，突然下起傾盆驟雨，踩滑直接扭傷腳踝、剛在聖安醫院包紮完……你說邪不邪門，那時段原本不該是你在那裡嗎！」",
         clueTitle: "因果守恆：厄運轉嫁至周予安",
-        clueText: "進入 T1 改道後，周予安竟在你原本會經過的路口摔傷手腕，避開的意外似乎以另一種形式落在了好友身上。"
+        clueText: "進入 T1 改道後，周予安竟在你原本會經過的路口遇上驟雨滑倒扭傷腳踝，避開的意外彷彿落在了好友身上。"
       }
     ],
     t1t2DriftLogs: [
