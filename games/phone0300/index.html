@@ -197,6 +197,13 @@
                 <button type="button" id="btn-continue-save" class="btn btn-secondary hidden">
                   <span>繼續上次時間線存檔</span>
                 </button>
+
+                <button type="button" id="btn-init-cloud-save" class="btn btn-ghost">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
+                  </svg>
+                  <span>雲端存檔編號同步</span>
+                </button>
               </div>
             </form>
 
@@ -796,7 +803,12 @@
                   <div id="lightbox-title" class="lightbox-title">IMG_0300.RAW</div>
                   <div id="lightbox-meta" class="lightbox-meta">拍攝日期：2029-10-21 03:00</div>
                 </div>
-                <button type="button" id="btn-close-lightbox" class="btn-close-icon" aria-label="關閉預覽">✕</button>
+                <button type="button" id="btn-close-lightbox" class="btn-close-icon" aria-label="關閉預覽">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
               </div>
               <div class="lightbox-stage">
                 <div id="lightbox-photo-frame" class="lightbox-photo-frame">
@@ -869,7 +881,12 @@
 
           <div id="call-actions-ringing" class="call-actions-ringing">
             <button type="button" id="btn-call-decline" class="call-circle-btn call-btn-decline" aria-label="掛斷">
-              <span class="call-btn-icon">✕</span>
+              <span class="call-btn-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </span>
               <span class="call-btn-text">掛斷</span>
             </button>
             <button type="button" id="btn-call-accept" class="call-circle-btn call-btn-accept" aria-label="接聽">
@@ -896,7 +913,12 @@
                 <div class="archive-kicker">ARCHIVE // 1209</div>
                 <h3 class="archive-title">1209 檔案庫與聯絡人圖鑑</h3>
               </div>
-              <button type="button" id="btn-close-archive" class="btn-close-icon" aria-label="關閉檔案庫">✕</button>
+              <button type="button" id="btn-close-archive" class="btn-close-icon" aria-label="關閉檔案庫">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
             </div>
             <div class="segmented-tabs archive-tabs" role="tablist" aria-label="檔案庫與時間軸分歧圖切換">
               <button type="button" id="archive-tab-codex" class="seg-tab active" data-archive-tab="codex" role="tab">1209 檔案庫與圖鑑</button>
@@ -917,6 +939,61 @@
               </div>
             </div>
             <div id="archive-modal-body" class="archive-modal-body"></div>
+          </div>
+        </div>
+
+        <!-- =========================================================
+             雲端存檔管理（Firebase Realtime Database 存檔編號同步）
+             ========================================================= -->
+        <div id="cloud-save-overlay" class="cloud-modal-overlay hidden" role="dialog" aria-modal="true" aria-label="雲端存檔管理">
+          <div class="cloud-modal-card">
+            <div class="archive-modal-header">
+              <div>
+                <div class="archive-kicker">CLOUD SYNC // 03:00</div>
+                <h3 class="archive-title">雲端存檔管理</h3>
+              </div>
+              <button type="button" id="btn-close-cloud-save" class="btn-close-icon" aria-label="關閉雲端存檔管理">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              </button>
+            </div>
+            <div class="cloud-modal-body">
+              <div class="cloud-section">
+                <div class="cloud-section-label">我的雲端存檔編號</div>
+                <div class="cloud-code-row">
+                  <code id="cloud-save-code-display" class="cloud-code-value">尚未建立</code>
+                  <button type="button" id="btn-copy-cloud-code" class="cloud-copy-btn" disabled>一鍵複製</button>
+                </div>
+                <div id="cloud-last-synced" class="cloud-sync-meta">尚未同步至雲端</div>
+                <div class="cloud-btn-row">
+                  <button type="button" id="btn-cloud-upload" class="btn btn-primary cloud-action-btn">☁️ 上傳／更新雲端存檔</button>
+                  <button type="button" id="btn-cloud-new-code" class="btn btn-ghost cloud-action-btn-sm">產生新編號</button>
+                </div>
+              </div>
+
+              <div class="cloud-section">
+                <label class="cloud-section-label" for="input-cloud-code">輸入存檔編號同步進度</label>
+                <input type="text" id="input-cloud-code" class="cloud-code-input" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="輸入編號，例如 0300-K7M9P2" />
+                <button type="button" id="btn-cloud-download" class="btn btn-secondary cloud-action-btn">📥 讀取雲端進度</button>
+                <div id="cloud-save-status" class="cloud-save-status hidden" aria-live="polite"></div>
+              </div>
+
+              <details class="cloud-advanced-backup">
+                <summary>進階備用：本機 JSON 檔案匯出／匯入</summary>
+                <div class="cloud-advanced-body">
+                  <button type="button" id="btn-export-save" class="btn btn-ghost cloud-action-btn">匯出本機 JSON 存檔</button>
+                  <button type="button" id="btn-import-save" class="btn btn-ghost cloud-action-btn">匯入本機 JSON 存檔</button>
+                  <input type="file" id="input-import-save" accept=".json,application/json,text/plain" class="hidden" />
+                </div>
+              </details>
+
+              <div class="cloud-switch-wrap">
+                <button type="button" id="btn-cloud-switch-player" class="btn cloud-switch-player-btn">🔄 切換玩家／開全新紀錄（不刪除雲端）</button>
+                <p class="cloud-security-tip">請妥善保管你的存檔編號，切勿公開分享。</p>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -967,15 +1044,25 @@
       <div class="console-brand">
         <span class="console-dot"></span>
         <span class="console-title">03:00 SYS</span>
-        <button type="button" id="btn-sys-drawer-close" class="sys-drawer-close" aria-label="關閉選單">✕</button>
+        <button type="button" id="btn-sys-drawer-close" class="sys-drawer-close" aria-label="關閉選單">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
 
       <div class="console-group">
         <button type="button" id="btn-toggle-audio" class="console-btn" title="音效開關" aria-pressed="true">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <svg id="icon-audio-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="icon-audio-off" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
           </svg>
           <span class="console-btn-label" id="label-audio-state">音效：開</span>
         </button>
@@ -1005,24 +1092,12 @@
           <span class="console-btn-label">1209 檔案庫</span>
         </button>
 
-        <button type="button" id="btn-export-save" class="console-btn" title="匯出 JSON 存檔">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
+        <button type="button" id="btn-open-cloud-save" class="console-btn" title="雲端存檔編號同步與本機備份">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
           </svg>
-          <span class="console-btn-label">匯出存檔</span>
+          <span class="console-btn-label">雲端存檔</span>
         </button>
-
-        <button type="button" id="btn-import-save" class="console-btn" title="匯入 JSON 存檔">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="17 8 12 3 7 8"></polyline>
-            <line x1="12" y1="3" x2="12" y2="15"></line>
-          </svg>
-          <span class="console-btn-label">匯入存檔</span>
-        </button>
-        <input type="file" id="input-import-save" accept=".json,application/json,text/plain" class="hidden" />
 
         <button type="button" id="btn-restart-loop" class="console-btn console-btn-danger" title="重啟輪迴（保留跨周目次數）">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">

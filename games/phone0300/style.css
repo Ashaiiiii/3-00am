@@ -155,29 +155,46 @@ body.theme-corrupted {
 
 html,
 body {
+  position: fixed;
+  inset: 0;
   width: 100%;
-  height: 100%;
+  height: 100dvh;
   background: var(--env-bg);
   color: var(--text-primary);
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.5;
   overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-text-size-adjust: 100%;
+  user-select: none;
+  -webkit-user-select: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 button,
 input,
+textarea,
 select {
   font-family: inherit;
   color: inherit;
+}
+
+input,
+textarea,
+select {
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
 }
 
 button {
   cursor: pointer;
   border: none;
   background: none;
+  touch-action: manipulation;
 }
 
 .hidden {
@@ -211,7 +228,8 @@ button {
 
 .phone-device {
   position: relative;
-  /* 嚴格 9:16 比例，同時依視窗高度自適應 */
+  /* 嚴格 9:16 比例，鎖定明確寬度避免訊息列表長預覽將機身橫向撐寬 */
+  width: min(430px, calc(92dvh * 9 / 16), calc(100vw - 36px));
   height: min(92dvh, 840px);
   aspect-ratio: 9 / 16;
   max-width: calc(100vw - 36px);
@@ -224,6 +242,7 @@ button {
     inset 0 0 0 1.5px rgba(255, 255, 255, 0.05);
   transition: box-shadow 0.8s ease;
   flex-shrink: 0;
+  overflow: hidden;
 }
 
 body.theme-0300 .phone-device {
@@ -257,6 +276,8 @@ body.theme-corrupted .phone-device {
 .phone-screen {
   position: relative;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
   height: 100%;
   border-radius: var(--screen-radius);
   background: var(--screen-bg);
@@ -574,6 +595,8 @@ body.theme-corrupted .island-pulse {
 .screen {
   position: relative;
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
   display: none;
   flex-direction: column;
@@ -586,33 +609,59 @@ body.theme-corrupted .island-pulse {
   animation: fadeScreenIn 0.28s ease;
 }
 
-/* 自訂極細捲軸 */
+/* 自訂深色極細捲軸（僅對內部真正需要垂直捲動的容器放行觸控滑動） */
 .init-scroll,
 .app-scroll,
 .chat-messages,
+.reply-options,
 .ending-scroll,
-.archive-modal-body {
+.archive-modal-body,
+.cloud-modal-body,
+.sys-modal-actions.actions-vertical,
+.term-log-output {
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
 .init-scroll::-webkit-scrollbar,
 .app-scroll::-webkit-scrollbar,
 .chat-messages::-webkit-scrollbar,
+.reply-options::-webkit-scrollbar,
 .ending-scroll::-webkit-scrollbar,
-.archive-modal-body::-webkit-scrollbar {
+.archive-modal-body::-webkit-scrollbar,
+.cloud-modal-body::-webkit-scrollbar,
+.sys-modal-actions.actions-vertical::-webkit-scrollbar,
+.term-log-output::-webkit-scrollbar {
   width: 4px;
+  height: 4px;
+}
+
+.init-scroll::-webkit-scrollbar-track,
+.app-scroll::-webkit-scrollbar-track,
+.chat-messages::-webkit-scrollbar-track,
+.reply-options::-webkit-scrollbar-track,
+.ending-scroll::-webkit-scrollbar-track,
+.archive-modal-body::-webkit-scrollbar-track,
+.cloud-modal-body::-webkit-scrollbar-track,
+.sys-modal-actions.actions-vertical::-webkit-scrollbar-track,
+.term-log-output::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .init-scroll::-webkit-scrollbar-thumb,
 .app-scroll::-webkit-scrollbar-thumb,
 .chat-messages::-webkit-scrollbar-thumb,
+.reply-options::-webkit-scrollbar-thumb,
 .ending-scroll::-webkit-scrollbar-thumb,
-.archive-modal-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
+.archive-modal-body::-webkit-scrollbar-thumb,
+.cloud-modal-body::-webkit-scrollbar-thumb,
+.sys-modal-actions.actions-vertical::-webkit-scrollbar-thumb,
+.term-log-output::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
   border-radius: 999px;
 }
 
@@ -716,13 +765,13 @@ body.theme-corrupted .island-pulse {
 
 .form-control {
   width: 100%;
-  height: 38px;
+  height: 40px;
   padding: 0 11px;
   border-radius: 10px;
   background: rgba(5, 6, 9, 0.9);
   border: 1px solid rgba(255, 255, 255, 0.11);
   color: #eef2f8;
-  font-size: 13px;
+  font-size: 16px;
   outline: none;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -1279,6 +1328,8 @@ body.theme-day .screen-home {
   display: none;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
 }
 
@@ -1296,6 +1347,11 @@ body.theme-day .screen-home {
   background: var(--screen-bg-elevated);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+}
+
+#app-notes .app-header {
+  grid-template-columns: 64px minmax(0, 1fr) auto;
+  gap: 6px;
 }
 
 .btn-back-home,
@@ -1342,7 +1398,10 @@ body.theme-day .screen-home {
 
 .app-scroll {
   flex: 1;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
+  overflow-x: hidden;
   padding: 12px 14px 24px;
 }
 
@@ -1359,10 +1418,11 @@ body.theme-day .screen-home {
   margin-top: 2px;
 }
 
-/* 分段分頁標籤 */
+/* 分段分頁標籤（單列不折行） */
 .segmented-tabs {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
   gap: 4px;
   margin: 10px 14px 2px;
   padding: 3px;
@@ -1373,15 +1433,22 @@ body.theme-day .screen-home {
 }
 
 .segmented-tabs.tabs-3 {
-  grid-template-columns: repeat(3, 1fr);
+  display: flex;
+  flex-wrap: nowrap;
 }
 
 .seg-tab {
-  height: 30px;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 30px;
+  padding: 6px 8px;
   border-radius: 8px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
@@ -1406,6 +1473,8 @@ body.theme-day .screen-home {
   display: none;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
+  max-width: 100%;
   min-height: 0;
 }
 
@@ -1418,10 +1487,15 @@ body.theme-day .screen-home {
   flex-direction: column;
   gap: 7px;
   margin-bottom: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .contact-item {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -1466,6 +1540,8 @@ body.theme-day .screen-home {
 .contact-body {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 .contact-top {
@@ -1488,6 +1564,8 @@ body.theme-day .screen-home {
 }
 
 .contact-preview {
+  display: block;
+  width: 100%;
   margin-top: 2px;
   font-size: 12px;
   color: var(--text-secondary);
@@ -1895,6 +1973,12 @@ body.theme-day .screen-home {
   font-size: 14px;
   display: grid;
   place-items: center;
+}
+
+.btn-close-icon svg,
+.sys-drawer-close svg {
+  display: block;
+  pointer-events: none;
 }
 
 .lightbox-stage {
@@ -2720,7 +2804,7 @@ body.theme-day .screen-home {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  animation: fadeScreenIn 0.45s ease;
+  animation: fadeScreenIn 0.15s ease;
 }
 
 .cinema-letterbox {
@@ -2817,7 +2901,7 @@ body.theme-day .screen-home {
 .sys-modal-overlay {
   position: absolute;
   inset: 0;
-  z-index: 85;
+  z-index: 100;
   background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -2892,10 +2976,10 @@ body.theme-day .screen-home {
 /* 頂部即時通知橫幅 */
 .toast-container {
   position: absolute;
-  top: 46px;
+  top: 92px;
   left: 12px;
   right: 12px;
-  z-index: 70;
+  z-index: 102;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2904,9 +2988,9 @@ body.theme-day .screen-home {
 
 .toast-banner {
   pointer-events: auto;
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-radius: 14px;
-  background: rgba(18, 20, 28, 0.94);
+  background: rgba(14, 16, 23, 0.97);
   border: 1px solid rgba(255, 255, 255, 0.13);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -3048,7 +3132,7 @@ body.theme-day .screen-home {
 /* ==========================================================================
    響應式適配（手機與直向平板瀏覽器：100dvh ＋ 頂部抽屜 03:00 SYS）
    ========================================================================== */
-@media (max-width: 860px) {
+@media (max-width: 1024px) and (pointer: coarse), (max-width: 860px) {
   .stage {
     flex-direction: column;
     height: 100dvh;
@@ -3090,7 +3174,11 @@ body.theme-day .screen-home {
   }
 
   .toast-container {
-    top: calc(46px + env(safe-area-inset-top));
+    top: calc(92px + env(safe-area-inset-top));
+  }
+
+  .app-scroll {
+    padding-bottom: calc(24px + env(safe-area-inset-bottom));
   }
 
   .init-scroll {
@@ -3119,7 +3207,8 @@ body.theme-day .screen-home {
     padding-bottom: calc(14px + env(safe-area-inset-bottom));
   }
 
-  .archive-modal-overlay {
+  .archive-modal-overlay,
+  .cloud-modal-overlay {
     padding-top: calc(20px + env(safe-area-inset-top));
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
   }
@@ -3182,10 +3271,14 @@ body.theme-day .screen-home {
     right: 0;
     width: 100%;
     max-width: 500px;
+    max-height: calc(100dvh - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    touch-action: pan-y;
+    overscroll-behavior-y: contain;
     margin: 0 auto;
     z-index: 105;
     border-radius: 0 0 20px 20px;
-    padding: calc(14px + env(safe-area-inset-top)) 16px 16px;
+    padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
     background: rgba(12, 14, 20, 0.96);
     border: 1px solid rgba(255, 255, 255, 0.14);
     border-top: none;
@@ -3649,12 +3742,19 @@ body.theme-day .screen-home {
    跨 App 看圖樣式（聊天室縮圖氣泡 ＋ 動態牆貼文配圖）
    ========================================================================== */
 .chat-photo-bubble {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
   padding: 5px;
   border-radius: 14px;
   background: var(--bubble-in);
   border: 1px solid var(--bubble-in-border);
   cursor: pointer;
-  width: 158px;
+  width: 172px;
+  max-width: 100%;
+  overflow: hidden;
+  flex-shrink: 0;
   transition: transform 0.15s ease, border-color 0.2s ease;
 }
 
@@ -3668,15 +3768,22 @@ body.theme-day .screen-home {
 }
 
 .chat-photo-bubble .photo-stage {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 4;
+  flex-shrink: 0;
   border-radius: 9px;
 }
 
 .chat-photo-caption {
-  margin-top: 5px;
-  padding: 0 3px;
-  font-size: 11px;
+  margin-top: 6px;
+  padding: 2px 4px 3px;
+  font-size: 11.5px;
   color: var(--text-secondary);
-  line-height: 1.35;
+  line-height: 1.4;
+  text-align: left;
+  word-break: break-word;
+  white-space: pre-wrap;
 }
 
 .feed-photo-btn {
@@ -3695,6 +3802,7 @@ body.theme-day .screen-home {
 }
 
 .feed-photo-btn .photo-stage {
+  height: auto;
   max-height: 240px;
 }
 
@@ -4207,7 +4315,8 @@ body.theme-day .screen-home {
 /* 防止全螢幕覆蓋層開啟時頂部抽屜按鈕浮在上方 */
 body.intro-wake-active .sys-drawer-toggle,
 body.incoming-call-active .sys-drawer-toggle,
-body.archive-modal-active .sys-drawer-toggle {
+body.archive-modal-active .sys-drawer-toggle,
+body.cloud-modal-active .sys-drawer-toggle {
   opacity: 0;
   pointer-events: none;
 }
@@ -4664,7 +4773,7 @@ body.archive-modal-active .sys-drawer-toggle {
   padding-left: 4px;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1024px) and (pointer: coarse), (max-width: 860px) {
   .term-code-input,
   .story-lock-input {
     font-size: 16px;
@@ -4799,6 +4908,251 @@ body.tier-pollution::after {
 }
 
 /* ==========================================================================
+   雲端存檔管理彈窗（Firebase Realtime Database 存檔編號同步）
+   ========================================================================== */
+.cloud-modal-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 96;
+  background: rgba(2, 3, 6, 0.86);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: fadeScreenIn 0.2s ease;
+}
+
+.cloud-modal-card {
+  width: 100%;
+  max-width: 360px;
+  max-height: 90%;
+  border-radius: 18px;
+  background: rgba(11, 13, 19, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.88);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.cloud-modal-body {
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cloud-section {
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.cloud-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+}
+
+.cloud-code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #050609;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.cloud-code-value {
+  font-family: var(--font-mono);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+  user-select: text;
+  -webkit-user-select: text;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cloud-copy-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #e2e8f0;
+  transition: background-color 0.18s ease, opacity 0.18s ease;
+}
+
+.cloud-copy-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.cloud-copy-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.cloud-sync-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cloud-btn-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.cloud-action-btn {
+  width: 100%;
+  flex: 1;
+  height: 38px;
+  font-size: 12.5px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.cloud-action-btn-sm {
+  flex-shrink: 0;
+  height: 38px;
+  font-size: 12px;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+
+.cloud-code-input {
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: #050609;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #f8fafc;
+  font-family: var(--font-mono);
+  font-size: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cloud-code-input:focus {
+  border-color: rgba(185, 28, 28, 0.78);
+  box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.22);
+}
+
+.cloud-save-status {
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+}
+
+.cloud-save-status.is-ok {
+  border-color: rgba(34, 197, 94, 0.45);
+  background: rgba(20, 83, 45, 0.28);
+  color: #bbf7d0;
+}
+
+.cloud-save-status.is-err {
+  border-color: rgba(239, 68, 68, 0.5);
+  background: rgba(127, 29, 29, 0.28);
+  color: #fecaca;
+}
+
+.cloud-save-status.is-loading {
+  border-color: rgba(148, 163, 184, 0.35);
+  color: #cbd5e1;
+}
+
+.cloud-advanced-backup {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  padding: 9px 11px;
+}
+
+.cloud-advanced-backup summary {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.cloud-advanced-backup summary::-webkit-details-marker {
+  display: none;
+}
+
+.cloud-advanced-backup summary::after {
+  content: "▾";
+  font-size: 11px;
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.cloud-advanced-backup[open] summary::after {
+  transform: rotate(180deg);
+}
+
+.cloud-advanced-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.cloud-switch-wrap {
+  padding-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cloud-switch-player-btn {
+  width: 100%;
+  height: 38px;
+  font-size: 12px;
+  color: #fca5a5;
+  background: rgba(127, 29, 29, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.36);
+}
+
+.cloud-switch-player-btn:hover {
+  background: rgba(127, 29, 29, 0.28);
+  border-color: rgba(248, 113, 113, 0.58);
+}
+
+.cloud-security-tip {
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+/* ==========================================================================
    統一返回遊戲大廳按鈕（Game Hub）
    ========================================================================== */
 .hub-back-btn {
@@ -4836,7 +5190,7 @@ body.tier-pollution::after {
   text-decoration: none;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1024px) and (pointer: coarse), (max-width: 860px) {
   .hub-back-btn {
     top: calc(8px + env(safe-area-inset-top));
     left: 10px;
@@ -4848,8 +5202,11 @@ body.tier-pollution::after {
 
   body:has(#status-bar:not(.hidden)) .hub-back-btn,
   body.incoming-call-active .hub-back-btn,
-  body.archive-modal-active .hub-back-btn {
+  body.archive-modal-active .hub-back-btn,
+  body.cloud-modal-active .hub-back-btn {
     opacity: 0;
     pointer-events: none;
   }
 }
+
+

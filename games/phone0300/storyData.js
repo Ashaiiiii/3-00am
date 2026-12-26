@@ -1631,13 +1631,13 @@ window.STORY_DATA = {
     P1: {
       id: "P1",
       title: "地鐵停電預言",
-      day1Text: "「明天下午 14:20，{{city}}市中心地鐵線會因為訊號故障全線暫停 18 分鐘。」",
+      day1Text: "『明天下午 14:20，{{city}}市中心地鐵線會因為訊號故障全線暫停 18 分鐘。』",
       verifyChannel: "news",
       accurate: {
         newsHeadline: "【突發】14:20 {{city}}主幹地鐵訊號故障，服務受阻 18 分鐘後恢復",
         newsSummary: "今日下午 14:20，{{city}}市中心主幹地鐵線因訊號系統突發故障全線暫停，列車延誤整整 18 分鐘後始恢復正常營運。",
         newsTime: "Day 2 14:42",
-        npcComment: "周予安：「剛看新聞，下午兩點二十地鐵真的停了 18 分鐘！還好我們那時候沒搭車。」",
+        npcComment: "「剛看新聞，下午兩點二十地鐵真的停了 18 分鐘！還好我們那時候沒搭車。」",
         noteStatus: "verified",
         noteDetail: "核實結果：今日 14:20 {{city}}主幹地鐵確實發生訊號故障，停駛 18 分鐘，與預言完全一致。"
       },
@@ -1645,7 +1645,7 @@ window.STORY_DATA = {
         newsHeadline: "【突發】14:20 {{city}}市中心變電站起火引發局部停電，地鐵運作正常",
         newsSummary: "今日下午 14:20，{{city}}市中心商業區一座變電站冒煙起火，造成周邊街區短暫停電 18 分鐘，主幹地鐵線全程正常運行。",
         newsTime: "Day 2 14:42",
-        npcComment: "周予安：「剛才市中心變電站起火停電了，幸好地鐵沒停，不然晚上回家就慘了。」",
+        npcComment: "「剛才市中心變電站起火停電了，幸好地鐵沒停，不然晚上回家就慘了。」",
         noteStatus: "debunked",
         noteDetail: "核實結果：14:20 確實發生事故，但現實為市中心變電站起火停電，主幹地鐵運作正常，與對方描述存在出入。",
         clueId: "clue_pred_deviation"
@@ -1654,7 +1654,7 @@ window.STORY_DATA = {
     P2: {
       id: "P2",
       title: "好友遺失物品預言",
-      day1Text: "「明天早上，周予安會在公司樓下咖啡店弄丟他的門禁卡，還差點被主管罵。」",
+      day1Text: "『明天早上，周予安會在公司樓下咖啡店弄丟他的門禁卡，還差點被主管罵。』",
       verifyChannel: "chat_zhou",
       accurate: {
         chatText: "「救命啊！我今天早上在公司樓下咖啡店買拿鐵，居然把門禁卡弄丟了！剛才差點被主管罵死，這什麼水逆早晨！」",
@@ -1677,13 +1677,13 @@ window.STORY_DATA = {
     P3: {
       id: "P3",
       title: "反常暴雨與車禍預言",
-      day1Text: "「天氣預報說明天大晴天，但明天傍晚 18:05 會突然下起暴雨，你家附近路口會有貨車急煞翻車。」",
+      day1Text: "『天氣預報說明天大晴天，但明天傍晚 18:05 會突然下起暴雨，你家附近路口會有貨車急煞翻車。』",
       verifyChannel: "news",
       accurate: {
         newsHeadline: "【快訊】18:05 {{city}}突降反常暴雨，住宅區路口貨車打滑翻覆",
         newsSummary: "氣象台原先預報今日晴朗，未料傍晚 18:05 烏雲驟聚並降下傾盆大雨。{{city}}一處住宅區主幹道路口發生中型貨車急煞側翻事故。",
         newsTime: "Day 2 18:24",
-        npcComment: "周予安：「剛才 18:05 突然暴雨嚇我一跳！熱搜全是你家附近路口貨車翻車的照片，你沒淋濕吧？」",
+        npcComment: "「剛才 18:05 突然暴雨嚇我一跳！熱搜全是你家附近路口貨車翻車的照片，你沒淋濕吧？」",
         noteStatus: "verified",
         noteDetail: "核實結果：18:05 確實突降暴雨，附近路口發生貨車急煞翻車，與預言完全吻合。"
       },
@@ -1691,7 +1691,7 @@ window.STORY_DATA = {
         newsHeadline: "【快訊】18:05 {{city}}鄰區驟雨，一輛白色婚車轉彎打滑撞上護欄",
         newsSummary: "今日傍晚 18:05 {{city}}局部降下突發驟雨，鄰區高架橋下發生一輛白色婚禮禮車急煞撞欄意外，主住宅區路口並無貨車事故。",
         newsTime: "Day 2 18:24",
-        npcComment: "周予安：「18:05 真的突然下雨了！不過新聞說出事的是一輛白色婚車，還是在鄰區那邊。」",
+        npcComment: "「18:05 真的突然下雨了！不過新聞說出事的是一輛白色婚車，還是在鄰區那邊。」",
         noteStatus: "debunked",
         noteDetail: "核實結果：18:05 確實突降驟雨，但事故車輛為鄰區的白色婚車，並非附近路口的貨車。",
         clueId: "clue_pred_deviation"
@@ -1700,7 +1700,7 @@ window.STORY_DATA = {
     P4: {
       id: "P4",
       title: "職場專案調動預言",
-      day1Text: "「明天上午十點，許嘉言會突然被調去接手一個叫『北區舊檔案重整』的臨時專案。」",
+      day1Text: "『明天上午十點，許嘉言會突然被調去接手一個叫「北區舊檔案重整」的臨時專案。』",
       verifyChannel: "chat_xu",
       accurate: {
         chatText: "「通知你一聲，剛才上午十點高層臨時調我去接手『北區舊檔案重整』專案，這兩天交接會比較忙，有急事直接留言。」",
@@ -4358,6 +4358,7 @@ window.STORY_DATA = {
   decoyBlunderPool: [
     {
       id: "decoy_calendar_mixup",
+      allowedNpcs: ["lin_zhixia", "sister_nian", "zhou_yuan", "reporter_song"],
       blunderMsg: "「欸，我們上次週二晚上一起去吃的那家拉麵店，你記得店名嗎？我剛想訂位一直搜不到。」",
       crossAppClue: {
         type: "calendar",
@@ -4380,6 +4381,7 @@ window.STORY_DATA = {
     },
     {
       id: "decoy_old_photo_slip",
+      allowedNpcs: ["lin_zhixia", "sister_nian", "zhou_yuan"],
       blunderMsg: "「剛在巷口拍到夕陽超美！順便跟你說一聲，昨天你借我的那把深藍雨傘我放你信箱了喔。」",
       crossAppClue: {
         type: "feed",
@@ -4403,6 +4405,7 @@ window.STORY_DATA = {
     },
     {
       id: "decoy_wrong_person_story",
+      allowedNpcs: ["lin_zhixia", "zhou_yuan", "xu_jiayan", "reporter_song"],
       blunderMsg: "「對了，你前天不是說你把北區那家松林咖啡館的會員卡弄丟了嗎？我剛幫你問老闆，他說沒撿到。」",
       crossAppClue: {
         type: "feed",
@@ -4426,6 +4429,7 @@ window.STORY_DATA = {
     },
     {
       id: "decoy_midnight_typo",
+      allowedNpcs: ["lin_zhixia", "sister_nian", "zhou_yuan"],
       blunderMsg: "「記得趁今晚降溫前把陽台那盆迷迭香搬回室內喔，別忘了關紗窗。」",
       crossAppClue: {
         type: "news",
@@ -4447,6 +4451,7 @@ window.STORY_DATA = {
     },
     {
       id: "decoy_cafe_name_swap",
+      allowedNpcs: ["lin_zhixia", "zhou_yuan", "xu_jiayan", "dr_gu", "reporter_song"],
       blunderMsg: "「我剛經過你以前最常去的那家『藍鯨書店』，發現它居然貼出頂讓公告了，好可惜。」",
       crossAppClue: {
         type: "news",
@@ -4468,6 +4473,7 @@ window.STORY_DATA = {
     },
     {
       id: "decoy_wrong_meeting_day",
+      allowedNpcs: ["xu_jiayan", "zhou_yuan", "reporter_song"],
       blunderMsg: "「明天早上九點半在三樓會議室的季度對帳交接，我已經先幫你印好兩份資料了。」",
       crossAppClue: {
         type: "calendar",
@@ -4486,6 +4492,51 @@ window.STORY_DATA = {
       harshProbeReply: "「……你這幾天到底怎麼了？我只是提前幫你印好文件而已，用不著用這種陰森的口氣質問我吧。」",
       probeLabel: "「等等，我明天早上九點半沒排資料交接啊，你確定日期對嗎？」",
       probeReply: "「行事曆上就寫著『九點半、三樓會議室』啊，白紙黑字我看得很清楚……算了，你先自己對一下，我這邊還有一堆事。」"
+    },
+    {
+      id: "decoy_clinic_followup",
+      allowedNpcs: ["dr_gu"],
+      blunderMsg: "「剛核對完這週門診排班，你預約的週四下午三點回診領睡眠追蹤報告，如果臨時要改時間記得提前講一聲。」",
+      crossAppClue: {
+        type: "calendar",
+        event: {
+          id: "cal_decoy_clinic",
+          day: 12,
+          title: "年度例行健檢報告領取（下週四・同樓層門診）",
+          time: "15:00",
+          location: "聖安醫院綜合門診",
+          memo: "備註：表單排定為下週四，並非本週",
+          anomaly: false
+        }
+      },
+      brushLabel: "「好的，謝謝顧醫生提醒，我再確認一下行程。」",
+      brushReply: "「嗯，這兩天作息盡量別太亂。」",
+      harshProbeLabel: "「我根本沒預約什麼睡眠追蹤報告！顧醫生你是不是記錯病患還硬套在我身上？」",
+      harshProbeReply: "「……你先冷靜。排程表上確實寫著你的名字和下午三點，沒必要用這種審問的口氣跟我說話，晚點再聊吧。」",
+      probeLabel: "「等等，我這週四下午好像沒約回診領報告……顧醫生你確定日期沒看錯嗎？」",
+      probeReply: "「我剛才看門診表確實瞄到週四三點有這筆紀錄。你最近睡眠不足，可能自己忘了備忘，先忙了，晚點你再核對看看。」"
+    },
+    {
+      id: "decoy_journal_article",
+      allowedNpcs: ["dr_gu", "xu_jiayan", "reporter_song"],
+      blunderMsg: "「之前你提過想看的那篇《城中夜間噪音與睡眠節律》舊剪報，我順手夾在資料袋裡了，這兩天有空再給你。」",
+      crossAppClue: {
+        type: "news",
+        item: {
+          id: "news_decoy_sleep_article",
+          source: "城市健康專欄",
+          time: "昨日 16:40",
+          headline: "【舊聞重刊】本市夜間噪音與睡眠節律調查再掀社群討論",
+          summary: "三年前的都會健康專題近日被網友重新翻出轉貼，不少民眾在對話中順口提及，偶有記混對象的情形。",
+          anomaly: false
+        }
+      },
+      brushLabel: "「好，麻煩你了，改天見面再拿。」",
+      brushReply: "「不客氣，我先幫你收著。」",
+      harshProbeLabel: "「我從來沒請你找過這篇剪報！你到底是把誰的記憶混到我這來了？」",
+      harshProbeReply: "「……反應不用這麼大吧。我就記得有人在訊息裡提過這篇報導才順手留著，不想看就算了。」",
+      probeLabel: "「這篇夜間噪音的剪報……我好像沒託你留過，你是不是跟別人記混了？」",
+      probeReply: "「應該沒記錯，前幾天滑過對話時確實有看到這篇標題。你這幾天事情太多，大概隨口提過就忘了，先不打擾你。」"
     }
   ],
 
