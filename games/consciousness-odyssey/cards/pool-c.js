@@ -18,7 +18,7 @@ export const POOL_C = [
         title: "十字路口的紅髮女繼任者",
         text: "霧氣散開，今次企喺猩紅提燈下嘅唔係舊惡魔，而係一位眼神似笑非笑嘅紅髮女子。佢嗅一嗅空氣，緩緩勾起嘴角：「嘩，你身上仲留住前任個血味……前世斬死佢，今世你想繼承深淵席位，定係連我都斬埋？」",
         replaceChoices: [
-          { id: "c31_mut_claim", label: "答應繼承深淵席位！", tone: "danger", outcome: {
+          { id: "c31_mut_claim", label: "伸手接過佢遞來嘅暗紅冠冕碎片", tone: "danger", outcome: {
             text: "紅髮女子雙膝微屈，獻上深淵冠冕碎片。你體內燃起赤金惡火，距離《深淵新王》只差最後一戰。",
             effects: { power: 24, karma: -22, threat: 14, setImmortal: "深淵繼任冠冕", queueCards: [{ cardId: "C111", delay: [3, 6], priority: 145 }] },
             sound: "immortal"
@@ -59,9 +59,9 @@ export const POOL_C = [
       start: {
         text: "午夜濃霧封鎖晒四條泥路，一位著住酒紅禮服嘅惡魔喺路口燃起黑蠟燭，禮貌咁鞠躬：「遠道而嚟嘅意識，想買永生、買權能，定係趁我仲有耐性行返轉頭？」",
         choices: [
-          { id: "c31_immortal", label: "「我要永生，唔想再受老死擺布。」", tone: "danger", next: "n_immortal" },
-          { id: "c31_power", label: "「我要足以震懾凡間嘅權能。」", tone: "gold", outcome: {
-            text: "惡魔將一縷黑火塞入你掌心，力量即刻暴漲，但你亦被烙下 #惡魔契約 —— 遲早有人上門收息。",
+          { id: "c31_immortal", label: "「我唔想再受歲月盡頭嘅擺布。」", tone: "danger", next: "n_immortal" },
+          { id: "c31_power", label: "「我要足夠強大嘅力量。」", tone: "gold", outcome: {
+            text: "惡魔將一縷黑火塞入你掌心，力量即刻暴漲，但你亦被烙下 紅字血契 —— 遲早有人上門收息。",
             effects: { power: 24, karma: -18, threat: 12, addTags: ["#惡魔契約"], queueCards: [{ cardId: "C091", delay: [3, 6], priority: 145 }, { cardId: "C095", delay: [2, 5], priority: 128 }] },
             sound: "demon"
           }},
@@ -74,12 +74,12 @@ export const POOL_C = [
       n_immortal: {
         text: "惡魔抖開一張燙紅羊皮血契同埋一副骨骰，雙眼閃住戲謔光芒：「三條路，揀一條啦。」",
         choices: [
-          { id: "c31_blood", label: "簽下血契，即刻成為惡魔永生者", tone: "danger", outcome: {
-            text: "血字鑽入脈絡，歲月瞬間停低！但同時 #惡魔契約 纏身，午夜討債人一定會搵上門……",
+          { id: "c31_blood", label: "劃破指尖，喺燙紅羊皮紙上落下印記", tone: "danger", outcome: {
+            text: "血字鑽入脈絡，歲月瞬間停低！但同時 紅字血契 纏身，午夜討債人一定會搵上門……",
             effects: { power: 16, karma: -22, threat: 16, setImmortal: "惡魔血契", addTags: ["#惡魔契約"], queueCards: [{ cardId: "C091", delay: [3, 6], priority: 150 }, { cardId: "C095", delay: [2, 4], priority: 132 }] },
             sound: "demon"
           }},
-          { id: "c31_dice", label: "用骨骰對賭，搏無代價永生！", tone: "astral", outcomeCheck: {
+          { id: "c31_dice", label: "拿起骨骰，同佢賭一鋪無牽無掛", tone: "astral", outcomeCheck: {
             baseChance: 0.36,
             stat: "consciousness",
             scale: 0.005,
@@ -124,7 +124,7 @@ export const POOL_C = [
       start: {
         text: "地底硫磺燈下擺住一張黑曜石賭桌，坐滿戴住黃金面具嘅鬼客與惡魔。荷官敲響銅鈴：「今局押壽元、押清醒度，抑或你想揭發呢間賭坊？」",
         choices: [
-          { id: "c32_life", label: "押上 20 年壽元搏一場大贏", tone: "danger", next: "n_life" },
+          { id: "c32_life", label: "將一段漫長光陰推上黑曜石賭桌", tone: "danger", next: "n_life" },
           { id: "c32_mind", label: "押上意識清醒度對賭秘寶", tone: "arcane", outcomeCheck: {
             baseChance: 0.48,
             stat: "consciousness",
@@ -138,7 +138,7 @@ export const POOL_C = [
               effects: { consciousness: -18, threat: 8 }
             }
           }},
-          { id: "c32_cheat", label: "憑 #命運賭徒 手法暗中出千！", tone: "gold", requires: { anyTags: ["#命運賭徒"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c32_cheat", label: "垂眼掩護指尖，趁骰盅落下前做啲手腳", tone: "gold", requires: { anyTags: ["#命運賭徒"] }, hiddenWhenLocked: true, outcome: {
             text: "你指尖快到連惡魔隻眼都跟唔切，一把通殺成張賭桌！荷官黑晒面，呢筆數遲早俾全深淵知道。",
             effects: { power: 22, maxAgeDelta: 12, threat: 14, addImprints: ["cheated_demon"], grantTitles: ["T15"] }
           }},
@@ -184,7 +184,7 @@ export const POOL_C = [
       start: {
         text: "一條永遠行唔到盡頭嘅紅廊，櫃檯後面坐住個戴單片眼鏡嘅矮惡魔，架上放滿寫住人名嘅玻璃樽。「想當啲『善意』換實力，定當『痛覺』令自己唔驚死？」",
         choices: [
-          { id: "c33_kindness", label: "典當自己一半嘅善意換權能", tone: "danger", outcome: {
+          { id: "c33_kindness", label: "將心頭一縷暖意放入玻璃樽", tone: "danger", outcome: {
             text: "玻璃樽收走一縷暖白色微光，換嚟冰冷強悍嘅破壞力。",
             effects: { power: 22, karma: -22, threat: 10 }
           }},
@@ -224,7 +224,7 @@ export const POOL_C = [
         choices: [
           { id: "c34_break", label: "即刻衝入去破壞法陣救人", tone: "good", next: "n_break" },
           { id: "c34_absorb", label: "截胡！強行吸收法陣匯聚嘅力量", tone: "danger", outcome: {
-            text: "你踢開主祭師獨吞晒整股血能！實力暴漲到嚇人，但身上亦多咗一道 #深淵詛咒。",
+            text: "你踢開主祭師獨吞晒整股血能！實力暴漲到嚇人，但身上亦多咗一道 深淵烙印。",
             effects: { power: 26, karma: -32, threat: 24, consciousness: -10, addTags: ["#深淵詛咒"] },
             sound: "demon"
           }},
@@ -237,7 +237,7 @@ export const POOL_C = [
       n_break: {
         text: "法陣主石已經燒到通紅，再遲十秒就會失控爆炸——",
         choices: [
-          { id: "c34_b_star", label: "以 #星辰火種 溫柔化解血陣", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c34_b_star", label: "引出胸口微溫星光，靜靜照向血紅祭石", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "銀藍星光瞬間熄滅血火，所有村童平安脫險，連月亮都恢復返皎白！",
             effects: { karma: 26, consciousness: 14, threat: -14, power: 10 }
           }},
@@ -276,11 +276,11 @@ export const POOL_C = [
         text: "外頭傳來獵犬咆哮聲！點樣帶佢走最安全？",
         choices: [
           { id: "c35_h_cloak", label: "遮住佢隻角，偽裝成旅人帶出城", tone: "good", outcome: {
-            text: "成功過關！少年感動到誓言永世報答，你獲得 #深淵內線 —— 未來面對惡魔討債人多咗張皇牌！",
+            text: "成功過關！少年感動到誓言永世報答，你獲得 深淵舊識 —— 未來面對惡魔討債人多咗張皇牌！",
             effects: { karma: 16, threat: 4, addTags: ["#深淵內線"] }
           }},
           { id: "c35_h_decoy", label: "自己引開追兵，叫佢往反方向跑", tone: "gold", outcome: {
-            text: "你硬甩開幾條地獄犬，雖然損耗咗少少力氣，但換嚟 #深淵內線 同絕佳業力。",
+            text: "你硬甩開幾條地獄犬，雖然損耗咗少少力氣，但換嚟 深淵舊識 同絕佳業力。",
             effects: { karma: 22, power: 6, consciousness: -6, addTags: ["#深淵內線"] }
           }}
         ]
@@ -300,11 +300,11 @@ export const POOL_C = [
         text: "一本自行燃燒但燒唔焦嘅黑皮書懸浮喺你眼前，紙頁浮現一行燙金問題：「寫低真名，賜你毀城禁咒；寫錯一個字，燒你意識。」",
         choices: [
           { id: "c36_true", label: "咬破手指寫下自己真名", tone: "danger", outcome: {
-            text: "毀滅禁咒即刻刻入腦海，但 #惡魔契約 同時生根。",
+            text: "毀滅禁咒即刻刻入腦海，但 紅字血契 同時生根。",
             effects: { power: 26, karma: -18, threat: 14, addTags: ["#惡魔契約"], queueCards: [{ cardId: "C091", delay: [3, 6], priority: 142 }] },
             sound: "demon"
           }},
-          { id: "c36_fake", label: "憑高意識寫一個完美嘅假名騙過黑書", tone: "astral", next: "n_fake" },
+          { id: "c36_fake", label: "屏息凝神，喺紙頁寫下一個似真似假嘅名字", tone: "astral", next: "n_fake" },
           { id: "c36_seal", label: "唔貪心，用鐵鎖連環封印黑書", tone: "good", outcome: {
             text: "黑書發出一聲不甘嘅嗚咽慢慢熄滅，你守護住咗靈魂清白。",
             effects: { consciousness: 12, karma: 14, threat: -6 }
@@ -363,10 +363,10 @@ export const POOL_C = [
         text: "你喺佢耳邊輕聲引導話題，魅魔果然講漏嘴提起深淵領主嘅死穴……",
         choices: [
           { id: "c37_i_keep", label: "記熟弱點後禮貌告別", tone: "astral", outcome: {
-            text: "取得 #深淵內線 級嘅珍貴弱點情報，日後決戰勝算大增。",
+            text: "取得 深淵舊識 級嘅珍貴弱點情報，日後決戰勝算大增。",
             effects: { consciousness: 8, power: 10, addTags: ["#深淵內線"] }
           }},
-          { id: "c37_i_push", label: "再試探多句問清無代價永生", tone: "danger", outcome: {
+          { id: "c37_i_push", label: "壓低聲線，再試探深淵不曾外傳嘅秘聞", tone: "danger", outcome: {
             text: "魅魔即刻察覺你扮醉，反手抽咗你少少元氣先閃人。",
             effects: { consciousness: -10, maxAgeDelta: -3, threat: 6 }
           }}
@@ -400,7 +400,7 @@ export const POOL_C = [
       n_tame: {
         text: "熱浪撲面而來，中頭巨犬已經準備噴出硫磺火息——",
         choices: [
-          { id: "c38_t_force", label: "以壓倒性權能鎖實佢三條頸", tone: "danger", outcomeCheck: {
+          { id: "c38_t_force", label: "迎著熱浪衝前，死死撳實佢三條頸", tone: "danger", outcomeCheck: {
             baseChance: 0.44,
             stat: "power",
             scale: 0.008,
@@ -443,7 +443,7 @@ export const POOL_C = [
             effects: { consciousness: 22, ageDelta: 8, power: -6, threat: -14 }
           }},
           { id: "c39_smash", label: "一腳踹碎石碑，拒絕被定義！", tone: "astral", outcome: {
-            text: "整條鏡廊喺你嘅咆哮中化作銀屑！你贏得絕對嘅 #自由意志。",
+            text: "整條鏡廊喺你嘅咆哮中化作銀屑！你贏得絕對嘅 不羈意志。",
             effects: { consciousness: 14, karma: 10, power: 8, addTags: ["#自由意志"] }
           }}
         ]
@@ -475,7 +475,7 @@ export const POOL_C = [
       start: {
         text: "聖堂鐵鏈震得哐啷響，純白聖女一半面孔喺度流淚求救，另一半卻扭曲咁發出惡魔怪笑：「殺咗我，你就救唔返佢！同我傾生意，佢就可以繼續呼吸。」",
         choices: [
-          { id: "c40_blade", label: "揮動 #破曉聖劍 精準驅魔！", tone: "gold", requires: { anyTags: ["#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c40_blade", label: "拔出破曉長劍，只斬開黑霧唔傷血肉", tone: "gold", requires: { anyTags: ["#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
             text: "破曉劍光只斬黑霧唔傷血肉！惡魔尖叫潰散，聖女脫困後將最純淨嘅祝福刻入你靈魂。",
             effects: { karma: 26, consciousness: 16, power: 10, threat: -16, addTags: ["#星辰火種"] }
           }},
@@ -490,7 +490,7 @@ export const POOL_C = [
         text: "惡魔喺聖女喉嚨裡咯咯笑：「放出佢可以，條件係你幫我簽一份細契或者分我一截星光。」",
         choices: [
           { id: "c40_d_sign", label: "簽下細契換聖女獲救", tone: "danger", outcome: {
-            text: "惡魔守信咁離開聖女身體，轉頭就喺你臂上留咗道 #惡魔契約。",
+            text: "惡魔守信咁離開聖女身體，轉頭就喺你臂上留咗道 紅字血契。",
             effects: { karma: 12, consciousness: 6, addTags: ["#惡魔契約"], queueCards: [{ cardId: "C091", delay: [3, 6], priority: 140 }] },
             sound: "demon"
           }},
@@ -514,11 +514,11 @@ export const POOL_C = [
       start: {
         text: "黑霧水面靜如玻璃，戴斗笠嘅擺渡人慢吞吞搖櫓停喺岸邊：「凡人搭船要押壽元；有通行證免費。對岸係你嘅前世檔案館，上唔上？」",
         choices: [
-          { id: "c41_pass", label: "亮出 #冥界通行證 免費過河！", tone: "astral", requires: { allTags: ["#冥界通行證"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c41_pass", label: "舉起嗰塊冰冷黑鐵牌，靜靜登上木船", tone: "astral", requires: { allTags: ["#冥界通行證"] }, hiddenWhenLocked: true, outcome: {
             text: "擺渡人點頭致敬，穩穩將你載到彼岸。你親眼翻閱前世遺留，繼承咗一份寶貴印記標籤！",
             effects: { consciousness: 14, karma: 8, inheritLastRunTag: true, removeTags: ["#冥界通行證"] }
           }},
-          { id: "c41_pay", label: "忍痛付 8 年壽元換一次真相", tone: "arcane", next: "n_pay" },
+          { id: "c41_pay", label: "將幾載光陰輕輕放在船頭銅碗", tone: "arcane", next: "n_pay" },
           { id: "c41_secret", label: "唔過河，用秘密同擺渡人交換", tone: "neutral", outcome: {
             text: "擺渡人聽完你講嘅凡間笑話竟然笑出聲，送咗你一句提醒同少少寧靜。",
             effects: { consciousness: 10, threat: -8 }
@@ -680,7 +680,7 @@ export const POOL_C = [
       start: {
         text: "每逢一年呢一日，所有深淵契約魔都必須講真話。一名西裝整齊嘅書記魔皺眉望住手錶：「你得一條問題嘅時間，快啲問啦，唔好阻住我收工。」",
         choices: [
-          { id: "c45_immortal", label: "「有冇唔使欠魔債嘅永生方法？」", tone: "astral", next: "n_imm" },
+          { id: "c45_immortal", label: "「世上有冇唔使向深淵低頭嘅長生路？」", tone: "astral", next: "n_imm" },
           { id: "c45_enemy", label: "「而家最想殺我嘅人係邊個？」", tone: "gold", outcome: {
             text: "佢爽快報出幾個暗巷座標與名字，你提早拆彈，殺機瞬間跌一大截。",
             effects: { threat: -22, consciousness: 6, addTags: ["#預知之眼"] }

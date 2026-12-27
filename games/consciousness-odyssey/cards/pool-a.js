@@ -26,8 +26,8 @@ export const POOL_A = [
       n_touch: {
         text: "掌心一掂上去，暖意順住血管直衝腦海——星石裡面其實藏住一小簇唔會熄嘅異界火種。你諗緊點處理佢：",
         choices: [
-          { id: "c1_absorb", label: "引導火種融入自己意識", tone: "astral", outcome: {
-            text: "眼前驟然炸開滿天銀屑，再睜眼時你感覺到意識比以前清醒得多，胸口亦多咗一點溫熱嘅 #星辰火種。",
+          { id: "c1_absorb", label: "屏息迎向掌心嗰縷溫熱星光", tone: "astral", outcome: {
+            text: "眼前驟然炸開滿天銀屑，再睜眼時你感覺到意識比以前清醒得多，胸口亦多咗一點溫熱嘅 微溫星光。",
             effects: { consciousness: 12, power: 6, karma: 6, addTags: ["#星辰火種"] }
           }},
           { id: "c1_sell", label: "用黑布包好，賣去下一個黑市", tone: "gold", outcome: {
@@ -54,7 +54,7 @@ export const POOL_A = [
         text: "你喺空中勾畫出解析陣圖，星石裡面嘅星界坐標緩緩浮現——原來佢係某個古遠觀測者跌落凡間嘅信標。",
         choices: [
           { id: "c1_a_copy", label: "記低星圖並抽走微弱感知波", tone: "arcane", outcome: {
-            text: "你冇硬搶本源，只係完美抄低咗整條星界波長，連帶喚醒咗體內嘅 #秘術感知。",
+            text: "你冇硬搶本源，只係完美抄低咗整條星界波長，連帶喚醒咗體內嘅 秘術直覺。",
             effects: { consciousness: 10, power: 4, addTags: ["#秘術感知"] }
           }},
           { id: "c1_a_overload", label: "逆轉陣圖强行搾乾星石", tone: "danger", outcome: {
@@ -92,7 +92,7 @@ export const POOL_A = [
       n_gold: {
         text: "金色液體啱啱掂到舌尖就沸騰起嚟！老術師急急腳遞過一小撮藍灰色星塵：「想唔想加埋催化劑搏一搏？穩陣收手定去盡佢？」",
         choices: [
-          { id: "c2_gold_push", label: "加催化劑！搏早期永生！", tone: "astral", outcomeCheck: {
+          { id: "c2_gold_push", label: "加入藍灰星塵，睇吓會變成咩模樣", tone: "astral", outcomeCheck: {
             baseChance: 0.34,
             stat: "consciousness",
             scale: 0.005,
@@ -120,7 +120,7 @@ export const POOL_A = [
             text: "一道白煙從肩頭冒出，你身上最麻煩嘅一條負面枷鎖被徹底洗走！",
             effects: { consciousness: 10, threat: -10, removeOneNegativeTag: true, incMetaCounter: "mysteryPotionsDrunk" }
           }},
-          { id: "c2_clear_vital", label: "用以淨化意識與心脈", tone: "astral", outcome: {
+          { id: "c2_clear_vital", label: "靜靜飲落，感受清涼流過胸口", tone: "astral", outcome: {
             text: "腦海積聚多時嘅雜念全部清空，連眼底世界都變得格外透徹。",
             effects: { consciousness: 16, karma: 6, maxAgeDelta: 5, incMetaCounter: "mysteryPotionsDrunk" }
           }}
@@ -190,7 +190,7 @@ export const POOL_A = [
         text: "石棺入面冇骸骨，只有一粒仍然「卜通、卜通」跳動嘅紅寶石心臟！牆壁象形文字警告：凡奪心者，法老必跨海索命。",
         choices: [
           { id: "c4_swallow", label: "一不做二不休，吞下紅寶石心臟！", tone: "danger", outcome: {
-            text: "狂熱王權力量轟然炸開，但胸口亦浮現一道燙金嘅 #法老印記。你知道呢筆數遲早有人上門追。",
+            text: "狂熱王權力量轟然炸開，但胸口亦浮現一道燙金嘅 法老詛咒。你知道呢筆數遲早有人上門追。",
             effects: { power: 22, karma: -12, threat: 14, maxAgeDelta: 12, addTags: ["#法老印記"], queueCards: [{ cardId: "C096", delay: [3, 6], priority: 145 }] }
           }},
           { id: "c4_sell_heart", label: "裝入鉛盒，帶去黑市放售", tone: "gold", outcome: {
@@ -244,7 +244,7 @@ export const POOL_A = [
             text: "巨蟲化成無數金色光粒倒流返居民身上，灰霧瞬間散盡！全城跪地歡呼，你嘅名聲同壽元一齊暴漲。",
             effects: { karma: 24, consciousness: 8, power: 10, maxAgeDelta: 12, threat: -14, grantTitles: ["T13"] }
           }},
-          { id: "c5_tame", label: "強行收服怪蟲，吸取全城壽元為己用", tone: "danger", outcome: {
+          { id: "c5_tame", label: "試圖將嗰股時間氣息收為己用", tone: "danger", outcome: {
             text: "冰冷時間流湧入心脈，你一下子年輕咗唔少，但成座城嘅怨氣同殺機瞬間鎖死咗你！",
             effects: { karma: -32, power: 18, threat: 28, ageDelta: -8, maxAgeDelta: 15, addTags: ["#被通緝"] }
           }}
@@ -278,13 +278,13 @@ export const POOL_A = [
       n_fight: {
         text: "劍氣刮得臉頰生痛！劍聖第二招直刺咽喉，但你忽然感覺到佢收劍嗰零點一秒有條極細嘅空隙。",
         choices: [
-          { id: "c6_brute", label: "以絕對權能硬拚破劍！", tone: "danger", outcomeCheck: {
+          { id: "c6_brute", label: "正面迎上劍鋒，硬撼到底", tone: "danger", outcomeCheck: {
             baseChance: 0.42,
             stat: "power",
             scale: 0.008,
             bonuses: [{ when: { anyTags: ["#機械義體", "#龍鱗庇護"] }, add: 0.14 }],
             success: {
-              text: "雙刃撞出滿天火花，劍聖退咗三步之後朗聲大笑，解下腰間 #破曉聖劍 雙手奉上：「呢把劍終於搵到下一個主人。」",
+              text: "雙刃撞出滿天火花，劍聖退咗三步之後朗聲大笑，解下腰間 破曉聖劍 雙手奉上：「呢把劍終於搵到下一個主人。」",
               effects: { power: 16, karma: 8, addTags: ["#破曉聖劍"], grantTitles: ["T11"] }
             },
             fail: {
@@ -298,7 +298,7 @@ export const POOL_A = [
             scale: 0.007,
             bonuses: [{ when: { anyTags: ["#預知之眼", "#高維視角"] }, add: 0.35 }],
             success: {
-              text: "全場靜咗足足兩秒——你兩指精準停喺劍聖脈門前！佢搖頭苦笑，將 #破曉聖劍 拋咗入你懷中。",
+              text: "全場靜咗足足兩秒——你兩指精準停喺劍聖脈門前！佢搖頭苦笑，將 破曉聖劍 拋咗入你懷中。",
               effects: { power: 14, consciousness: 10, karma: 10, addTags: ["#破曉聖劍"], grantTitles: ["T11"] }
             },
             fail: {
@@ -322,11 +322,11 @@ export const POOL_A = [
       start: {
         text: "地底黑市最深處掛住一座冇指針嘅青銅天平。蒙面商人低聲道：「呢度乜都換得，淨係睇你捨唔捨得攞『生命』或者『本事』擺上去。」",
         choices: [
-          { id: "c7_life_for_power", label: "押上 8 年壽元換強大權能", tone: "danger", outcome: {
+          { id: "c7_life_for_power", label: "將幾載光陰放上左側銅盤", tone: "danger", outcome: {
             text: "青銅托盤咔嚓下沉，你感覺雙手瞬間多咗搬山倒海嘅力氣，但照鏡時鬢角多咗幾條銀絲。",
             effects: { maxAgeDelta: -8, power: 20, threat: 6 }
           }},
-          { id: "c7_power_for_life", label: "卸下部分權能換取壽元", tone: "good", outcome: {
+          { id: "c7_power_for_life", label: "將一身鋒芒放上右側銅盤", tone: "good", outcome: {
             text: "一身戾氣化作青煙被天平吞噬，換嚟一場輕盈深沉嘅呼吸，壽元上限靜靜推遠。",
             effects: { power: -14, maxAgeDelta: 12, consciousness: 6, threat: -8 }
           }},
@@ -427,7 +427,7 @@ export const POOL_A = [
       n_help: {
         text: "你喺雜草叢執返個仲講緊粗口嘅鐵盔頭顱。騎士感激咁抱拳：「呢份人情點還好？要冥界通行證，定要我幫你鎮壓一場心魔？」",
         choices: [
-          { id: "c9_pass", label: "收下 #冥界通行證", tone: "arcane", outcome: {
+          { id: "c9_pass", label: "接過佢遞來嗰塊冰冷黑鐵牌", tone: "arcane", outcome: {
             text: "一塊冰冷黑鐵牌落入掌心，上面刻住擺渡人認得嘅印記——他日過冥河用得著！",
             effects: { karma: 10, power: 6, addTags: ["#冥界通行證"] }
           }},
@@ -503,12 +503,12 @@ export const POOL_A = [
       n_save: {
         text: "你砍斷主藤救出首領，佢驚魂未定咁問：「恩人要金幣謝禮，定要我幫你喺各城邦壓低風聲？」",
         choices: [
-          { id: "c11_rep", label: "叫佢幫你喺商路傳好話、降殺機", tone: "good", outcome: {
+          { id: "c11_rep", label: "託佢喺商路之間為你美言幾句", tone: "good", outcome: {
             text: "異鄉商會果然夠義氣，好快成條大陸嘅通緝耳目都開始唔理你。",
             effects: { karma: 14, threat: -16, consciousness: 4 }
           }},
           { id: "c11_map", label: "只討取佢手裡嘅星圖殘頁", tone: "astral", outcome: {
-            text: "「原來恩人搵緊時間嘅痕跡……」首領爽快送上星圖，從此你有咗 #時間裂隙 線索。",
+            text: "「原來恩人搵緊時間嘅痕跡……」首領爽快送上星圖，從此你有咗 時間裂縫 線索。",
             effects: { karma: 8, addTags: ["#時間裂隙"] }
           }}
         ]
@@ -579,7 +579,7 @@ export const POOL_A = [
       n_sell: {
         text: "老嫗抽出一縷灰黑霧氣，笑問：「冇咗恐懼會輕鬆啲，定係連謹慎都會無埋呢？」",
         choices: [
-          { id: "c13_s_take", label: "徹底交出恐懼換滿意識清醒", tone: "astral", outcome: {
+          { id: "c13_s_take", label: "任由老嫗抽走心底最深嘅恐懼", tone: "astral", outcome: {
             text: "心跳平穩到不可思議，從此面對深淵同刀鋒都唔會手震。",
             effects: { consciousness: 18, power: 6, threat: 6 }
           }},
@@ -617,7 +617,7 @@ export const POOL_A = [
       n_riddle: {
         text: "「如果你嘅身體、記憶同名字都換晒，唯一冇變嘅只係『覺得自己係自己』——咁你仲算唔算同一個人？」",
         choices: [
-          { id: "c14_ans1", label: "「只要意識仲喺度行，就一直係我。」", tone: "astral", outcome: {
+          { id: "c14_ans1", label: "「只要我仲記得行落去，就一直係我。」", tone: "astral", outcome: {
             text: "石像鬼愣咗兩秒，哈哈大笑咁退開半步：「答得靚！呢句話夠你行好遠。」",
             effects: { consciousness: 14, karma: 6, addTags: ["#自由意志"] }
           }},
@@ -642,8 +642,8 @@ export const POOL_A = [
         text: "市集石階上個醉醺醺嘅流浪詩人，竟然喺度唱緊你嘅生平！而且唱到最後一句仲預告咗你今世將會點樣收場。",
         choices: [
           { id: "c15_pay", label: "掉袋銀幣，叫佢唱埋完整死法", tone: "neutral", next: "n_pay" },
-          { id: "c15_rewrite", label: "搶過羽毛筆，親手改寫詩歌結局", tone: "astral", outcome: {
-            text: "墨跡落紙一刻發出淡淡金光，原本寫死咗嘅命運軌道微微歪開。你獲得 #自由意志。",
+          { id: "c15_rewrite", label: "奪過羽毛筆，喺空白處寫下自己嗰句", tone: "astral", outcome: {
+            text: "墨跡落紙一刻發出淡淡金光，原本寫死咗嘅命運軌道微微歪開。你獲得 不羈意志。",
             effects: { consciousness: 12, karma: 6, addTags: ["#自由意志"] }
           }},
           { id: "c15_stop", label: "壓低聲線警告佢即刻停唱", tone: "danger", outcome: {

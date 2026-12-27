@@ -3,7 +3,7 @@
    支援選項點擊、嵌套分支展開、惡魔低鳴、永生和弦、稱號解鎖、死亡重音
    ========================================================================== */
 
-import { GAME_ID } from "./data-meta.js?v=20261227";
+import { GAME_ID } from "./data-meta.js?v=20261227b";
 
 const LS_MUTE_KEY = `${GAME_ID}_audioMuted`;
 
@@ -128,6 +128,66 @@ class FantasyAudioEngine {
     this._tone(ctx, 110, 0, 0.9, "sawtooth", 0.06, 55);
     this._tone(ctx, 103.83, 0.05, 0.95, "triangle", 0.05, 48.99);
     this._tone(ctx, 65.41, 0, 1.15, "sine", 0.09, 36.71);
+  }
+
+  playFootsteps() {
+    const ctx = this.unlock();
+    if (!ctx) return;
+    const offsets = [0.06, 0.48, 0.92];
+    offsets.forEach((off, idx) => {
+      const now = ctx.currentTime + off;
+      // Low muted sub-thud
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(idx % 2 === 0 ? 78 : 72, now);
+      osc.frequency.exponentialRampToValueAtTime(34, now + 0.14);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.09, now + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+
+      // Soft gravel scrape burst
+      try {
+        const len = Math.floor(ctx.sampleRate * 0.09);
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buf;
+        const filter = ctx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(520 + idx * 60, now);
+        const ng = ctx.createGain();
+        ng.gain.setValueAtTime(0.0001, now);
+        ng.gain.linearRampToValueAtTime(0.045, now + 0.015);
+        ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        noise.connect(filter);
+        filter.connect(ng);
+        ng.connect(ctx.destination);
+        noise.start(now);
+      } catch (_) {}
+    });
+  }
+
+  playEntityAppear(aura = "silver") {
+    const ctx = this.unlock();
+    if (!ctx) return;
+    if (aura === "crimson") {
+      this._tone(ctx, 82.41, 0, 0.72, "sawtooth", 0.04, 65.41);
+      this._tone(ctx, 123.47, 0.05, 0.65, "triangle", 0.032, 92.5);
+    } else if (aura === "gold") {
+      this._tone(ctx, 293.66, 0, 0.6, "sine", 0.04);
+      this._tone(ctx, 440, 0.08, 0.65, "triangle", 0.028);
+    } else {
+      this._tone(ctx, 110, 0, 0.65, "sine", 0.05, 98);
+      this._tone(ctx, 220, 0.06, 0.55, "triangle", 0.025, 196);
+    }
   }
 }
 

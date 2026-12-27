@@ -22,7 +22,7 @@ export const POOL_D = [
       start: {
         text: "高聳入雲嘅透明結晶塔內，無數星光順住銅管流入中央煉金爐。殘留嘅守塔傀儡只留下一句：「爐火仲有一次機會，你要煉賢者之石、偷學符文，定搶走架上星露？」",
         choices: [
-          { id: "c46_stone", label: "親自煉製「賢者之石」搏永生！", tone: "astral", next: "n_stone" },
+          { id: "c46_stone", label: "點燃星辰爐火，親自開煉賢者之石", tone: "astral", next: "n_stone" },
           { id: "c46_rune", label: "冷靜臨摹塔壁上嘅高階符文", tone: "arcane", outcome: {
             text: "雖然冇奪得至寶，但你完全掌握咗星辰秘術原理，意識與權能雙升。",
             effects: { consciousness: 10, power: 12, addTags: ["#秘術感知"] }
@@ -75,7 +75,7 @@ export const POOL_D = [
         text: "地底三千米竟藏住一座亮如白晝嘅古文明機房。玻璃穹頂中央漂浮住一部「意識上傳艙」，冷靜嘅機械聲響起：『檢測到高純度意識體，是否執行轉移協議？』",
         choices: [
           { id: "c47_upload", label: "坐入艙體，啟動意識上傳程序！", tone: "astral", next: "n_upload" },
-          { id: "c47_augment", label: "唔上傳住，只加裝 #機械義體", tone: "gold", outcome: {
+          { id: "c47_augment", label: "將冷冽古文明合金接駁上自己手臂", tone: "gold", outcome: {
             text: "冰冷合金與神經完美融合，拳頭力量暴增！但你知道意識低迷嗰陣，機體可能會反客為主……",
             effects: { power: 24, consciousness: -6, threat: 8, addTags: ["#機械義體"], queueCards: [{ cardId: "C101", delay: [3, 6], priority: 132 }] }
           }},
@@ -88,7 +88,7 @@ export const POOL_D = [
       n_upload: {
         text: "下載進度去到 75%，視野突然分裂成百萬條光纖數據流！要留喺人間，定係徹底飛入星網？",
         choices: [
-          { id: "c47_u_human", label: "保留人性錨點，以永生意識重返人間", tone: "astral", outcome: {
+          { id: "c47_u_human", label: "守住舊日溫度，帶住新核心返回人間", tone: "astral", outcome: {
             text: "你將肉身同光能核心重組，保留住笑與痛嘅記憶，正式成為「意識上傳永生者」！",
             effects: { consciousness: 14, power: 16, setImmortal: "意識上傳核心", addTags: ["#高維視角"] },
             sound: "immortal"
@@ -120,7 +120,7 @@ export const POOL_D = [
         title: "峽谷重逢：長大的銀龍",
         appendText: "轟隆雙翼掠過頭頂——嗰條盤踞峽谷嘅巨大銀龍突然停低動作，左翼仲隱約見到一道舊箭疤！佢低頭發出溫柔龍吟：「原來係你……」並主動褪下一片燦爛護心鱗遞向你！",
         addChoices: [
-          { id: "c48_gift", label: "笑住收下免費嘅 #龍鱗庇護！", tone: "gold", isHiddenUnlock: true, outcome: {
+          { id: "c48_gift", label: "伸手接下銀龍主動褪落嘅護心鱗甲", tone: "gold", isHiddenUnlock: true, outcome: {
             text: "銀龍鱗甲溫暖地貼合你胸口，未來一次致命刺殺或殺機爆錶，佢將會代你硬扛！",
             effects: { karma: 16, consciousness: 12, power: 10, addTags: ["#龍鱗庇護"] }
           }}
@@ -151,7 +151,7 @@ export const POOL_D = [
             stat: "power",
             scale: 0.008,
             success: {
-              text: "你硬接三道龍息風暴仍企得穩！銀龍大讚你嘅膽魄，賜予一片 #龍鱗庇護。",
+              text: "你硬接三道龍息風暴仍企得穩！銀龍大讚你嘅膽魄，賜予一片 銀龍護鱗。",
               effects: { power: 18, consciousness: 8, addTags: ["#龍鱗庇護"] }
             },
             fail: {
@@ -165,10 +165,10 @@ export const POOL_D = [
         text: "銀龍睜開一隻金琥珀色巨瞳，審視住你呢縷靈魂：「人類，你肯用咩換取龍族嘅守護？」",
         choices: [
           { id: "c48_a_oath", label: "立誓唔傷害任何龍裔幼崽", tone: "good", outcome: {
-            text: "誓約成光，銀龍親手賜予一片 #龍鱗庇護，你獲得稱號《龍語契主》！",
+            text: "誓約成光，銀龍親手賜予一片 銀龍護鱗，你獲得稱號《龍語契主》！",
             effects: { karma: 18, power: 10, addTags: ["#龍鱗庇護"] }
           }},
-          { id: "c48_a_star", label: "分享一縷 #星辰火種 溫暖龍蛋", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c48_a_star", label: "捧出一點微溫星光，輕輕靠近龍蛋", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "龍蛋發出清脆歡鳴！銀龍感激到極點，連帶幫你重塑身體潛能。",
             effects: { karma: 24, maxAgeDelta: 14, power: 14, addTags: ["#龍鱗庇護"] }
           }}
@@ -189,7 +189,7 @@ export const POOL_D = [
         text: "漂浮喺瀑布雲海上方嘅魔法學院舉行百年一度公開考。主考導師冷淡望住你：「展示一項你最拿手嘅本事，過唔到就跳返落去啦。」",
         choices: [
           { id: "c49_space", label: "展現星界與空間天賦", tone: "astral", next: "n_space" },
-          { id: "c49_power", label: "直接用強悍權能震裂測試水晶", tone: "gold", outcome: {
+          { id: "c49_power", label: "凝神蓄力，一掌拍向面前測試水晶", tone: "gold", outcome: {
             text: "水晶「咔啦」裂開三條紋！雖然暴力咗啲，但導師照樣批咗你榮譽席位。",
             effects: { power: 14, threat: 4, karma: 2 }
           }},
@@ -227,7 +227,7 @@ export const POOL_D = [
       start: {
         text: "禁書庫最底層嘅鎖鏈自己震動，一本生滿金色眼睛嘅厚書飛落你面前：「嘩，係識睇古語嘅聰明仔！想換絕世秘術？五載陽壽啫，抵到爛啦！」",
         choices: [
-          { id: "c50_pay", label: "爽快付 5 年壽元換絕世秘術", tone: "danger", outcome: {
+          { id: "c50_pay", label: "讓活體典籍抽走少少光陰，換取秘頁", tone: "danger", outcome: {
             text: "一陣涼意抽走五年青春，換嚟海量高階符文與預知術法！",
             effects: { maxAgeDelta: -5, power: 18, consciousness: 12, addTags: ["#秘術感知", "#預知之眼"] }
           }},
@@ -265,7 +265,7 @@ export const POOL_D = [
       start: {
         text: "岩漿河兩岸叮叮噹噹響不停。滿臉煤灰嘅矮人大師擦一擦汗：「火種開始熄啦！幫我搵火、打鐵，定係你有神兵想強化？」",
         choices: [
-          { id: "c51_fire", label: "分一縷 #星辰火種 救返地心熔爐！", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c51_fire", label: "將胸口微溫星輝注入快熄滅嘅熔爐", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "藍金色星火一碰煤炭就轟然燃旺！矮人族激動奉你為上賓，親自幫你重鍛全副裝備！",
             effects: { power: 22, karma: 18, maxAgeDelta: 6, addTags: ["#龍鱗庇護"] }
           }},
@@ -279,11 +279,11 @@ export const POOL_D = [
       n_upgrade: {
         text: "矮人大師舉起鍛錘：「星鋼定龍血淬火？講定先，出爐之後鋒利到連時間線都割得開。」",
         choices: [
-          { id: "c51_u_blade", label: "強化 #破曉聖劍（未有則重鑄雛形）", tone: "gold", outcome: {
+          { id: "c51_u_blade", label: "將破曉長劍遞俾矮人重鍛淬火", tone: "gold", outcome: {
             text: "清脆劍鳴震穿地穴！聖劍鋒芒更盛，足以斬破深淵陰霾。",
             effects: { power: 18, addTags: ["#破曉聖劍", "#聖劍覺醒"], grantTitles: ["T11"] }
           }},
-          { id: "c51_u_cyber", label: "為 #機械義體 換上古神合金", tone: "arcane", outcome: {
+          { id: "c51_u_cyber", label: "將手臂上嘅古舊機體交俾矮人升級", tone: "arcane", outcome: {
             text: "義體運轉變得絲滑無比，功率直線飆升。",
             effects: { power: 20, consciousness: 4, addTags: ["#機械義體"] }
           }}
@@ -305,11 +305,11 @@ export const POOL_D = [
         text: "濃霧之中無聲駛出一艘掛滿破帆嘅黑船，船長只得副骨架但仲叼住枝熄咗嘅煙斗：「想攞《永生海圖》？先同我玩一鋪靈魂輪盤啦！」",
         choices: [
           { id: "c52_roulette", label: "接過左輪，上桌玩靈魂輪盤", tone: "danger", next: "n_roulette" },
-          { id: "c52_steal_map", label: "唔玩廢話，直接潛入船長室搶《永生海圖》", tone: "astral", outcome: {
-            text: "海圖到手！上面竟然畫住一道直通 #時間裂隙 嘅航線，你急急跳海游返安全區。",
+          { id: "c52_steal_map", label: "趁船員唔為意，潛入船長室翻尋海圖", tone: "astral", outcome: {
+            text: "海圖到手！上面竟然畫住一道直通 時間裂縫 嘅航線，你急急跳海游返安全區。",
             effects: { consciousness: 6, threat: 12, addTags: ["#時間裂隙"] }
           }},
-          { id: "c52_purify", label: "點燃 #星辰火種 超度成船冤魂！", tone: "good", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c52_purify", label: "舉起掌心微溫星光，照亮成艘迷霧船甲板", tone: "good", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "幽靈船員一個個化作銀蝶散向海平線。船長臨消散前敬禮並贈予海圖與稱號《幽靈船噩夢》！",
             effects: { karma: 26, consciousness: 16, addTags: ["#時間裂隙"], grantTitles: ["T18"] }
           }}
@@ -366,7 +366,7 @@ export const POOL_D = [
         text: "黑霧深處藏住一隻被古神污染嘅樹魔，氣息十分煩躁：",
         choices: [
           { id: "c53_f_heal", label: "以歌聲與清醒意識安撫樹魔", tone: "good", outcome: {
-            text: "樹魔恢復寧靜化回古松，精靈贈予你最純粹嘅 #自然賜福。",
+            text: "樹魔恢復寧靜化回古松，精靈贈予你最純粹嘅 森林庇護。",
             effects: { karma: 22, consciousness: 12, maxAgeDelta: 10, addTags: ["#自然賜福"], grantTitles: ["T24"] }
           }},
           { id: "c53_f_slay", label: "果斷揮刃斬碎污染核心", tone: "gold", outcome: {
@@ -394,7 +394,7 @@ export const POOL_D = [
             text: "你喺絕對安靜中聽清咗自己最深處嘅聲音，意識穩固到宛如磐石。",
             effects: { consciousness: 18, karma: 8, addTags: ["#自由意志"] }
           }},
-          { id: "c54_highdim", label: "以 #高維視角 直接破解大門拓撲結構！", tone: "astral", requires: { allTags: ["#高維視角"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c54_highdim", label: "凝望門縫外嘅空間紋理，一步跨過去", tone: "astral", requires: { allTags: ["#高維視角"] }, hiddenWhenLocked: true, outcome: {
             text: "連巨像都未反應過嚟，你就從門縫「摺疊」咗過去，獨攬遺跡深處所有秘寶！",
             effects: { power: 18, consciousness: 14, maxAgeDelta: 10, addTags: ["#時間裂隙"] }
           }}
@@ -436,7 +436,7 @@ export const POOL_D = [
       start: {
         text: "赤紅火山口之上，一隻尾羽燒成金光嘅鳳凰清鳴一聲，縱身躍入熔岩池。崖邊留下幾根滾燙羽毛，仲有條寫住「浴火可重生」嘅古碑。",
         choices: [
-          { id: "c55_jump", label: "咬牙跳入神火搏浴火永生！", tone: "danger", next: "n_jump" },
+          { id: "c55_jump", label: "深吸一口氣，縱身躍入翻湧金白火焰", tone: "danger", next: "n_jump" },
           { id: "c55_feather", label: "小心翼翼拾起崖邊嘅鳳凰羽", tone: "gold", outcome: {
             text: "羽毛即刻化作溫熱光流融入胸口，壽元上限暴漲二十年！",
             effects: { maxAgeDelta: 20, consciousness: 8, karma: 6 }
@@ -499,12 +499,12 @@ export const POOL_D = [
       n_inhale: {
         text: "無數未來畫面喺眼前閃過！你要聚焦睇邊一段？",
         choices: [
-          { id: "c56_i_eye", label: "凝望殺機與陷阱嘅預警線", tone: "astral", outcome: {
-            text: "腦海多咗層清晰預判，正式獲得 #預知之眼！",
+          { id: "c56_i_eye", label: "專注睇向嗰啲微微震顫嘅暗色絲線", tone: "astral", outcome: {
+            text: "腦海多咗層清晰預判，正式獲得 預知直覺！",
             effects: { consciousness: 6, threat: -12, addTags: ["#預知之眼"] }
           }},
           { id: "c56_i_rift", label: "追逐一道不斷分叉嘅時間軌跡", tone: "arcane", outcome: {
-            text: "睇見平行世界嘅影子，意外捕捉到 #時間裂隙 氣息。",
+            text: "睇見平行世界嘅影子，意外捕捉到 時間裂縫 氣息。",
             effects: { consciousness: -4, addTags: ["#時間裂隙"] }
           }}
         ]
@@ -525,7 +525,7 @@ export const POOL_D = [
         choices: [
           { id: "c57_repair", label: "耗費心神幫佢修復意識核心", tone: "astral", next: "n_repair" },
           { id: "c57_salvage", label: "冷靜拆走能源模組裝上自己身體", tone: "gold", outcome: {
-            text: "高強度能量融入關節與神經，力量猛升但亦多咗 #機械義體 隱憂。",
+            text: "高強度能量融入關節與神經，力量猛升但亦多咗 古文明義體 隱憂。",
             effects: { power: 22, karma: -12, addTags: ["#機械義體"], queueCards: [{ cardId: "C101", delay: [3, 6], priority: 130 }] }
           }},
           { id: "c57_tower", label: "通報白塔審判庭接管殘骸", tone: "neutral", outcome: {
@@ -537,8 +537,8 @@ export const POOL_D = [
       n_repair: {
         text: "金屬羽翼微微展開，天使投射出一幅超越凡人理解嘅立體星圖：「感謝你。請接收我嘅觀察視角。」",
         choices: [
-          { id: "c57_r_view", label: "接收 #高維視角", tone: "astral", outcome: {
-            text: "整個人間霎時好似一張透明羊皮紙攤喺面前！你獲得 #高維視角。",
+          { id: "c57_r_view", label: "伸手觸碰天使投影出嘅立體星圖", tone: "astral", outcome: {
+            text: "整個人間霎時好似一張透明羊皮紙攤喺面前！你獲得 高維視界。",
             effects: { consciousness: 16, karma: 14, addTags: ["#高維視角"] }
           }},
           { id: "c57_r_spark", label: "請佢留低一團溫暖星火保命", tone: "good", outcome: {
@@ -567,7 +567,7 @@ export const POOL_D = [
             effects: { power: 16, karma: -8, threat: 8, addTags: ["#星辰火種"] }
           }},
           { id: "c58_guide", label: "引導餘溫暖化旁邊快被凍死嘅村落", tone: "good", outcome: {
-            text: "整條山村免於寒災，餘溫最後凝成一簇永不熄滅嘅 #星辰火種 投入你胸口！",
+            text: "整條山村免於寒災，餘溫最後凝成一簇永不熄滅嘅 微溫星光 投入你胸口！",
             effects: { karma: 24, consciousness: 12, threat: -8, addTags: ["#星辰火種"] }
           }}
         ]
@@ -575,8 +575,8 @@ export const POOL_D = [
       n_snatch: {
         text: "指尖掂到星核嘅瞬間，狂暴星光想撕開你肉身同時撐大你視野！",
         choices: [
-          { id: "c58_sn_mind", label: "將星能全部引入意識，覺醒 #高維視角", tone: "astral", outcome: {
-            text: "你睇見整個宇宙嘅脈搏同時間維度！獲得 #高維視角 與 #星辰火種。",
+          { id: "c58_sn_mind", label: "將狂暴星光引向眉心，望向穹頂之外", tone: "astral", outcome: {
+            text: "你睇見整個宇宙嘅脈搏同時間維度！獲得 高維視界 與 微溫星光。",
             effects: { consciousness: 16, power: 6, addTags: ["#高維視角", "#星辰火種"] }
           }},
           { id: "c58_sn_body", label: "灌入血肉鍛造超凡體魄", tone: "gold", outcome: {

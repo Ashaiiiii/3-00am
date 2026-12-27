@@ -16,15 +16,15 @@ export const POOL_E = [
         text: "十二名白甲聖騎士將客棧前後門鎖到密不透風，領隊宣讀羊皮傳票：「你身上散發出唔合常理嘅時間與異界氣息，即刻跟我們上白塔接受審查！」",
         choices: [
           { id: "c61_breakout", label: "硬打突圍，衝出白塔包圍網！", tone: "danger", outcome: {
-            text: "你硬撼聖騎士衝入夜色，威名震動全城，但白塔即刻將你列為頭號 #白塔公敵。",
+            text: "你硬撼聖騎士衝入夜色，威名震動全城，但白塔即刻將你列為頭號 白塔異端。",
             effects: { power: 16, karma: -10, threat: 24, addTags: ["#白塔公敵"], queueCards: [{ cardId: "C094", delay: [3, 6], priority: 144 }] }
           }},
-          { id: "c61_shadow", label: "打暗號叫 #影之盟友 放煙霧彈救場！", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c61_shadow", label: "輕扣手指發出暗號，靜待紫煙湧起", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
             text: "刺耳哨聲劃破夜空，紫煙瞬間淹沒成條街！聖騎士連你衣角都掂唔到。",
             effects: { threat: -14, consciousness: 6, power: 6 }
           }},
           { id: "c61_comply", label: "假意順從，趁機潛入白塔地底", tone: "astral", next: "n_dungeon" },
-          { id: "c61_authority", label: "亮出 #王權血脈 或 #破曉聖劍 壓制！", tone: "gold", requires: { anyTags: ["#王權血脈", "#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c61_authority", label: "緩緩亮出身上信物，等聖騎士自己退開", tone: "gold", requires: { anyTags: ["#王權血脈", "#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
             text: "騎士長見到你手中信物瞬間雙膝半跪！呢份氣場足以令整座白塔收斂三分。",
             effects: { power: 14, threat: -18, karma: 10, removeTags: ["#白塔公敵"] }
           }}
@@ -34,10 +34,10 @@ export const POOL_E = [
         text: "趁獄卒交班，你潛入白塔最底層，竟然見到一個羽翼折斷、被銀鏈鎖住嘅真天使！佢微弱望向你：「放我走，或者……偷我一滴血都好。」",
         choices: [
           { id: "c61_free_angel", label: "斬斷銀鏈放走被囚天使！", tone: "good", outcome: {
-            text: "聖光沖破地牢石頂！天使含笑贈你一簇 #星辰火種 後化光遠去，白塔大震但你問心無愧。",
+            text: "聖光沖破地牢石頂！天使含笑贈你一簇 微溫星光 後化光遠去，白塔大震但你問心無愧。",
             effects: { karma: 26, consciousness: 16, threat: 14, addTags: ["#星辰火種", "#白塔公敵"], queueCards: [{ cardId: "C094", delay: [4, 7], priority: 138 }] }
           }},
-          { id: "c61_steal_blood", label: "偷偷取走一滴天使之血延壽", tone: "danger", outcome: {
+          { id: "c61_steal_blood", label: "俯身以小瓶悄悄接住一滴發光聖血", tone: "danger", outcome: {
             text: "聖血暖透經脈，壽元上限暴漲，但你內心總覺得對唔住嗰雙絕望嘅眼。",
             effects: { maxAgeDelta: 18, karma: -18, threat: 8 }
           }}
@@ -71,7 +71,7 @@ export const POOL_E = [
       n_listen: {
         text: "你聽足整段交易——白塔暗中放過惡魔收債，換取教堂財庫翻倍！你要點處理呢份鐵證？",
         choices: [
-          { id: "c62_l_keep", label: "暗中記實 #教會黑幕 作為保命籌碼", tone: "arcane", outcome: {
+          { id: "c62_l_keep", label: "屏息記低整段密談，靜靜退回陰影", tone: "arcane", outcome: {
             text: "手握大主教死穴，日後就算上白塔大審判都可以反將一軍！",
             effects: { power: 10, threat: -10, addTags: ["#教會黑幕"] }
           }},
@@ -144,7 +144,7 @@ export const POOL_E = [
         text: "地窖蠟燭搖晃，暗影公會長老拋低一把無光匕首：「要入我哋門或者借暗巷通道，就去城北處理嗰個貪官——要殺、要偷信，抑或你有膽去報官？」",
         choices: [
           { id: "c64_kill", label: "乾淨利落暗殺貪官完成考驗", tone: "danger", outcome: {
-            text: "一夜之後城北少咗條吸血蟲。公會認同你嘅手段，奉你為 #影之盟友。",
+            text: "一夜之後城北少咗條吸血蟲。公會認同你嘅手段，奉你為 暗巷故人。",
             effects: { power: 16, karma: -12, threat: 10, addTags: ["#影之盟友"] }
           }},
           { id: "c64_steal", label: "唔殺人，改偷佢保險箱入面嘅貪污密函", tone: "arcane", next: "n_steal" },
@@ -158,7 +158,7 @@ export const POOL_E = [
         text: "密函到手！佢裡面同時寫住王室高官收賄名單——",
         choices: [
           { id: "c64_st_guild", label: "將密函交返暗影公會交差", tone: "gold", outcome: {
-            text: "長老讚你聰明又穩陣，即刻將 #影之盟友 徽章放喺你掌心。",
+            text: "長老讚你聰明又穩陣，即刻將 暗巷故人 徽章放喺你掌心。",
             effects: { power: 10, karma: 6, addTags: ["#影之盟友"] }
           }},
           { id: "c64_st_court", label: "影印一份拋上廣場令貪官倒台", tone: "good", outcome: {
@@ -276,11 +276,11 @@ export const POOL_E = [
         text: "教皇苦笑住靠返椅背：「你終於查到啦……咁你想公諸於世定用佢換大權？」",
         choices: [
           { id: "c67_e_public", label: "公諸於世，推翻虛偽神權", tone: "good", outcome: {
-            text: "信徒信仰重塑，你獲得 #教會黑幕 鐵證與極高業力，但白塔死士必將追殺。",
+            text: "信徒信仰重塑，你獲得 聖座密證 鐵證與極高業力，但白塔死士必將追殺。",
             effects: { karma: 26, threat: 22, addTags: ["#教會黑幕", "#白塔公敵"] }
           }},
-          { id: "c67_e_deal", label: "要求教皇秘密保護你免受所有通緝", tone: "arcane", outcome: {
-            text: "教皇簽下密令抹清通緝，你手握 #教會黑幕 籌碼。",
+          { id: "c67_e_deal", label: "向教皇索取一道護身密令", tone: "arcane", outcome: {
+            text: "教皇簽下密令抹清通緝，你手握 聖座密證 籌碼。",
             effects: { threat: -24, power: 12, addTags: ["#教會黑幕"], removeTags: ["#被通緝", "#白塔公敵"] }
           }}
         ]
@@ -338,7 +338,7 @@ export const POOL_E = [
         text: "高坐鐵椅上嘅盲眼審判官敲響銅尺：「唔好講廢話，呢座心靈天平只量真偽。你要老實接受測謊清通緝、強行干擾佢，定係直接斬斷佢？」",
         choices: [
           { id: "c69_truth", label: "坦然接受心靈測謊", tone: "good", next: "n_truth" },
-          { id: "c69_jam", label: "憑高意識逆向干擾天平指針！", tone: "astral", outcomeCheck: {
+          { id: "c69_jam", label: "閉目凝神，以靜念輕輕撥動銅盤氣流", tone: "astral", outcomeCheck: {
             baseChance: 0.46,
             stat: "consciousness",
             scale: 0.008,
@@ -352,7 +352,7 @@ export const POOL_E = [
             }
           }},
           { id: "c69_cut", label: "一劍斬斷天平宣告不受任何審判！", tone: "danger", outcome: {
-            text: "全場震動！你獲得絕對霸氣，同時正式成為 #白塔公敵。",
+            text: "全場震動！你獲得絕對霸氣，同時正式成為 白塔異端。",
             effects: { power: 18, threat: 22, addTags: ["#白塔公敵", "#自由意志"] }
           }}
         ]
@@ -399,7 +399,7 @@ export const POOL_E = [
         text: "法陣亮起柔白微光，佢摯愛嘅殘魂睜開眼微笑咗兩秒：「放手啦……」",
         choices: [
           { id: "c70_h_release", label: "勸法師溫柔送佢安息", tone: "good", outcome: {
-            text: "亡靈法師哭住謝你，臨離開前贈予你 #冥界通行證 作為答謝。",
+            text: "亡靈法師哭住謝你，臨離開前贈予你 黑鐵渡牌 作為答謝。",
             effects: { karma: 22, consciousness: 14, addTags: ["#冥界通行證"] }
           }},
           { id: "c70_h_force", label: "強行鎖住靈魂強續陽壽", tone: "danger", outcome: {
@@ -424,7 +424,7 @@ export const POOL_E = [
         choices: [
           { id: "c71_escort", label: "一路護送佢登上聖山之巔", tone: "good", next: "n_escort" },
           { id: "c71_free", label: "喺半路徹底幫佢打破教會精神枷鎖", tone: "astral", outcome: {
-            text: "少女重獲真正自由，臨別前留低一份 #星辰火種 同 #自由意志 祝福。",
+            text: "少女重獲真正自由，臨別前留低一份 微溫星光 同 不羈意志 祝福。",
             effects: { karma: 24, consciousness: 14, addTags: ["#星辰火種", "#自由意志"] }
           }},
           { id: "c71_steal", label: "搶走聖徽獨自離開", tone: "danger", outcome: {
@@ -436,7 +436,7 @@ export const POOL_E = [
       n_escort: {
         text: "聖山風雪呼嘯，你哋終於睇見雲端之上的黎明！聖女微笑閉目：",
         choices: [
-          { id: "c71_e_spark", label: "接下佢消散前凝結嘅 #星辰火種", tone: "astral", outcome: {
+          { id: "c71_e_spark", label: "雙手接住佢臨別留低嘅微溫光團", tone: "astral", outcome: {
             text: "一團永不冷卻嘅聖潔火光落入胸口，成為未來登神與破暗嘅關鍵！",
             effects: { karma: 26, consciousness: 16, maxAgeDelta: 8, addTags: ["#星辰火種"] }
           }},
@@ -453,7 +453,7 @@ export const POOL_E = [
     pool: "E",
     era: "both",
     category: "情報黑市",
-    icon: "🐦‍⬛",
+    icon: "🪶",
     title: "黑鴉情報販子",
     weight: 9,
     nodes: {
@@ -465,7 +465,7 @@ export const POOL_E = [
             effects: { consciousness: 10, power: 10, threat: -8, addTags: ["#預知之眼"] }
           }},
           { id: "c72_demon", label: "買入惡魔討債系統嘅後門弱點", tone: "gold", outcome: {
-            text: "手中多咗一份 #深淵內線 秘卷，討債人見到都要忌你三分！",
+            text: "手中多咗一份 深淵舊識 秘卷，討債人見到都要忌你三分！",
             effects: { consciousness: 6, power: 8, addTags: ["#深淵內線"] }
           }},
           { id: "c72_trade", label: "用自己一條前世秘密同佢交換", tone: "arcane", next: "n_trade" }
@@ -478,7 +478,7 @@ export const POOL_E = [
             text: "一份精確坐標飛入手中，隨時可直入裂隙探索。",
             effects: { addTags: ["#時間裂隙"], consciousness: 10 }
           }},
-          { id: "c72_tr_safe", label: "叫佢幫你抹走晒全大陸通緝紀錄", tone: "good", outcome: {
+          { id: "c72_tr_safe", label: "託佢將畫像與名冊悄悄抹去", tone: "good", outcome: {
             text: "翌日清晨所有黑市耳目同時將你改列「查無此人」。",
             effects: { threat: -24, removeTags: ["#被通緝"] }
           }}
@@ -540,7 +540,7 @@ export const POOL_E = [
             text: "和煦聖光洗滌心胸，業力暴漲，殺機緩緩退去。",
             effects: { karma: 26, threat: -10, consciousness: 6 }
           }},
-          { id: "c74_shadow", label: "踏上混沌側，擁抱極致權能", tone: "danger", outcome: {
+          { id: "c74_shadow", label: "踏上漆黑石側，感受沸騰力量湧動", tone: "danger", outcome: {
             text: "沸騰黑焰湧入雙掌，破壞力猛升，代價係光明勢力戒備起來。",
             effects: { power: 24, karma: -22, threat: 12 }
           }},
@@ -551,11 +551,11 @@ export const POOL_E = [
         text: "黑白兩氣喺你體內交織成太極般嘅星紋，一個問題響徹心底：「你行到最後，想成為點樣嘅意識？」",
         choices: [
           { id: "c74_m_free", label: "「唔屬光亦唔屬暗，只屬我自己。」", tone: "astral", outcome: {
-            text: "意識瞬間拔高到極致通透，獲得 #自由意志！",
+            text: "意識瞬間拔高到極致通透，獲得 不羈意志！",
             effects: { consciousness: 20, addTags: ["#自由意志"] }
           }},
           { id: "c74_m_watch", label: "「我要企喺更高處睇清楚呢盤棋。」", tone: "arcane", outcome: {
-            text: "雲海豁然開朗，你領悟到 #高維視角 嘅一縷玄機。",
+            text: "雲海豁然開朗，你領悟到 高維視界 嘅一縷玄機。",
             effects: { consciousness: 16, addTags: ["#高維視角"] }
           }}
         ]
@@ -593,7 +593,7 @@ export const POOL_E = [
             effects: { power: 20, threat: 12 }
           }},
           { id: "c75_w_truth", label: "許願睇清所有陰謀同暗箭", tone: "astral", outcome: {
-            text: "池水倒映出數條危險軌跡，贈予你 #預知之眼。",
+            text: "池水倒映出數條危險軌跡，贈予你 預知直覺。",
             effects: { consciousness: 10, threat: -12, addTags: ["#預知之眼"] }
           }}
         ]

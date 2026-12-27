@@ -48,7 +48,7 @@ export const POOL_B = [
             text: "一夜之間三十幾個貴族人頭落地，朝堂瞬間鴉雀無聲——但暗地裡嘅恨意已經煲到滾。",
             effects: { power: 24, karma: -28, threat: 26, addTags: ["#王權血脈"], grantTitles: ["T08"], queueCards: [{ cardId: "C093", delay: [3, 6], priority: 138 }] }
           }},
-          { id: "c16_mole", label: "以 #預知之眼 精準抓出內鬼", tone: "astral", requires: { anyTags: ["#預知之眼"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c16_mole", label: "凝望袖口微動，當朝點出暗藏嘅黑手", tone: "astral", requires: { anyTags: ["#預知之眼"] }, hiddenWhenLocked: true, outcome: {
             text: "你當朝點名宰相袖口藏住毒針，全場震驚！冇流多一滴無辜血就穩住大權。",
             effects: { power: 18, karma: 14, threat: -12, addTags: ["#王權血脈"], queueCards: [{ cardId: "C093", delay: [4, 7], priority: 125 }] }
           }}
@@ -57,7 +57,7 @@ export const POOL_B = [
       n_vault: {
         text: "王室寶庫大門虛掩，你避開兩輪巡衛後睇到兩樣頂級寶物：",
         choices: [
-          { id: "c16_v_sword", label: "偷走供奉喺正中嘅 #破曉聖劍", tone: "gold", outcome: {
+          { id: "c16_v_sword", label: "伸手握住供奉喺祭壇正中嘅長劍", tone: "gold", outcome: {
             text: "劍身微光一閃就順手跟住你走，寶庫警報遲咗十秒先響。",
             effects: { power: 16, threat: 14, karma: -8, addTags: ["#破曉聖劍", "#被通緝"] }
           }},
@@ -86,7 +86,7 @@ export const POOL_B = [
             text: "兩秒後宰相自己跪地抽搐，你鎮定叫御醫救駕。整場晚宴冇人夠膽再輕視你。",
             effects: { power: 16, karma: -10, threat: -6 }
           }},
-          { id: "c17_expose", label: "用秘術／預知當眾拆穿落毒手段", tone: "astral", requires: { anyTags: ["#秘術感知", "#預知之眼"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c17_expose", label: "指尖微亮，當眾照出酒液裡嘅破綻", tone: "astral", requires: { anyTags: ["#秘術感知", "#預知之眼"] }, hiddenWhenLocked: true, outcome: {
             text: "一記靈光令酒液即場冒出黑煙，連隱藏喺侍衛入面嘅同謀都露咗餡。",
             effects: { power: 14, consciousness: 8, karma: 10, threat: -14 }
           }},
@@ -264,7 +264,7 @@ export const POOL_B = [
               effects: { ending: "E04" }
             }
           }},
-          { id: "c21_shadow", label: "吹響暗哨叫 #影之盟友 劫法場！", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c21_shadow", label: "吹響暗哨叫 暗巷故人 劫法場！", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
             text: "滿場煙霧彈轟然爆開！暗影刺客將你從斷頭台邊緣拉走，順手塞多張假護照俾你。",
             effects: { threat: -14, consciousness: 6, power: 8, removeTags: ["#被通緝"] }
           }}
@@ -273,11 +273,11 @@ export const POOL_B = [
       n_repent: {
         text: "民眾吵足十分鐘，議會最後要求你用一項代價換取無罪釋放：",
         choices: [
-          { id: "c21_r_strip", label: "自願放棄 #王權血脈 換自由", tone: "good", outcome: {
+          { id: "c21_r_strip", label: "當眾折斷舊王室徽章，換取自由身", tone: "good", outcome: {
             text: "你喺萬眾見證下折斷王徽。殺機散盡，從此以凡人之身重新上路。",
             effects: { karma: 20, threat: -26, removeTags: ["#王權血脈", "#被通緝"] }
           }},
-          { id: "c21_r_exile", label: "交出部分權能換流放保命", tone: "neutral", outcome: {
+          { id: "c21_r_exile", label: "卸下過盛鋒芒，換一條離開王城嘅退路", tone: "neutral", outcome: {
             text: "你被護送出境，留得青山在，總有重返嘅一日。",
             effects: { power: -14, threat: -16, karma: 6 }
           }}
@@ -336,7 +336,7 @@ export const POOL_B = [
         text: "鄰國送嚟和平條約兼一門聯姻——蒙住紅紗嘅公主溫柔行禮，但佢行路嘅腳步輕得離譜，好似受過頂尖暗殺訓練。",
         choices: [
           { id: "c23_accept", label: "順水推舟接受聯姻", tone: "gold", next: "n_accept" },
-          { id: "c23_eye", label: "以 #預知之眼 拆穿公主袖中暗器！", tone: "astral", requires: { anyTags: ["#預知之眼"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c23_eye", label: "搶先望穿紅紗之下嗰道寒光", tone: "astral", requires: { anyTags: ["#預知之眼"] }, hiddenWhenLocked: true, outcome: {
             text: "紅紗掀開，原來真公主早已被調包！你反手擒下死士，鄰國嚇到即刻雙倍賠償和平金。",
             effects: { power: 16, consciousness: 10, threat: -14, karma: 10 }
           }},
@@ -548,7 +548,7 @@ export const POOL_B = [
             text: "對方數完錢爽快撕毀證據，暫時風平浪靜，但你總擔心佢遲早會再返嚟。",
             effects: { power: -8, threat: -10 }
           }},
-          { id: "c28_ally", label: "通知 #影之盟友 幫手反查源頭！", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c28_ally", label: "將信塞進暗巷磚縫，等故人查明來意", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
             text: "暗影公會半晚就查出原來係某個小貴族自作聰明。第二日佢自己登門跪低道歉兼封嘴。",
             effects: { threat: -18, power: 10, consciousness: 6 }
           }}
@@ -586,8 +586,8 @@ export const POOL_B = [
             text: "第二日無人再見過嗰個青年。秘密保住，但手裡沾上咗唔光彩嘅血。",
             effects: { karma: -18, threat: -6, power: 8 }
           }},
-          { id: "c29_decoy", label: "重金收買佢留喺台前做替死鬼！", tone: "arcane", outcome: {
-            text: "青年雙眼發光咁答應，從此你多咗個 #假國王替死鬼——下一次致命刺殺，佢會代你頂包。",
+          { id: "c29_decoy", label: "開出重價，叫佢著起你件外袍坐喺台前", tone: "arcane", outcome: {
+            text: "青年雙眼發光咁答應，從此你多咗個 假王替身——下一次致命刺殺，佢會代你頂包。",
             effects: { karma: -10, threat: -8, addTags: ["#假國王替死鬼"] }
           }}
         ]
@@ -630,7 +630,7 @@ export const POOL_B = [
             scale: 0.007,
             bonuses: [{ when: { anyTags: ["#命運賭徒", "#預知之眼"] }, add: 0.25 }],
             success: {
-              text: "骰盅掀開一刻海盜王拍爛張枱！佢豪爽交出旗艦鑰匙同 #海盜盟約，從此迷霧海域任你橫行。",
+              text: "骰盅掀開一刻海盜王拍爛張枱！佢豪爽交出旗艦鑰匙同 黑帆盟約，從此迷霧海域任你橫行。",
               effects: { power: 14, consciousness: 6, addTags: ["#海盜盟約"] }
             },
             fail: {
@@ -644,7 +644,7 @@ export const POOL_B = [
         text: "海盜王遞嚟兩把交錯彎刀：「結拜之後，我哋去搶腐敗貴族嘅稅船，定去探索傳說中嘅迷霧幽靈船？」",
         choices: [
           { id: "c30_b_tax", label: "劫富濟貧搶腐敗稅船", tone: "gold", outcome: {
-            text: "銀幣分俾沿岸漁民，全港高呼你個名，獲得 #海盜盟約。",
+            text: "銀幣分俾沿岸漁民，全港高呼你個名，獲得 黑帆盟約。",
             effects: { karma: 8, power: 10, threat: 8, addTags: ["#海盜盟約"] }
           }},
           { id: "c30_b_ghost", label: "直航迷霧深處搵幽靈船！", tone: "astral", outcome: {

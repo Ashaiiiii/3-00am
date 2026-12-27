@@ -19,15 +19,15 @@ export const POOL_G = [
         text: "午夜第十二聲鐘響一落，房內所有燈火同時轉成猩紅。高大瘦長嘅惡魔討債人踩住鎖鏈行出牆壁，攤開你當年簽下嘅血契：「連本帶利，今晩該還債喇。」",
         choices: [
           { id: "c91_fight", label: "拔劍反殺討債人！", tone: "danger", next: "n_fight" },
-          { id: "c91_pay", label: "交出一截權能／壽元請求延期", tone: "neutral", outcome: {
+          { id: "c91_pay", label: "垂眼割讓一份珍貴之物，換佢收起鎖鏈", tone: "neutral", outcome: {
             text: "討債人收走厚厚一份利息後點頭收起鎖鏈：「算你識做，下世繼續！」",
             effects: { power: -16, maxAgeDelta: -10, threat: -6, removeTags: ["#惡魔契約"], grantTitles: ["T14"] }
           }},
-          { id: "c91_rift", label: "撕開 #時間裂隙 將討債人流放！", tone: "astral", requires: { anyTags: ["#時間裂隙", "#時間沙漏"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c91_rift", label: "指尖劃開眼前微顫嘅銀藍時間裂縫", tone: "astral", requires: { anyTags: ["#時間裂隙", "#時間沙漏"] }, hiddenWhenLocked: true, outcome: {
             text: "銀藍漩渦硬生生將討債人同你張血契扯入時間夾縫！你當場白甩魔債，獲得《惡魔債主》！",
             effects: { consciousness: 10, power: 10, removeTags: ["#惡魔契約"], grantTitles: ["T14"] }
           }},
-          { id: "c91_insider", label: "亮出 #深淵內線 暗號叫惡魔之子幫手！", tone: "gold", requires: { allTags: ["#深淵內線"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c91_insider", label: "從袖中取出嗰片微熱黑鱗，遞到佢眼前", tone: "gold", requires: { allTags: ["#深淵內線"] }, hiddenWhenLocked: true, outcome: {
             text: "討債人見到黑色鱗片瞬間收起笑臉：「原來係少爺嘅朋友……呢筆帳一筆勾銷！」",
             effects: { threat: -14, power: 8, removeTags: ["#惡魔契約"], grantTitles: ["T14"] }
           }}
@@ -36,7 +36,7 @@ export const POOL_G = [
       n_fight: {
         text: "血色鎖鏈如毒蛇封死整間房，討債人張開黑翼壓頂而來！",
         choices: [
-          { id: "c91_f_all", label: "傾盡權能／聖劍正面斬斷鎖鏈！", tone: "danger", outcomeCheck: {
+          { id: "c91_f_all", label: "握緊兵刃，迎面劈向嗰條赤紅鎖鏈", tone: "danger", outcomeCheck: {
             baseChance: 0.38,
             stat: "power",
             scale: 0.008,
@@ -75,15 +75,15 @@ export const POOL_G = [
         text: "整條長街所有鋪門「啪啪」咁全部落閘！屋頂、後巷、馬車底同時閃出十幾道冷冽刀鋒——刺客公會決定今晚徹底結案。",
         choices: [
           { id: "c92_fight", label: "握緊武器殺出血路！", tone: "danger", next: "n_fight" },
-          { id: "c92_decoy", label: "放出 #假國王替死鬼 幫你引走全部殺手！", tone: "arcane", requires: { allTags: ["#假國王替死鬼"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c92_decoy", label: "丟出暗號，叫嗰個替身披起你件斗篷跑開", tone: "arcane", requires: { allTags: ["#假國王替死鬼"] }, hiddenWhenLocked: true, outcome: {
             text: "替死鬼著住你件斗篷跑向碼頭吸引咗晒火力，你輕鬆全身而退並抹平通緝！",
             effects: { threat: -34, removeTags: ["#假國王替死鬼", "#被通緝"] }
           }},
-          { id: "c92_ally", label: "打暗號叫 #影之盟友 出面調停", tone: "gold", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c92_ally", label: "輕敲兩下石牆，發出暗巷熟人嘅暗號", tone: "gold", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
             text: "屋頂主刺客收到暗號後舉手收隊：「原來係自己人，誤會。」",
             effects: { threat: -30, removeTags: ["#被通緝"] }
           }},
-          { id: "c92_dragon", label: "引動 #龍鱗庇護 硬擋致命暗箭！", tone: "astral", requires: { allTags: ["#龍鱗庇護"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c92_dragon", label: "將手掌按上胸口微溫嘅銀色鱗甲", tone: "astral", requires: { allTags: ["#龍鱗庇護"] }, hiddenWhenLocked: true, outcome: {
             text: "銀光護盾震碎所有淬毒飛刀，刺客嚇到掉頭就跑！",
             effects: { threat: -26, power: 10, removeTags: ["#龍鱗庇護", "#被通緝"] }
           }}
@@ -127,7 +127,7 @@ export const POOL_G = [
     boostWhen: [{ when: { allTags: ["#王權血脈"], minStep: 7 }, mult: 4.0 }],
     nodes: {
       start: {
-        text: "萬千市民舉住燈火同武器聚滿王城廣場，鐘樓大鐘敲響歷史性一響——你要憑 #王權血脈 迎來呢場命運總清算！",
+        text: "萬千市民舉住燈火同武器聚滿王城廣場，鐘樓大鐘敲響歷史性一響——你要憑 王室血脈 迎來呢場命運總清算！",
         choices: [
           { id: "c93_crown", label: "企上陽台面對萬民，揭開王座終局", tone: "gold", next: "n_crown" },
           { id: "c93_escape", label: "換上粗布衫趁亂扮平民離城", tone: "neutral", outcome: {
@@ -139,11 +139,11 @@ export const POOL_G = [
       n_crown: {
         text: "你今世累積嘅善業與鐵血，喺萬千雙眼睛注視下一覽無遺：",
         choices: [
-          { id: "c93_c_good", label: "以仁心與正業登基成《黃金盛世》！", tone: "good", requires: { minStats: { karma: 20 } }, hiddenWhenLocked: true, outcome: {
+          { id: "c93_c_good", label: "踏上高台，張開雙臂回應萬民呼聲", tone: "good", requires: { minStats: { karma: 20 } }, hiddenWhenLocked: true, outcome: {
             text: "歡呼聲穿透整片夜空！後世為你立起黃金石像，寫下最璀璨嘅賢王傳奇！",
             effects: { addImprints: ["golden_king"], grantTitles: ["T07"], ending: "E13" }
           }},
-          { id: "c93_c_continue", label: "宣佈將王權交予議會，繼續自己嘅意識旅程", tone: "astral", outcome: {
+          { id: "c93_c_continue", label: "將金冠放喺石台，微笑步入人海", tone: "astral", outcome: {
             text: "你笑住放下金冠步下高台，市民夾道送別，整座王國成為你最強大嘅友邦！",
             effects: { karma: 22, threat: -24, consciousness: 14, removeTags: ["#王權血脈"] }
           }},
@@ -179,12 +179,12 @@ export const POOL_G = [
       start: {
         text: "金色聖光柱從天而降，十二位滿副白銀重甲嘅白塔大審判騎士包圍咗整座山坡！「異端者，今日就由聖火代天行刑！」",
         choices: [
-          { id: "c94_dirt", label: "當眾甩出 #教會黑幕 鐵證反制！", tone: "gold", requires: { allTags: ["#教會黑幕"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c94_dirt", label: "從懷中拋出嗰疊蓋有聖座印章嘅密信", tone: "gold", requires: { allTags: ["#教會黑幕"] }, hiddenWhenLocked: true, outcome: {
             text: "騎士們睇完大主教勾結惡魔嘅密函即刻軍心大亂！審判庭連夜撤銷你所有罪名！",
             effects: { threat: -32, karma: 14, removeTags: ["#白塔公敵"] }
           }},
           { id: "c94_fight", label: "強行擊潰十二聖騎士陣型！", tone: "danger", next: "n_fight" },
-          { id: "c94_bribe", label: "交出一件寶貴力量／權能換取豁免", tone: "neutral", outcome: {
+          { id: "c94_bribe", label: "遞出一枚凝結力量嘅結晶求暫時收兵", tone: "neutral", outcome: {
             text: "審判官滿意收起你交出嘅力量結晶，暫時放過你一條生路。",
             effects: { power: -16, threat: -22, removeTags: ["#白塔公敵"] }
           }}
@@ -233,7 +233,7 @@ export const POOL_G = [
             text: "淋咗一夜凍水終於退燒，雖然虛弱咗少少但冇失控。",
             effects: { consciousness: -12, power: 6 }
           }},
-          { id: "c95_cleanse", label: "即刻搵忘川清露強行洗走血契！", tone: "good", next: "n_cleanse" },
+          { id: "c95_cleanse", label: "衝入暗巷藥鋪，試圖用冰涼清露沖散紅字", tone: "good", next: "n_cleanse" },
           { id: "c95_release", label: "索性釋放惡魔之力任由暴走", tone: "danger", outcome: {
             text: "一股猩紅火焰爆開震飛四周牆壁！力量狂飆，但殺機同意識壓力同時暴升。",
             effects: { power: 24, consciousness: -14, threat: 18, karma: -16 }
@@ -269,8 +269,8 @@ export const POOL_G = [
       start: {
         text: "胸口突然燙痛——黑沙旋風無聲湧入房內！身披金繃帶嘅古墓法老緩緩現身，空洞眼窩盯實你：「偷咗我嘅紅寶石心臟，諗住行得甩？」",
         choices: [
-          { id: "c96_return", label: "乖乖嘔出／還返一半權能平息佢怒火", tone: "neutral", outcome: {
-            text: "金沙卷走你一部份力量後化作星屑散去，#法老印記 亦正式解除。",
+          { id: "c96_return", label: "低頭將胸口澎湃嘅紅熱力量還返一半", tone: "neutral", outcome: {
+            text: "金沙卷走你一部份力量後化作星屑散去，法老詛咒 亦正式解除。",
             effects: { power: -16, threat: -12, removeTags: ["#法老印記"] }
           }},
           { id: "c96_destroy", label: "揮兵刃正面斬碎法老金身！", tone: "danger", next: "n_fight" },
@@ -293,10 +293,10 @@ export const POOL_G = [
         text: "古墓黃沙化作千百支金矛呼嘯而來——",
         choices: [
           { id: "c96_f_strike", label: "破開沙幕直刺法老胸口空洞", tone: "gold", outcome: {
-            text: "金色繃帶轟然崩裂！法老嘆息化塵，你徹底解開 #法老印記。",
+            text: "金色繃帶轟然崩裂！法老嘆息化塵，你徹底解開 法老詛咒。",
             effects: { power: 16, karma: 6, threat: -8, removeTags: ["#法老印記"] }
           }},
-          { id: "c96_f_star", label: "以 #星辰火種 淨化法老不散執念", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c96_f_star", label: "捧出微溫星光，靜靜照進法老空洞眼窩", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "金沙變成溫柔星雨，法老微笑躬身後安息並留贈祝福。",
             effects: { consciousness: 16, karma: 18, maxAgeDelta: 10, removeTags: ["#法老印記"] }
           }}
@@ -322,8 +322,8 @@ export const POOL_G = [
             text: "烈焰燒退樹靈，但成條森林對你記仇，殺機同惡業齊齊攀升。",
             effects: { power: 16, karma: -24, threat: 22 }
           }},
-          { id: "c97_calm", label: "用 #星辰火種 溫柔撫平樹心創傷", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
-            text: "藍金星光迅速癒合樹皮切口！樹靈震驚之後竟然回贈你 #自然賜福！",
+          { id: "c97_calm", label: "將掌心微溫星光輕輕按向裂開嘅樹皮", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
+            text: "藍金星光迅速癒合樹皮切口！樹靈震驚之後竟然回贈你 森林庇護！",
             effects: { karma: 24, consciousness: 12, maxAgeDelta: 10, addTags: ["#自然賜福"], grantTitles: ["T24"] }
           }}
         ]
@@ -331,7 +331,7 @@ export const POOL_G = [
       n_kneel: {
         text: "藤蔓緩緩鬆開你手腕，樹靈低頭望住那截神木：「誠心認錯唔係人人都做到。交返權能平息大地，定立誓護林？」",
         choices: [
-          { id: "c97_k_return", label: "主動歸還部份權能徹底贖罪", tone: "good", outcome: {
+          { id: "c97_k_return", label: "緩緩散去手中鋒芒，交予樹靈處置", tone: "good", outcome: {
             text: "樹靈接回斷枝後化作翠風散去，殺機驟降，善業大升。",
             effects: { power: -10, karma: 22, threat: -16, consciousness: 10 }
           }},
@@ -356,7 +356,7 @@ export const POOL_G = [
       start: {
         text: "天空突然烏雲密佈，一雙如山嶽般龐大嘅銀翼遮住整輪太陽！當日被你出賣嘅幼龍阿媽降臨眼前，龍口已經匯聚起足以熔化城牆嘅白熾龍焰！",
         choices: [
-          { id: "c98_pay", label: "即刻賠上所有財力與權能求饒贖罪", tone: "neutral", outcome: {
+          { id: "c98_pay", label: "雙膝微屈，掏盡身上珍藏求佢熄怒", tone: "neutral", outcome: {
             text: "你傾家蕩產換得對方冷哼退去，雖然重傷元氣但好彩逃過龍焰焚身。",
             effects: { power: -22, threat: -8, karma: 6 }
           }},
@@ -419,7 +419,7 @@ export const POOL_G = [
       n_team: {
         text: "雙劍合璧如入無人之境，轉眼就掃退所有敵人：",
         choices: [
-          { id: "c99_t_clean", label: "順藤摸瓜打垮僱主勢力，大降殺機", tone: "good", outcome: {
+          { id: "c99_t_clean", label: "連夜沿住線索反擊背後主使嘅宅邸", tone: "good", outcome: {
             text: "往後好長一段日子，冇人再夠膽隨便出紅單買你個頭！",
             effects: { threat: -32, power: 12, removeTags: ["#被通緝"] }
           }},
@@ -444,11 +444,11 @@ export const POOL_G = [
       start: {
         text: "銀月高掛，窗台飄落一片散發花香嘅月桂葉。當年喺火刑台獲你所救嘅銀髮女巫微笑現身：「報恩嘅時刻到啦——想要延壽藥、洗惡魔契，定係問下個奇遇喺邊？」",
         choices: [
-          { id: "c100_elixir", label: "收下佢親手熬製嘅「月華延壽藥」", tone: "good", outcome: {
+          { id: "c100_elixir", label: "雙手接過嗰瓶散發月色冷香嘅瓷瓶", tone: "good", outcome: {
             text: "溫柔月華洗遍全身，壽元上限暴漲二十二年，精神亦飽滿到爆！",
             effects: { maxAgeDelta: 22, consciousness: 14, karma: 10, incMetaCounter: "mysteryPotionsDrunk" }
           }},
-          { id: "c100_cleanse", label: "請佢施展淨化月咒洗走身上魔契／詛咒", tone: "astral", next: "n_cleanse" },
+          { id: "c100_cleanse", label: "坐入月光法陣，閉眼交託佢淨化舊印", tone: "astral", next: "n_cleanse" },
           { id: "c100_omen", label: "問佢下一個改寫命運嘅奇遇去向", tone: "arcane", outcome: {
             text: "佢遞上一盞銀光羅盤，指向即將出現嘅星辰煉金塔同時間裂隙！",
             effects: { consciousness: 12, addTags: ["#預知之眼"], queueCards: [{ cardId: "C046", delay: [2, 4], priority: 136 }] }
@@ -458,7 +458,7 @@ export const POOL_G = [
       n_cleanse: {
         text: "銀色月光將你包圍成繭，所有負面枷鎖即時顯形——",
         choices: [
-          { id: "c100_c_neg", label: "洗走一個最棘手嘅契約或負面狀態", tone: "good", outcome: {
+          { id: "c100_c_neg", label: "任由月光掃過身體最燙痛嗰道烙印", tone: "good", outcome: {
             text: "白煙散盡，身上最麻煩嗰條詛咒徹底被月光抹除！",
             effects: { consciousness: 16, threat: -14, removeOneNegativeTag: true }
           }},
@@ -483,11 +483,11 @@ export const POOL_G = [
     boostWhen: [{ when: { allTags: ["#機械義體"], maxStats: { consciousness: 55 } }, mult: 4.0 }],
     nodes: {
       start: {
-        text: "耳膜突然爆出尖銳電子雜訊——你安裝嘅 #機械義體 擅自啟動咗古文明防禦協定，試圖用冷酷邏輯覆寫你嘅人類情感同記憶！",
+        text: "耳膜突然爆出尖銳電子雜訊——你安裝嘅 古文明義體 擅自啟動咗古文明防禦協定，試圖用冷酷邏輯覆寫你嘅人類情感同記憶！",
         choices: [
           { id: "c101_suppress", label: "集中精神強行壓制 AI 子程式", tone: "astral", next: "n_suppress" },
           { id: "c101_merge", label: "放開敵意，同 AI 達成平等共生", tone: "gold", outcome: {
-            text: "雜訊瞬間變成清脆和音！你既保留咗人類溫度，又多咗超高運算邏輯與 #高維視角。",
+            text: "雜訊瞬間變成清脆和音！你既保留咗人類溫度，又多咗超高運算邏輯與 高維視界。",
             effects: { consciousness: 16, power: 14, addTags: ["#高維視角"] }
           }},
           { id: "c101_remove", label: "果斷忍痛拆除義體做返純粹血肉", tone: "good", outcome: {
@@ -499,7 +499,7 @@ export const POOL_G = [
       n_suppress: {
         text: "視野入面刷過無數行紅色代碼：『邏輯最優解：刪除情感模組』——",
         choices: [
-          { id: "c101_s_force", label: "憑 #自由意志 強行改寫最高權限！", tone: "astral", outcomeCheck: {
+          { id: "c101_s_force", label: "咬緊牙關，憑住自己呢股唔服輸嘅念頭硬頂", tone: "astral", outcomeCheck: {
             baseChance: 0.48,
             stat: "consciousness",
             scale: 0.008,
@@ -513,7 +513,7 @@ export const POOL_G = [
               effects: { consciousness: -20, power: 4 }
             }
           }},
-          { id: "c101_s_cut", label: "趁機拔斷總線保住意識", tone: "neutral", outcome: {
+          { id: "c101_s_cut", label: "狠心反手扯斷閃爍紅光嘅神經總線", tone: "neutral", outcome: {
             text: "險過剃頭，代價係拆除咗義體功能。",
             effects: { power: -8, consciousness: 10, removeTags: ["#機械義體"] }
           }}
@@ -534,10 +534,10 @@ export const POOL_G = [
     boostWhen: [{ when: { allTags: ["#破曉聖劍"] }, mult: 3.5 }],
     nodes: {
       start: {
-        text: "夜半營地，腰間嘅 #破曉聖劍 突然懸空震鳴！金色劍靈化作模糊人影冷冷問你：「跟住你行咗咁遠——你握住我，係想救人、稱霸，定只係怕死？」",
+        text: "夜半營地，腰間嘅 破曉聖劍 突然懸空震鳴！金色劍靈化作模糊人影冷冷問你：「跟住你行咗咁遠——你握住我，係想救人、稱霸，定只係怕死？」",
         choices: [
           { id: "c102_heart", label: "坦誠答佢並接受劍靈嘅心智試煉", tone: "gold", next: "n_heart" },
-          { id: "c102_force", label: "以強悍權能硬生生壓制劍靈聽話", tone: "danger", outcome: {
+          { id: "c102_force", label: "冷聲握緊劍柄，硬逼劍靈低頭臣服", tone: "danger", outcome: {
             text: "聖劍雖然暫時屈服於力量，但金芒暗淡咗半分，感覺未發揮到真正巔峰。",
             effects: { power: 16, karma: -10, consciousness: -6 }
           }},
@@ -551,7 +551,7 @@ export const POOL_G = [
         text: "劍靈化出一片純白黎明幻境，照出你最真實嘅願望：",
         choices: [
           { id: "c102_h_light", label: "「為咗喺最黑暗嘅時候，仍然有人敢抬頭望。」", tone: "good", outcome: {
-            text: "破曉聖劍爆發出沖天金輝，正式達成 #聖劍覺醒！獲封《聖劍主宰》！",
+            text: "破曉聖劍爆發出沖天金輝，正式達成 聖劍真光！獲封《聖劍主宰》！",
             effects: { power: 22, karma: 18, consciousness: 12, addTags: ["#聖劍覺醒"], grantTitles: ["T11"] }
           }},
           { id: "c102_h_free", label: "「唔做邊個嘅工具，只陪我斬開命運。」", tone: "astral", outcome: {
@@ -575,7 +575,7 @@ export const POOL_G = [
     boostWhen: [{ when: { allTags: ["#古神低語"] }, mult: 4.0 }],
     nodes: {
       start: {
-        text: "數十個著住濕漉漉麻袍嘅狂信徒深夜圍住你居住嘅旅店整齊跪低——佢哋聽見你腦海入面嘅 #古神低語，尊你為地上代行者！",
+        text: "數十個著住濕漉漉麻袍嘅狂信徒深夜圍住你居住嘅旅店整齊跪低——佢哋聽見你腦海入面嘅 深海低語，尊你為地上代行者！",
         choices: [
           { id: "c103_cult", label: "順勢成為邪教教主吸收信仰之力", tone: "danger", outcome: {
             text: "狂熱信仰湧入體內令力量暴升，但代價係理智搖搖欲墜、殺機直逼紅線。",
@@ -591,7 +591,7 @@ export const POOL_G = [
       n_sever: {
         text: "切斷古神連結嗰一瞬間，好似將鐵針由額角拔出嚟——",
         choices: [
-          { id: "c103_s_clean", label: "忍痛徹底清走 #古神低語！", tone: "good", outcome: {
+          { id: "c103_s_clean", label: "咬牙迎上刺痛，徹底扯斷耳邊迴盪嘅聲音", tone: "good", outcome: {
             text: "腦海終於重歸寧靜！你喺低語風暴下守住自己真名，獲頒《虛空聆聽者》！",
             effects: { consciousness: 22, karma: 18, removeTags: ["#古神低語"], grantTitles: ["T25"] }
           }},
@@ -618,7 +618,7 @@ export const POOL_G = [
       start: {
         text: "已經 {age} 歲嘅你照鏡見到滿頭銀白，手掌亦開始微震。檯面擺住一粒唔知邊位神秘訪客留低嘅血紅逆命丹，旁邊紙條寫住：『食咗，用魔債換永生；唔食，安然面對落幕。』",
         choices: [
-          { id: "c104_pill", label: "唔甘心！一口吞下血紅逆命丹強衝永生！", tone: "danger", next: "n_pill" },
+          { id: "c104_pill", label: "手指微顫，將血紅丹藥送入口中", tone: "danger", next: "n_pill" },
           { id: "c104_accept", label: "微笑收起丹藥，坦然面對生老病死", tone: "good", outcome: {
             text: "你泡咗壺熱茶望住晚霞，回顧呢一世所有遇見同錯過，內心溫暖得冇一絲遺憾……",
             effects: { ending: "E01" }
@@ -628,12 +628,12 @@ export const POOL_G = [
       n_pill: {
         text: "滾燙藥力瞬間將衰弱身軀點燃！惡魔嘅低笑同時喺耳邊響起——",
         choices: [
-          { id: "c104_p_take", label: "強行接納惡魔代價，跨入永生紀元！", tone: "astral", outcome: {
-            text: "白髮轉黑、心跳轟鳴！雖然背上 #惡魔契約，但你真係搶贏咗死神第一步！",
+          { id: "c104_p_take", label: "冷笑住點頭，任由紅火燒入血管", tone: "astral", outcome: {
+            text: "白髮轉黑、心跳轟鳴！雖然背上 紅字血契，但你真係搶贏咗死神第一步！",
             effects: { power: 16, karma: -16, threat: 14, setImmortal: "晚年血紅逆命丹", addTags: ["#惡魔契約"], queueCards: [{ cardId: "C091", delay: [3, 5], priority: 152 }] },
             sound: "immortal"
           }},
-          { id: "c104_p_half", label: "只吮吸外層藥力，延多十二年再講", tone: "neutral", outcome: {
+          { id: "c104_p_half", label: "只抿去表面微弱藥粉，留返幾分退路", tone: "neutral", outcome: {
             text: "身體頓時輕鬆返好多，唔使冒魔債風險就可以再行多一段路！",
             effects: { maxAgeDelta: 12, consciousness: 4 }
           }}
@@ -657,7 +657,7 @@ export const POOL_G = [
         text: "灰衣死神拎住兩隻瓷杯坐喺你對面，像老街坊一樣嘆氣：「又係你啊？呢條命運線你行咁多遍都未厭？飲杯茶，捉盤棋，贏咗放你走多段路！」",
         choices: [
           { id: "c105_chess", label: "坐低同死神捉一盤命運殘局！", tone: "astral", next: "n_chess" },
-          { id: "c105_ask", label: "笑問佢自己仲爭幾多結局未見過", tone: "neutral", outcome: {
+          { id: "c105_ask", label: "笑住問佢：「我呢條路，仲有幾遠？」", tone: "neutral", outcome: {
             text: "「去圖鑑望吓咪知囉，你仲有大把風景未行到！」死神輕拍你膊頭令你瞬間精神百倍！",
             effects: { consciousness: 20, maxAgeDelta: 10, threat: -14 }
           }},

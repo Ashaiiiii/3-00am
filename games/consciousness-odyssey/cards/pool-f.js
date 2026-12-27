@@ -17,7 +17,7 @@ export const POOL_F = [
         choices: [
           { id: "c76_listen", label: "閉眼聆聽完整嘅古神真名！", tone: "danger", next: "n_listen" },
           { id: "c76_copy", label: "冷靜只抄下祭壇邊緣無害嘅幾何符號", tone: "arcane", outcome: {
-            text: "保留住理智，仲解讀出高深空間構造，獲得 #秘術感知。",
+            text: "保留住理智，仲解讀出高深空間構造，獲得 秘術直覺。",
             effects: { consciousness: -4, power: 10, addTags: ["#秘術感知"] }
           }},
           { id: "c76_burn", label: "用火油與星光燒毀邪異祭壇", tone: "good", outcome: {
@@ -29,18 +29,18 @@ export const POOL_F = [
       n_listen: {
         text: "千萬隻閉合嘅星眼同時睜開——你嘅名字喺呢句真名面前顯得又細又脆！",
         choices: [
-          { id: "c76_l_resist", label: "憑極高意識硬撐住自我，強取古神賜福！", tone: "astral", outcomeCheck: {
+          { id: "c76_l_resist", label: "守住自己個名，硬聽到底睇吓見啲咩", tone: "astral", outcomeCheck: {
             baseChance: 0.34,
             stat: "consciousness",
             scale: 0.008,
             bonuses: [{ when: { anyTags: ["#自由意志", "#星辰火種", "#高維視角"] }, add: 0.24 }],
             success: {
-              text: "你竟然喺狂嘯嘅深海低語中守住自己真名！古神發出驚訝嗡鳴，賜予超越凡俗嘅不朽軀體——但亦留下 #古神低語。",
+              text: "你竟然喺狂嘯嘅深海低語中守住自己真名！古神發出驚訝嗡鳴，賜予超越凡俗嘅不朽軀體——但亦留下 深海低語。",
               effects: { power: 20, consciousness: -10, setImmortal: "古神賜福", addTags: ["#古神低語", "#高維視角"], grantTitles: ["T25"], queueCards: [{ cardId: "C103", delay: [3, 6], priority: 140 }] },
               sound: "immortal"
             },
             fail: {
-              text: "低語喺腦海炸開！你跪喺泥沙狂嘔，雖然撿回條命但染上 #古神低語。",
+              text: "低語喺腦海炸開！你跪喺泥沙狂嘔，雖然撿回條命但染上 深海低語。",
               effects: { consciousness: -22, power: 12, addTags: ["#古神低語"], queueCards: [{ cardId: "C103", delay: [3, 6], priority: 138 }] }
             }
           }},
@@ -64,8 +64,8 @@ export const POOL_F = [
       start: {
         text: "午夜鐘敲響第十二下，你竟然踏入咗一座漂浮於雲海之上嘅黑金拍賣廳。所有買家都戴住白面具，競價唔用金幣，而係用記憶、壽元同情感！",
         choices: [
-          { id: "c77_feather", label: "競投拍品一：《不死鳥之羽》", tone: "gold", next: "n_feather" },
-          { id: "c77_spark", label: "競投拍品二：《星辰火種》", tone: "astral", outcome: {
+          { id: "c77_feather", label: "舉牌競投嗰根仍發微熱嘅金紅羽毛", tone: "gold", next: "n_feather" },
+          { id: "c77_spark", label: "舉牌競投玻璃罩內嗰團靜靜旋轉嘅星光", tone: "astral", outcome: {
             text: "你押出一點氣運與精力成功中標！藍白色火種飄落掌心，拍賣記錄亦累計一筆。",
             effects: { consciousness: -6, power: 8, addTags: ["#星辰火種"], incMetaCounter: "dreamAuctionBids" }
           }},
@@ -78,11 +78,11 @@ export const POOL_F = [
       n_feather: {
         text: "《不死鳥之羽》燃燒住微光，主持問你要用穩陣方法煉化，定係連命搏浴火永生？",
         choices: [
-          { id: "c77_f_safe", label: "溫和吸收羽毛延長壽元", tone: "good", outcome: {
+          { id: "c77_f_safe", label: "閉眼緩緩感受羽毛滲入胸口嘅暖意", tone: "good", outcome: {
             text: "二十年青春靜靜注入脈絡，成場拍賣會最抵買嘅一單！",
             effects: { maxAgeDelta: 20, consciousness: 4, incMetaCounter: "dreamAuctionBids" }
           }},
-          { id: "c77_f_immortal", label: "一口氣吞入神羽強衝浴火永生！", tone: "astral", outcomeCheck: {
+          { id: "c77_f_immortal", label: "將整根發燙神羽按進心脈之中", tone: "astral", outcomeCheck: {
             baseChance: 0.35,
             stat: "consciousness",
             scale: 0.006,
@@ -180,7 +180,7 @@ export const POOL_F = [
         text: "終點站門後係一片閃爍數據與星砂嘅控制室，時間流速慢到幾乎靜止：",
         choices: [
           { id: "c79_dr_view", label: "記低星空運行嘅高維圖譜", tone: "astral", outcome: {
-            text: "意識跳出平面思維，正式獲得 #高維視角！",
+            text: "意識跳出平面思維，正式獲得 高維視界！",
             effects: { consciousness: 16, addTags: ["#高維視角"] }
           }},
           { id: "c79_dr_time", label: "趁機撥慢自己身上嘅時間針", tone: "gold", outcome: {
@@ -203,11 +203,11 @@ export const POOL_F = [
       start: {
         text: "兜帽底下浮住一雙銀色時鐘瞳孔。時間商人喺半空反轉一座琉璃沙漏，細砂竟然由下向上飛：「想倒退 15 年、快進 10 年，定你夠膽搶走佢？」",
         choices: [
-          { id: "c80_rewind", label: "向商人買下「倒退 15 年青春」", tone: "astral", outcome: {
+          { id: "c80_rewind", label: "請商人輕輕反轉手中嗰座琉璃沙漏", tone: "astral", outcome: {
             text: "銀光閃過，歲月倒流！你重拾十五年前嘅體魄與精神，同時寫低偷時紀錄！",
             effects: { ageDelta: -15, consciousness: 10, maxAgeDelta: 6, addTags: ["#時間裂隙"] }
           }},
-          { id: "c80_forward", label: "快進 10 年直接跳過眼前所有危機！", tone: "gold", next: "n_forward" },
+          { id: "c80_forward", label: "叫佢撥快時間針，直接踏過眼前亂局", tone: "gold", next: "n_forward" },
           { id: "c80_steal", label: "趁佢轉身，出手硬搶倒流沙漏！", tone: "danger", outcomeCheck: {
             baseChance: 0.44,
             stat: "power",
@@ -227,7 +227,7 @@ export const POOL_F = [
       n_forward: {
         text: "時間加速成一片模糊光帶，十年眨眼過去——",
         choices: [
-          { id: "c80_f_safe", label: "借十年時光徹底洗淨所有通緝與仇怨", tone: "good", outcome: {
+          { id: "c80_f_safe", label: "靜坐風中，任由十年塵埃掩埋舊跡", tone: "good", outcome: {
             text: "當年追殺你嘅人好多已經金盆洗手甚至作古，殺機歸於平靜！",
             effects: { ageDelta: 10, threat: -32, removeTags: ["#被通緝"] }
           }},
@@ -292,7 +292,7 @@ export const POOL_F = [
         badge: "閉環回響",
         appendText: "裂隙入面站出嘅，正係上一次閉環中嘅未來自己！佢微笑住講出你上一世嘅結局「{lastEndingName}」，並將一枚發光嘅前世標籤遞入你掌心……",
         addChoices: [
-          { id: "c82_loop_inherit", label: "接受未來自己贈禮，繼承 1 個前世標籤！", tone: "astral", isHiddenUnlock: true, outcome: {
+          { id: "c82_loop_inherit", label: "伸手接過未來自己遞來嘅微光信物", tone: "astral", isHiddenUnlock: true, outcome: {
             text: "跨時空嘅默契毋須多言！一縷星光烙入意識，你繼承咗上一世珍貴標籤兼回復滿神智。",
             effects: { consciousness: 18, inheritLastRunTag: true, addTags: ["#時間裂隙"] }
           }}
@@ -317,11 +317,11 @@ export const POOL_F = [
       n_enter: {
         text: "裂隙裡面星砂翻飛，三股截然不同嘅可能同時張開雙臂：",
         choices: [
-          { id: "c82_en_youth", label: "抽出青春碎片，逆轉 22 年歲月！", tone: "gold", outcome: {
+          { id: "c82_en_youth", label: "捉住裂隙裡飄浮嘅淡銀色時光碎片", tone: "gold", outcome: {
             text: "時光回捲令人頭暈但舒爽無比，你偷走咗超過二十年光陰，同時引來時間管理局目光！",
             effects: { ageDelta: -22, maxAgeDelta: 8, addTags: ["#時間裂隙"], threat: 12, grantTitles: ["T21"], queueCards: [{ cardId: "C117", delay: [3, 6], priority: 138 }] }
           }},
-          { id: "c82_en_loop", label: "伸手觸碰平行自我，達成《時間閉環》！", tone: "astral", outcome: {
+          { id: "c82_en_loop", label: "迎向裂隙對面嘅自己，輕輕相觸指尖", tone: "astral", outcome: {
             text: "過去、現在、未來三個指尖同時重合！時間摺成無始無終嘅銀色莫比烏斯環……",
             effects: { addImprints: ["time_looped"], grantTitles: ["T22"], ending: "E17" }
           }},
@@ -359,11 +359,11 @@ export const POOL_F = [
       n_ride: {
         text: "站喺巨鯨背上穿越大氣層邊緣，整顆星球好似一粒藍色玻璃珠咁轉動——",
         choices: [
-          { id: "c83_r_view", label: "擁抱呢份震撼，覺醒 #高維視角！", tone: "astral", outcome: {
-            text: "呢一刻你終於明白何謂渺小與無限。獲得 #高維視角！",
+          { id: "c83_r_view", label: "張開雙臂，靜靜凝望腳下呢顆藍色星珠", tone: "astral", outcome: {
+            text: "呢一刻你終於明白何謂渺小與無限。獲得 高維視界！",
             effects: { consciousness: 20, karma: 12, addTags: ["#高維視角"] }
           }},
-          { id: "c83_r_star", label: "收集鯨翼散落嘅一點 #星辰火種", tone: "gold", outcome: {
+          { id: "c83_r_star", label: "捧起鯨翼抖落嘅那點溫熱星塵", tone: "gold", outcome: {
             text: "星屑落入掌心暖融融，成為未來引路燈塔。",
             effects: { consciousness: 12, addTags: ["#星辰火種"] }
           }}
@@ -389,7 +389,7 @@ export const POOL_F = [
           }},
           { id: "c84_king", label: "偷偷鑽入國王夢境，勸佢主動退位！", tone: "gold", next: "n_king" },
           { id: "c84_haven", label: "只為自己編織一座永不崩塌嘅意識避風港", tone: "astral", outcome: {
-            text: "獲得 #夢境織網 守護，意識變得堅不可摧。",
+            text: "獲得 織夢絲線 守護，意識變得堅不可摧。",
             effects: { consciousness: 24, addTags: ["#夢境織網"] }
           }}
         ]
@@ -426,7 +426,7 @@ export const POOL_F = [
             effects: { karma: 22, consciousness: 8, threat: -6 }
           }},
           { id: "c85_sync", label: "順應夢囈頻率，偷取一點禁忌力量", tone: "danger", next: "n_sync" },
-          { id: "c85_star", label: "以 #星辰火種 淨化鎮底嘅夢境污染！", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c85_star", label: "將胸口星輝緩緩按向微震嘅青石地", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "銀藍光芒穿透地殼令古神重新熟睡！你獲得稱號《虛空聆聽者》與大量清明！",
             effects: { karma: 26, consciousness: 20, power: 10, removeTags: ["#古神低語"], grantTitles: ["T25"] }
           }}
@@ -436,7 +436,7 @@ export const POOL_F = [
         text: "龐大又混亂嘅古神知識塞爆你腦海，你要硬接定見好就收？",
         choices: [
           { id: "c85_s_all", label: "咬牙撐住吸收禁忌力量！", tone: "danger", outcome: {
-            text: "力量爆升，但腦裡開始日夜迴盪住 #古神低語……",
+            text: "力量爆升，但腦裡開始日夜迴盪住 深海低語……",
             effects: { power: 24, consciousness: -16, addTags: ["#古神低語"], grantTitles: ["T25"], queueCards: [{ cardId: "C103", delay: [3, 6], priority: 136 }] }
           }},
           { id: "c85_s_stop", label: "即刻掩耳撤退保住神智", tone: "neutral", outcome: {
@@ -463,7 +463,7 @@ export const POOL_F = [
             text: "你遞出舊劍換嚟一把沾住異界星塵嘅神兵，戰鬥力暴增！",
             effects: { power: 20, addTags: ["#破曉聖劍"] }
           }},
-          { id: "c86_age", label: "同對方交換一部分剩餘壽元氣息", tone: "astral", next: "n_age" },
+          { id: "c86_age", label: "與對面嘅自己交換一點時間氣息", tone: "astral", next: "n_age" },
           { id: "c86_coop", label: "兩位自己聯手打退門口追來嘅異界獵犬！", tone: "good", outcome: {
             text: "背靠背作戰爽到震！擊退敵人後兩人擊掌告別，身心雙豐收。",
             effects: { power: 16, consciousness: 14, karma: 10, threat: -8 }
@@ -516,8 +516,8 @@ export const POOL_F = [
             text: "滿血復活般清醒！業力亦同時大幅回暖。",
             effects: { consciousness: 28, karma: 22 }
           }},
-          { id: "c87_sh_spark", label: "將匯聚嘅祈願凝成 #星辰火種", tone: "astral", outcome: {
-            text: "萬點微光收進胸口化作 #星辰火種，成為永生之路嘅好拍檔。",
+          { id: "c87_sh_spark", label: "將周圍微弱光點輕輕收歸掌心", tone: "astral", outcome: {
+            text: "萬點微光收進胸口化作 微溫星光，成為永生之路嘅好拍檔。",
             effects: { consciousness: 22, karma: 14, addTags: ["#星辰火種"] }
           }}
         ]
@@ -541,7 +541,7 @@ export const POOL_F = [
             effects: { karma: 16, consciousness: 14, threat: -14 }
           }},
           { id: "c88_swallow", label: "偷偷吞下一片發光碎片強化預知", tone: "gold", outcome: {
-            text: "眼底閃過金屑，你終於擁有極致嘅 #預知之眼！",
+            text: "眼底閃過金屑，你終於擁有極致嘅 預知直覺！",
             effects: { consciousness: 6, power: 8, addTags: ["#預知之眼"] }
           }},
           { id: "c88_peek", label: "直視最大嗰塊碎片，窺探造物主真相！", tone: "astral", next: "n_peek" }
@@ -551,7 +551,7 @@ export const POOL_F = [
         text: "你竟然睇見一層又一層文字卡片、浮動嘅數值、仲有螢幕對面正思考下一個選擇嘅目光……",
         choices: [
           { id: "c88_p_smile", label: "向「設計者」微笑致意，保持高維清醒", tone: "astral", outcome: {
-            text: "成個人間嘅限制仿佛鬆綁咗少少！獲得 #高維視角 與 #自由意志。",
+            text: "成個人間嘅限制仿佛鬆綁咗少少！獲得 高維視界 與 不羈意志。",
             effects: { consciousness: 18, addTags: ["#高維視角", "#自由意志"] }
           }},
           { id: "c88_p_shiver", label: "心跳加速，急急移開視線返去當下", tone: "neutral", outcome: {
@@ -575,7 +575,7 @@ export const POOL_F = [
       start: {
         text: "灰銀色河水靜靜流動，飲一啖就可以洗去身上一個最討厭嘅烙印或者一段噩夢——代價係同時要抹走一小段無害記憶。",
         choices: [
-          { id: "c89_cleanse", label: "捧起河水，洗走 1 個負面狀態！", tone: "good", next: "n_cleanse" },
+          { id: "c89_cleanse", label: "蹲落河邊，捧起一掬灰銀色涼水", tone: "good", next: "n_cleanse" },
           { id: "c89_refuse", label: "拒絕遺忘，堅持背負住所有過去行落去", tone: "astral", outcome: {
             text: "「好嘅壞嘅都係我自己。」呢份執著令你嘅意識變得極度凝實。",
             effects: { consciousness: 18, karma: 10, addTags: ["#自由意志"] }
@@ -585,11 +585,11 @@ export const POOL_F = [
       n_cleanse: {
         text: "涼透心脾嘅河水準備沖刷你身上嘅沉重枷鎖：",
         choices: [
-          { id: "c89_c_neg", label: "精準沖走一個負面標籤（契約／通緝／低語）", tone: "good", outcome: {
+          { id: "c89_c_neg", label: "將河水灑向臂上嗰道最沉重嘅舊烙印", tone: "good", outcome: {
             text: "一陣灰煙離體散入河面，背後多年沉重感覺瞬間減輕晒！",
             effects: { consciousness: 10, threat: -14, removeOneNegativeTag: true }
           }},
-          { id: "c89_c_threat", label: "將全部洗禮用來沖散周圍嘅殺機與追兵", tone: "neutral", outcome: {
+          { id: "c89_c_threat", label: "將河水撒向來時嘅泥路，抹去氣息", tone: "neutral", outcome: {
             text: "仇家嘅記憶彷彿同時模糊咗少少，世界突然清靜返晒。",
             effects: { threat: -28, consciousness: 6 }
           }}
@@ -613,9 +613,9 @@ export const POOL_F = [
             text: "你保留住凡人真實溫度，並獲贈十年安康歲月與滿格清明。",
             effects: { maxAgeDelta: 12, consciousness: 14, karma: 12 }
           }},
-          { id: "c90_ring12", label: "奮力敲響第 12 聲，撕開永生門縫！", tone: "astral", next: "n_ring12" },
+          { id: "c90_ring12", label: "用力拉下鐘繩，敲響第十二聲巨響", tone: "astral", next: "n_ring12" },
           { id: "c90_destroy", label: "拆毀逆時齒輪，令時間恢復正常", tone: "neutral", outcome: {
-            text: "整條山谷恢復咗自然日出日落，時間裂隙平靜下嚟，獲賜 #自由意志。",
+            text: "整條山谷恢復咗自然日出日落，時間裂隙平靜下嚟，獲賜 不羈意志。",
             effects: { karma: 16, power: 10, threat: -8, addTags: ["#自由意志"] }
           }}
         ]

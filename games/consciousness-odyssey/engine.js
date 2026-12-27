@@ -9,8 +9,8 @@ import {
   IMPRINTS_BY_ID,
   TITLES_BY_ID,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227";
+} from "./data-meta.js?v=20261227b";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227b";
 
 export function randomInt(min, max, rng = Math.random) {
   const lo = Math.ceil(Math.min(min, max));

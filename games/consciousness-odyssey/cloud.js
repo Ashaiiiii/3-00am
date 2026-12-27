@@ -7,8 +7,8 @@
      - 必備頂層四欄位：version, updatedAt, run (絕不為 null), meta
    ========================================================================== */
 
-import { getFirebaseClient } from "../../shared/firebase-client.js?v=20261227";
-import { GAME_ID, GAME_VERSION, TITLES_BY_ID } from "./data-meta.js?v=20261227";
+import { getFirebaseClient } from "../../shared/firebase-client.js?v=20261227b";
+import { GAME_ID, GAME_VERSION, TITLES_BY_ID } from "./data-meta.js?v=20261227b";
 
 export const SAVE_CODE_PREFIX = "FATE-";
 export const SAVE_CODE_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -57,6 +57,17 @@ export function normalizeSaveCode(raw) {
 
 export function isValidSaveCode(code) {
   return SAVE_CODE_REGEX.test(String(code || "").trim());
+}
+
+/**
+ * 遮罩存檔碼，避免喺公開排行榜露出完整雲端存取碼（例：FATE-MDRGMH → FATE-***GMH）。
+ */
+export function maskSaveCode(code) {
+  const clean = String(code || "").trim().toUpperCase();
+  const parts = clean.split("-");
+  if (parts.length !== 2 || parts[1].length < 4) return "FATE-******";
+  const tail = parts[1].slice(-3);
+  return `${parts[0]}-***${tail}`;
 }
 
 /**
@@ -160,7 +171,7 @@ export function buildLeaderboardEntry(saveCode, meta, nowTs = Date.now()) {
     saveCode: safeCode,
     nickname: String(m.nickname || "無名意識").trim().slice(0, 18) || "無名意識",
     equippedTitleId: titleObj ? titleObj.id : "",
-    equippedTitleName: titleObj ? titleObj.name : "初醒意識",
+    equippedTitleName: titleObj ? titleObj.name : "",
     unlockedEndingsCount: unlockedEndings.length,
     unlockedTitlesCount: unlockedTitles.length,
     maxAgeReached: Number(m.maxAgeReached) || 0,
@@ -327,7 +338,7 @@ export async function fetchLeaderboard() {
           saveCode: normalizeSaveCode(row.saveCode || key) || key,
           nickname: String(row.nickname || "無名意識").trim().slice(0, 18) || "無名意識",
           equippedTitleId: String(row.equippedTitleId || ""),
-          equippedTitleName: String(row.equippedTitleName || "初醒意識"),
+          equippedTitleName: row.equippedTitleId ? String(row.equippedTitleName || "") : "",
           unlockedEndingsCount: Number(row.unlockedEndingsCount) || 0,
           unlockedTitlesCount: Number(row.unlockedTitlesCount) || 0,
           maxAgeReached: Number(row.maxAgeReached) || 0,

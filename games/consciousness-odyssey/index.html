@@ -3,21 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#080716" />
+  <meta name="theme-color" content="#070612" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="《意識之途：無盡命運》120 張奇幻多層嵌套事件卡 × 凡人／永生雙紀元 × 12 種跨世印記 × Firebase 雲端存檔與輪迴排行榜。" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080716'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23a78bfa' stroke-width='2.5'/%3E%3Cpath d='M12 32 Q32 16 52 32 Q32 48 12 32 Z' fill='%23312e81' stroke='%23e9d5ff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E" />
+  <meta name="description" content="《意識之途：無盡命運》第一人稱奇幻多分支冒險 × 寫實油畫場景 × 120 張神秘命運卡 × 跨世輪迴與雲端排行。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070612'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23d4af37' stroke-width='2.2'/%3E%3Cpath d='M12 32 Q32 16 52 32 Q32 48 12 32 Z' fill='%231e1b4b' stroke='%23e9d5ff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261227" />
+  <link rel="stylesheet" href="./style.css?v=20261227b" />
 </head>
-<body data-theme="mortal">
-  <!-- 動態星界粒子背景 -->
+<body data-theme="mortal" data-mode="home">
+  <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入） -->
+  <div id="pov-world" class="pov-world" aria-hidden="true">
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227b" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227b" alt="" decoding="async" />
+    <div class="pov-fog pov-fog-left"></div>
+    <div class="pov-fog pov-fog-right"></div>
+    <div class="pov-scrim-top"></div>
+    <div class="pov-scrim-bottom"></div>
+    <div class="pov-vignette"></div>
+  </div>
+
+  <!-- 動態天氣粒子與光影層 -->
   <canvas id="bg-particles" aria-hidden="true"></canvas>
-  <div class="ambient-vignette" aria-hidden="true"></div>
 
   <!-- 稱號解鎖頂部橫幅 -->
   <div id="title-banner-container" class="title-banner-container" aria-live="polite"></div>
@@ -26,12 +36,14 @@
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
   <div class="app-shell">
-    <!-- 頂部導覽與工具列 -->
+    <!-- 頂部精簡半透明導覽列 -->
     <header class="top-bar" aria-label="遊戲功能列">
       <div class="top-row-main">
         <a href="../../" id="hub-back-btn" class="hub-back-btn" aria-label="返回遊戲大廳" title="返回遊戲大廳">
-          <span aria-hidden="true">←</span>
-          <span>返回大廳</span>
+          <svg class="ui-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>返回遊戲大廳</span>
         </a>
         <div class="top-brand">
           <span class="brand-title">意識之途</span>
@@ -39,7 +51,7 @@
         </div>
         <div class="top-status-right">
           <span id="sync-indicator" class="sync-indicator" title="雲端存檔狀態">● 本機</span>
-          <button type="button" id="btn-audio" class="icon-btn" aria-label="音效開關" title="音效開關">🔊</button>
+          <button type="button" id="btn-audio" class="icon-btn" aria-label="音效開關" title="音效開關"></button>
         </div>
       </div>
 
@@ -56,16 +68,16 @@
       <!-- ==================== 畫面一：意識起點選擇 ==================== -->
       <section id="view-home" class="stage-view">
         <div class="hero-card glass-panel">
-          <div class="hero-eyebrow">CONSCIOUSNESS ODYSSEY · 120 FATE CARDS</div>
+          <div class="hero-eyebrow">CONSCIOUSNESS ODYSSEY · FIRST-PERSON FATE</div>
           <h1 class="hero-title">意識之途：無盡命運</h1>
           <p class="hero-subtitle">
-            唔再局限單一國王身份——今次你扮演嘅係「自己嘅意識」。穿越凡人歲月與永生紀元，用 120 張多層嵌套奇幻事件卡同 12 種跨世印記，改寫無數世嘅命運。
+            今次你扮演嘅係「自己嘅意識」。踏入迷霧荒原、染血王座與紅月十字路口，直面未知嘅存在，憑直覺翻開屬於你嘅命運卡牌。
           </p>
 
           <div class="player-badge-row">
             <div class="player-pill">
               <span class="label">稱號</span>
-              <strong id="home-equipped-title">未裝備</strong>
+              <strong id="home-equipped-title">未裝備稱號</strong>
             </div>
             <div class="player-pill">
               <span class="label">旅人</span>
@@ -105,7 +117,7 @@
         <div id="resume-card" class="resume-card glass-panel hidden">
           <div class="resume-info">
             <div class="resume-kicker">偵測到未完成嘅輪迴</div>
-            <div id="resume-desc" class="resume-desc">第 1 步 · 荒原旅人</div>
+            <div id="resume-desc" class="resume-desc">第 1 段路程 · 荒原旅人</div>
           </div>
           <div class="resume-actions">
             <button type="button" id="btn-resume-run" class="btn btn-primary">繼續旅程 →</button>
@@ -120,22 +132,22 @@
         <div id="origins-grid" class="origins-grid"></div>
       </section>
 
-      <!-- ==================== 畫面二：遊玩主畫面 ==================== -->
-      <section id="view-play" class="stage-view hidden">
-        <!-- 五大核心數值 HUD -->
+      <!-- ==================== 畫面二：第一人稱沉浸遊玩視角 ==================== -->
+      <section id="view-play" class="stage-view pov-play-view hidden">
+        <!-- 精簡半透明頂部 HUD -->
         <div class="hud-panel glass-panel" aria-label="核心狀態">
           <div class="hud-meta-line">
             <div class="hud-origin">
-              <span id="hud-origin-icon">✨</span>
-              <span id="hud-origin-name">荒原旅人</span>
+              <span id="hud-location-name" class="hud-location">迷霧荒原・隕石岔路</span>
               <span class="hud-sep">·</span>
-              <span id="hud-step">第 1 段路程</span>
+              <span id="hud-origin-name" class="hud-origin-text">荒原旅人</span>
+              <span class="hud-sep">·</span>
+              <span id="hud-step">第 1 段</span>
             </div>
-            <div id="hud-causal-badge" class="hud-causal-badge hidden">⛓️ 連鎖 0</div>
+            <div id="hud-causal-badge" class="hud-causal-badge hidden">連鎖 0</div>
           </div>
 
           <div class="stats-grid">
-            <!-- 壽命 -->
             <div class="stat-item stat-age" id="stat-age-box">
               <div class="stat-top">
                 <span class="stat-name">壽元</span>
@@ -146,7 +158,6 @@
               </div>
             </div>
 
-            <!-- 意識 -->
             <div class="stat-item">
               <div class="stat-top">
                 <span class="stat-name">意識</span>
@@ -157,7 +168,6 @@
               </div>
             </div>
 
-            <!-- 權能 -->
             <div class="stat-item">
               <div class="stat-top">
                 <span class="stat-name">權能</span>
@@ -168,7 +178,6 @@
               </div>
             </div>
 
-            <!-- 業力 (-100 ~ +100) -->
             <div class="stat-item">
               <div class="stat-top">
                 <span class="stat-name">業力</span>
@@ -180,7 +189,6 @@
               </div>
             </div>
 
-            <!-- 殺機 -->
             <div class="stat-item" id="stat-threat-box">
               <div class="stat-top">
                 <span class="stat-name">殺機</span>
@@ -192,50 +200,67 @@
             </div>
           </div>
 
-          <!-- 當前標籤與印記條 -->
           <div id="active-tags-bar" class="tags-bar"></div>
         </div>
 
-        <!-- 事件卡主舞台 -->
-        <article id="event-card" class="event-card glass-panel">
-          <div class="card-header">
-            <div class="card-meta-left">
-              <span id="card-id-pill" class="card-id-pill">C001</span>
-              <span id="card-category" class="card-category">星界初遇</span>
-              <span id="card-causal-pill" class="card-flag-pill hidden">⛓️ 因果連鎖</span>
+        <!-- 中央開闊第一人稱視野：生物／關鍵人物登場舞台 + 行進過場 -->
+        <div class="pov-center-viewport" id="pov-center-viewport">
+          <div id="pov-entity-stage" class="pov-entity-stage hidden" data-aura="crimson">
+            <div class="entity-aura" aria-hidden="true"></div>
+            <img id="entity-portrait" class="entity-portrait hidden" alt="" decoding="async" />
+            <div id="entity-apparition" class="entity-apparition hidden" aria-hidden="true"></div>
+            <div id="entity-nameplate" class="entity-nameplate">
+              <span id="entity-name" class="entity-name"></span>
+              <span id="entity-subtitle" class="entity-subtitle"></span>
             </div>
-            <span id="card-depth-pill" class="card-depth-pill">第 1 層</span>
           </div>
 
-          <div id="card-mutation-banner" class="mutation-banner hidden"></div>
+          <!-- 行進過場浮層 -->
+          <div id="travel-overlay" class="travel-overlay hidden" aria-live="polite">
+            <div class="travel-line" id="travel-line">意識循著微光向前行去……</div>
+            <div class="travel-steps-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          </div>
+        </div>
 
-          <div class="card-title-row">
-            <span id="card-icon" class="card-icon" aria-hidden="true">☄️</span>
+        <!-- 下方半透明電影字幕區與神秘命運卡牌區 -->
+        <div class="pov-bottom-dock">
+          <article id="event-card" class="event-card glass-panel">
+            <div class="card-header">
+              <div class="card-meta-left">
+                <span id="card-location-pill" class="card-location-pill">迷霧荒原・隕石岔路</span>
+                <span id="card-category" class="card-category">星界初遇</span>
+                <span id="card-causal-pill" class="card-flag-pill hidden">因果迴響</span>
+              </div>
+              <span id="card-depth-pill" class="card-depth-pill hidden">深層抉擇</span>
+            </div>
+
+            <div id="card-mutation-banner" class="mutation-banner hidden"></div>
+
             <h2 id="card-title" class="card-title">墜落星輝的岔路</h2>
-          </div>
 
-          <div id="card-body-text" class="card-body-text"></div>
+            <div id="card-body-text" class="card-body-text"></div>
 
-          <!-- 選項列表 -->
-          <div id="choices-list" class="choices-list"></div>
+            <!-- 神秘命運卡牌列表（統一黑曜石羊皮紙金邊，無劇透配色） -->
+            <div id="choices-list" class="choices-list"></div>
 
-          <!-- 結果結算框 -->
-          <div id="outcome-panel" class="outcome-panel hidden">
-            <div class="outcome-head">
-              <span id="outcome-badge" class="outcome-badge">命運迴響</span>
+            <!-- 結果結算面板 -->
+            <div id="outcome-panel" class="outcome-panel hidden">
+              <div class="outcome-head">
+                <span id="outcome-badge" class="outcome-badge">命運迴響</span>
+              </div>
+              <p id="outcome-text" class="outcome-text"></p>
+              <div id="outcome-deltas" class="outcome-deltas"></div>
+              <div id="outcome-notes" class="outcome-notes"></div>
+              <button type="button" id="btn-next-step" class="btn btn-primary btn-block">繼續前行 →</button>
             </div>
-            <p id="outcome-text" class="outcome-text"></p>
-            <div id="outcome-deltas" class="outcome-deltas"></div>
-            <div id="outcome-notes" class="outcome-notes"></div>
-            <button type="button" id="btn-next-step" class="btn btn-primary btn-block">繼續旅程 →</button>
-          </div>
-        </article>
+          </article>
 
-        <!-- 今世軌跡折疊區 -->
-        <details id="journey-log-wrap" class="log-panel glass-panel">
-          <summary class="log-summary">📜 今世軌跡記錄（<span id="log-count">0</span>）</summary>
-          <div id="journey-log-list" class="log-list"></div>
-        </details>
+          <!-- 今世軌跡折疊區 -->
+          <details id="journey-log-wrap" class="log-panel glass-panel">
+            <summary class="log-summary">📜 今世軌跡記錄（<span id="log-count">起點 + 0 段</span>）</summary>
+            <div id="journey-log-list" class="log-list"></div>
+          </details>
+        </div>
       </section>
 
       <!-- ==================== 畫面三：結局結算 ==================== -->
@@ -254,7 +279,7 @@
           </div>
 
           <div class="ending-actions">
-            <button type="button" id="btn-new-life" class="btn btn-primary">🔄 開啟下一世輪迴</button>
+            <button type="button" id="btn-new-life" class="btn btn-primary">開啟下一世輪迴</button>
             <button type="button" class="btn btn-secondary" data-open-modal="modal-endings">📜 查看結局圖鑑</button>
             <button type="button" class="btn btn-secondary" data-open-modal="modal-leaderboard">🏆 輪迴排行榜</button>
           </div>
@@ -268,7 +293,12 @@
     <div class="modal-card glass-panel">
       <div class="modal-head">
         <h3 id="title-settings">⚙️ 設定與雲端存檔</h3>
-        <button type="button" class="modal-close" data-close-modal="modal-settings" aria-label="關閉">✕</button>
+        <button type="button" class="modal-close" data-close-modal="modal-settings" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="field-group">
@@ -281,7 +311,7 @@
 
         <div class="save-box">
           <div class="save-box-head">
-            <span>你的雲端存檔碼</span>
+            <span>你的專屬雲端存檔碼（請勿外洩）</span>
             <span id="modal-sync-time" class="dim-text">尚未同步</span>
           </div>
           <div class="save-code-row">
@@ -306,11 +336,22 @@
         <div class="settings-divider"></div>
 
         <div class="btn-grid-2">
-          <button type="button" id="btn-modal-audio" class="btn btn-secondary btn-sm">🔊 音效：開啟</button>
-          <button type="button" id="btn-abandon-run" class="btn btn-danger btn-sm">↺ 放棄今世重選起點</button>
+          <button type="button" id="btn-modal-audio" class="btn btn-secondary btn-sm"></button>
+          <button type="button" id="btn-abandon-run" class="btn btn-danger btn-sm">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span>放棄今世重選起點</span>
+          </button>
         </div>
 
-        <a href="../../" class="btn btn-secondary btn-block" style="margin-top: 10px; text-align: center; text-decoration: none;">← 返回遊戲大廳</a>
+        <a href="../../" class="btn btn-secondary btn-block modal-lobby-link">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6"></polyline>
+          </svg>
+          <span>返回遊戲大廳</span>
+        </a>
       </div>
     </div>
   </div>
@@ -323,7 +364,12 @@
           <h3 id="title-titles">🏅 永久稱號牆</h3>
           <span id="titles-progress" class="dim-text">已解鎖 0 / 30</span>
         </div>
-        <button type="button" class="modal-close" data-close-modal="modal-titles" aria-label="關閉">✕</button>
+        <button type="button" class="modal-close" data-close-modal="modal-titles" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div id="titles-tabs" class="filter-tabs"></div>
       <div class="modal-body">
@@ -340,7 +386,12 @@
           <h3 id="title-endings">📜 結局圖鑑</h3>
           <span id="endings-progress" class="dim-text">已解鎖 0 / 20</span>
         </div>
-        <button type="button" class="modal-close" data-close-modal="modal-endings" aria-label="關閉">✕</button>
+        <button type="button" class="modal-close" data-close-modal="modal-endings" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div class="modal-body">
         <div id="endings-container" class="endings-container"></div>
@@ -356,7 +407,12 @@
           <h3 id="title-lb">🏆 輪迴殿堂排行榜</h3>
           <span id="lb-status" class="dim-text">讀取雲端資料中…</span>
         </div>
-        <button type="button" class="modal-close" data-close-modal="modal-leaderboard" aria-label="關閉">✕</button>
+        <button type="button" class="modal-close" data-close-modal="modal-leaderboard" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div class="filter-tabs" id="lb-sort-tabs">
         <button type="button" class="tab-chip is-active" data-lb-sort="endings">結局數</button>
@@ -378,7 +434,12 @@
           <h3 id="title-archive">🧭 前世檔案館與 12 種跨世印記</h3>
           <span id="archive-subtitle" class="dim-text">已覺醒印記 0 / 12</span>
         </div>
-        <button type="button" class="modal-close" data-close-modal="modal-archive" aria-label="關閉">✕</button>
+        <button type="button" class="modal-close" data-close-modal="modal-archive" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
       </div>
       <div class="modal-body">
         <h4 class="sub-heading">跨世輪迴印記（永久影響後世劇情與選項）</h4>
@@ -389,6 +450,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261227"></script>
+  <script type="module" src="./app.js?v=20261227b"></script>
 </body>
 </html>

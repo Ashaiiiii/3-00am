@@ -30,12 +30,12 @@ export const POOL_H = [
       start: {
         text: "歲月早已唔再能令你老去，但人間亦因此產生咗恐懼。三位身披黑斗篷嘅「弒神者獵團」成員包圍山崖，舉起專剋不朽者嘅白銀長矛：「世間唔應該有永恆嘅存在。」",
         choices: [
-          { id: "c106_fight", label: "正面硬拚，守住自己嘅永生！", tone: "danger", next: "n_fight" },
-          { id: "c106_convert", label: "以高業力感化佢哋成為護道者", tone: "good", requires: { minStats: { karma: 20 } }, hiddenWhenLocked: true, outcome: {
+          { id: "c106_fight", label: "拔刃迎向三支閃耀寒光嘅白銀長矛", tone: "danger", next: "n_fight" },
+          { id: "c106_convert", label: "收起兵刃，靜靜企定望入領隊嘅雙眼", tone: "good", requires: { minStats: { karma: 20 } }, hiddenWhenLocked: true, outcome: {
             text: "佢哋睇見你幾百年嚟為世間留低嘅善跡，終於收起長矛半跪致敬！",
             effects: { karma: 18, threat: -24, consciousness: 12 }
           }},
-          { id: "c106_buy", label: "交出一部份權能換取百年和平協議", tone: "neutral", outcome: {
+          { id: "c106_buy", label: "伸手遞出過盛力量，提議彼此退開一步", tone: "neutral", outcome: {
             text: "獵團收走過盛嘅能量結晶，點頭退入風雪之中。",
             effects: { power: -16, threat: -18 }
           }}
@@ -44,7 +44,7 @@ export const POOL_H = [
       n_fight: {
         text: "三支白銀長矛化作寒芒交錯封鎖全場，不朽核心隱隱作痛！",
         choices: [
-          { id: "c106_f_clash", label: "燃燒權能硬扛並反震獵團！", tone: "danger", outcomeCheck: {
+          { id: "c106_f_clash", label: "傾盡全身力量撞上寒芒", tone: "danger", outcomeCheck: {
             baseChance: 0.44,
             stat: "power",
             scale: 0.008,
@@ -79,12 +79,12 @@ export const POOL_H = [
       start: {
         text: "你轉頭再望昔日去過嘅酒館，早已變成青石廢墟。曾經同你把酒談笑嘅凡人朋友全部化作墓園青苔，只得你仍然企喺風中，年輕得像昨日。",
         choices: [
-          { id: "c107_spark", label: "抽出不朽之光分予世人，達成《薪火傳承》！", tone: "good", outcome: {
+          { id: "c107_spark", label: "將胸口那團永不熄滅嘅光，輕輕撥向人間大地", tone: "good", outcome: {
             text: "千萬道溫柔光絲飛向大地各處！從此你化作「星火教團」永不熄滅嘅黎明，後世仍將永遠護你！",
             effects: { addImprints: ["spark_legacy"], grantTitles: ["T27"], ending: "E18" }
           }},
           { id: "c107_lone", label: "獨自企喺星光盡頭定格孤旅", tone: "astral", next: "n_lone" },
-          { id: "c107_mortal", label: "笑住落山，自願散去永生重做凡人", tone: "neutral", outcome: {
+          { id: "c107_mortal", label: "轉身沿石階行落山，任由寒風吹返凡人心跳", tone: "neutral", outcome: {
             text: "寒風吹嚟竟然重新感覺到微涼同心跳！你放棄永生，重新體會生老病死嘅溫度。",
             effects: { consciousness: 20, karma: 18, threat: -20, revertToMortal: true }
           }}
@@ -93,7 +93,7 @@ export const POOL_H = [
       n_lone: {
         text: "夜空無邊無際，孤獨慢慢壓上心頭——你要將呢份寂靜化作終局，定係繼續行落去？",
         choices: [
-          { id: "c107_l_end", label: "微笑見證萬星熄滅，歸於《永生孤旅》", tone: "astral", outcome: {
+          { id: "c107_l_end", label: "就咁安靜坐低，睇最後一點星光慢慢暗去", tone: "astral", outcome: {
             text: "所有王國與語言都成為過往塵煙，你喺絕對靜默中獲得自由……",
             effects: { ending: "E12" }
           }},
@@ -172,7 +172,7 @@ export const POOL_H = [
       n_endure: {
         text: "無數面孔同吶喊同時湧現，你感覺自己就快被時間風化——",
         choices: [
-          { id: "c109_e_hold", label: "憑高意識強行整理成星圖秩序！", tone: "astral", outcomeCheck: {
+          { id: "c109_e_hold", label: "閉目調息，試圖將混亂畫面排成秩序", tone: "astral", outcomeCheck: {
             baseChance: 0.48,
             stat: "consciousness",
             scale: 0.008,
@@ -220,7 +220,7 @@ export const POOL_H = [
       n_break: {
         text: "兩位不朽者將各自嘅星圖疊埋一齊，一條直指世界盡頭嘅裂縫浮現眼前：",
         choices: [
-          { id: "c110_b_gate", label: "記下坐標，準備迎接《命運之門》", tone: "astral", outcome: {
+          { id: "c110_b_gate", label: "將兩幅疊合嘅星圖靜靜銘記於心", tone: "astral", outcome: {
             text: "意識突破維度上限，世界盡頭嘅門扉已經為你打開。",
             effects: { consciousness: 14, addTags: ["#高維視角"], queueCards: [{ cardId: "C115", delay: [2, 4], priority: 152 }] }
           }},
@@ -246,8 +246,8 @@ export const POOL_H = [
       start: {
         text: "猩紅天空裂開萬丈深淵，舊時代嘅深淵領主披住熔岩王袍步上王座，全天下惡魔都在等待呢場決定兩界命運嘅決戰！",
         choices: [
-          { id: "c111_usurp", label: "正面單挑領主，強奪王冠成《深淵新王》！", tone: "danger", next: "n_usurp" },
-          { id: "c111_slay_god", label: "舉起 #破曉聖劍 徹底滅魔成《斬魔登神》！", tone: "gold", requires: { anyTags: ["#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c111_usurp", label: "踏前一步，直接向熔岩王座上嘅舊主宣戰", tone: "danger", next: "n_usurp" },
+          { id: "c111_slay_god", label: "高舉發光破曉長劍，迎面向深淵本源斬落去", tone: "gold", requires: { anyTags: ["#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
             text: "破曉金光貫穿整座深淵核心！萬魔潰散，你化作重寫命運嘅破曉新神！",
             effects: { addImprints: ["killed_demon"], grantTitles: ["T16"], ending: "E15" }
           }},
@@ -306,7 +306,7 @@ export const POOL_H = [
       n_steal: {
         text: "黑金禁術捲軸燒到你掌心冒煙，係要即刻記晒佢定只撕一半？",
         choices: [
-          { id: "c112_s_full", label: "全卷硬吞入意識海！", tone: "danger", outcome: {
+          { id: "c112_s_full", label: "咬牙將燒燙嘅黑金捲軸全卷記死", tone: "danger", outcome: {
             text: "醒來時雙手殘留黑焰餘溫，戰力暴漲但心神略帶浮躁。",
             effects: { power: 24, consciousness: -8, threat: 10 }
           }},
@@ -375,7 +375,7 @@ export const POOL_H = [
             text: "星光歸於純黑，你微笑閉眼，完成呢場橫跨永恆嘅《永生孤旅》……",
             effects: { ending: "E12" }
           }},
-          { id: "c114_bang", label: "點燃積攢無數世嘅意識，引爆重啟宇宙！", tone: "gold", next: "n_bang" }
+          { id: "c114_bang", label: "將歷代積存嘅所有微光，投入冰冷盡頭", tone: "gold", next: "n_bang" }
         ]
       },
       n_bang: {
@@ -407,11 +407,11 @@ export const POOL_H = [
       start: {
         text: "行到地圖再冇路嘅盡頭，一道懸浮於星海與雲霧之間嘅巨門緩緩敞開。門內回響住過去無數選擇嘅餘音：「已經睇夠凡間？想登神、飛昇，定返轉頭繼續玩？」",
         choices: [
-          { id: "c115_god", label: "憑 #星辰火種／#破曉聖劍 跨門登神！", tone: "gold", requires: { anyTags: ["#星辰火種", "#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c115_god", label: "舉起胸口星光或破曉長劍，獨自跨入巨門", tone: "gold", requires: { anyTags: ["#星辰火種", "#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
             text: "萬丈晨光從你腳下展開！你揮手劈開命運舊軌，成就《斬魔登神・重寫命運》！",
             effects: { grantTitles: ["T16"], ending: "E15" }
           }},
-          { id: "c115_net", label: "憑 #機械義體／#高維視角 飛昇星網！", tone: "astral", requires: { anyTags: ["#機械義體", "#高維視角"] }, hiddenWhenLocked: true, outcome: {
+          { id: "c115_net", label: "放開血肉界限，任由自己融入門內星流", tone: "astral", requires: { anyTags: ["#機械義體", "#高維視角"] }, hiddenWhenLocked: true, outcome: {
             text: "肉身化作純粹光脈衝，你展開視野俯瞰百萬平行世界，達成《意識飛昇・高維覺醒》！",
             effects: { grantTitles: ["T28"], ending: "E16" }
           }},
@@ -421,12 +421,12 @@ export const POOL_H = [
       n_return: {
         text: "門後嘅星風輕拂你面頰，好似問緊你想以咩姿態返去：",
         choices: [
-          { id: "c115_r_imm", label: "收下永生星息，從此不受老死束縛", tone: "astral", outcome: {
+          { id: "c115_r_imm", label: "深深吸一口門縫吹出嘅銀色星息", tone: "astral", outcome: {
             text: "命運之門背後溢出一縷永恆之光！你以全新姿態重返人間！",
             effects: { consciousness: 16, power: 12, setImmortal: "命運之門星息" },
             sound: "immortal"
           }},
-          { id: "c115_r_keep", label: "保持原本身份，只補滿清明與壽元", tone: "good", outcome: {
+          { id: "c115_r_keep", label: "伸手接住輕柔星風，然後轉身行返人間", tone: "good", outcome: {
             text: "身心煥然一新，繼續享受精彩旅程！",
             effects: { consciousness: 22, maxAgeDelta: 14, threat: -14 }
           }}
@@ -464,7 +464,7 @@ export const POOL_H = [
         text: "長老問你：「若唔拜你，我哋應該點樣繼續傳燈？」",
         choices: [
           { id: "c116_g_all", label: "「每個人自己醒覺，就係最好嘅火種。」", tone: "good", outcome: {
-            text: "教團眾人豁然開朗，贈予你最高祝福與 #高維視角。",
+            text: "教團眾人豁然開朗，贈予你最高祝福與 高維視界。",
             effects: { consciousness: 20, karma: 24, addTags: ["#高維視角"] }
           }},
           { id: "c116_g_life", label: "請佢哋分出一縷先知祈願護佑你", tone: "neutral", outcome: {
@@ -495,7 +495,7 @@ export const POOL_H = [
             effects: { addImprints: ["time_looped"], ending: "E17" }
           }},
           { id: "c117_fight", label: "反殺特工，搶奪佢哋嘅時空梭！", tone: "gold", next: "n_fight" },
-          { id: "c117_convince", label: "憑高意識／高維視角說服對方你係必要變數", tone: "astral", outcome: {
+          { id: "c117_convince", label: "冷靜開口，指出抹殺你只會引來更大崩塌", tone: "astral", outcome: {
             text: "特工查完數萬條模擬未來竟然真係收隊敬禮：「抱歉打擾，請繼續維持宇宙平衡。」",
             effects: { consciousness: 16, threat: -26, power: 10, addTags: ["#高維視角"] }
           }}
@@ -539,11 +539,11 @@ export const POOL_H = [
     boostWhen: [{ when: { allTags: ["#星辰火種", "#高維視角"] }, mult: 4.8 }],
     nodes: {
       start: {
-        text: "只有同時擁有 #星辰火種 與 #高維視角 嘅存在先睇得見呢座懸浮於銀河之上嘅水晶議會。七位星界長老齊齊起立：「歡迎你，新晉觀測者。入嚟坐？」",
+        text: "只有同時擁有 微溫星光 與 高維視界 嘅存在先睇得見呢座懸浮於銀河之上嘅水晶議會。七位星界長老齊齊起立：「歡迎你，新晉觀測者。入嚟坐？」",
         choices: [
           { id: "c118_join", label: "接受席位，成為星界觀測者", tone: "astral", next: "n_join" },
-          { id: "c118_kick", label: "一腳踢翻議會長桌，宣告凡人意識獨立！", tone: "danger", outcome: {
-            text: "七位長老目瞪口呆睇住你帥氣轉身離場！獲得 #自由意志、超強權能與《星海飛昇者》！",
+          { id: "c118_kick", label: "上前掀翻水晶長桌，轉身唔再回頭", tone: "danger", outcome: {
+            text: "七位長老目瞪口呆睇住你帥氣轉身離場！獲得 不羈意志、超強權能與《星海飛昇者》！",
             effects: { power: 24, consciousness: 16, addTags: ["#自由意志"], grantTitles: ["T28"] }
           }},
           { id: "c118_lib", label: "唔要虛名，打包帶走成座星界圖書館！", tone: "gold", outcome: {
@@ -555,7 +555,7 @@ export const POOL_H = [
       n_join: {
         text: "長老問你：「留喺星界享受永恆俯瞰，定係帶住星火繼續遊歷凡間？」",
         choices: [
-          { id: "c118_j_ascend", label: "正式飛昇，成就《意識飛昇・高維覺醒》！", tone: "astral", outcome: {
+          { id: "c118_j_ascend", label: "垂首接受長老加冕，徹底踏入星海", tone: "astral", outcome: {
             text: "千萬顆恆星為你奏響和弦，你正式超越血肉成為高維星海守望者！",
             effects: { grantTitles: ["T28"], ending: "E16" }
           }},
@@ -602,7 +602,7 @@ export const POOL_H = [
             effects: { consciousness: 22, power: 22, threat: -18, setImmortal: "十世意識共鳴", grantTitles: ["T03"] },
             sound: "immortal"
           }},
-          { id: "c119_s_book", label: "合力叩問《造物主的空白書頁》", tone: "gold", outcome: {
+          { id: "c119_s_book", label: "與九位前世同時望向光幕深處嘅素白", tone: "gold", outcome: {
             text: "你已準備好面對命運作者嘅最後一頁……",
             effects: { consciousness: 18, queueCards: [{ cardId: "C120", delay: [1, 3], priority: 180 }] }
           }}
@@ -640,7 +640,7 @@ export const POOL_H = [
       n_write: {
         text: "筆尖懸喺素白紙頁正上方，所有你曾經遇過嘅角色、王國、惡魔與星辰都在安靜等待你嘅第一句——",
         choices: [
-          { id: "c120_w_true", label: "「凡意識醒覺者，皆可自由改寫命運。」", tone: "gold", outcome: {
+          { id: "c120_w_true", label: "「凡醒覺者，皆可自行落筆。」", tone: "gold", outcome: {
             text: "金墨照亮無盡維度！書頁緩緩合上，終極真結局《法則締造者・無盡之主》正式達成！",
             effects: { ending: "E20" }
           }},

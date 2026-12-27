@@ -1,5 +1,7 @@
 /* ==========================================================================
-   《意識之途：無盡命運》 — 主畫面控制器、狀態同步、雲端存檔與音效整合
+   《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
+   整合：雙層油畫場景交叉淡入、1.5 秒行進過場動畫、羽化實體登場與反應、
+   去劇透神秘命運卡牌、遮罩排行榜存檔碼、統一稱號、深色細捲軸與雲端同步
    ========================================================================== */
 
 import {
@@ -11,8 +13,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227";
+} from "./data-meta.js?v=20261227b";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227b";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -21,13 +23,16 @@ import {
   generateSaveCode,
   loadCachedLeaderboard,
   loadLocal,
+  maskSaveCode,
   normalizeSaveCode,
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261227";
-import { audio } from "./audio.js?v=20261227";
-import { ParticleField } from "./particles.js?v=20261227";
+} from "./cloud.js?v=20261227b";
+import { audio } from "./audio.js?v=20261227b";
+import { ParticleField } from "./particles.js?v=20261227b";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227b";
+import { buildEntityApparitionSvg } from "./entity-art.js?v=20261227b";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -38,9 +43,14 @@ import {
   normalizeRun,
   resolveCardView,
   startNewRun
-} from "./engine.js?v=20261227";
+} from "./engine.js?v=20261227b";
 
 const $ = (id) => document.getElementById(id);
+const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
+const TRAVEL_MS = 1480;
+
+const ICON_SOUND_ON = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
+const ICON_SOUND_OFF = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
 
 const state = {
   saveCode: "",
@@ -53,7 +63,12 @@ const state = {
   syncBusy: false,
   nodeDepth: 1,
   lastAddedImprints: [],
-  lastUnlockedTitles: []
+  lastUnlockedTitles: [],
+  activePlate: "a",
+  activeSceneId: "",
+  activeEntityKey: "",
+  traveling: false,
+  travelTimer: null
 };
 
 const particles = new ParticleField($("bg-particles"));
@@ -68,6 +83,11 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
+function formatKarma(val) {
+  const n = Number(val) || 0;
+  return n > 0 ? `+${n}` : String(n);
+}
+
 function showToast(text, duration = 2400) {
   const wrap = $("toast-container");
   if (!wrap) return;
@@ -75,9 +95,7 @@ function showToast(text, duration = 2400) {
   el.className = "toast";
   el.textContent = text;
   wrap.appendChild(el);
-  setTimeout(() => {
-    el.remove();
-  }, duration);
+  setTimeout(() => el.remove(), duration);
 }
 
 function showTitleUnlockBanner(titleObj) {
@@ -88,13 +106,12 @@ function showTitleUnlockBanner(titleObj) {
 
   const el = document.createElement("div");
   el.className = "title-banner";
-
-  const left = document.createElement("div");
-  left.className = "title-banner-left";
-  left.innerHTML = `<span class="title-banner-icon">${escapeHtml(titleObj.icon)}</span>
-    <div>
-      <div class="title-banner-kicker">解鎖永久稱號！</div>
-      <div class="title-banner-name">${escapeHtml(titleObj.name)}</div>
+  el.innerHTML = `<div class="title-banner-left">
+      <span class="title-banner-icon">${escapeHtml(titleObj.icon)}</span>
+      <div>
+        <div class="title-banner-kicker">解鎖永久稱號！</div>
+        <div class="title-banner-name">${escapeHtml(titleObj.name)}</div>
+      </div>
     </div>`;
 
   const eqBtn = document.createElement("button");
@@ -110,11 +127,9 @@ function showTitleUnlockBanner(titleObj) {
     el.remove();
   });
 
-  el.append(left, eqBtn);
+  el.appendChild(eqBtn);
   wrap.appendChild(el);
-  setTimeout(() => {
-    if (el.parentNode) el.remove();
-  }, 4800);
+  setTimeout(() => { if (el.parentNode) el.remove(); }, 4800);
 }
 
 function formatSyncTime(ts) {
@@ -148,11 +163,11 @@ function syncAudioButtons() {
   const topBtn = $("btn-audio");
   const modBtn = $("btn-modal-audio");
   if (topBtn) {
-    topBtn.textContent = muted ? "🔇" : "🔊";
+    topBtn.innerHTML = muted ? ICON_SOUND_OFF : ICON_SOUND_ON;
     topBtn.title = muted ? "開啟音效" : "靜音";
   }
   if (modBtn) {
-    modBtn.textContent = muted ? "🔇 音效：靜音" : "🔊 音效：開啟";
+    modBtn.innerHTML = `${muted ? ICON_SOUND_OFF : ICON_SOUND_ON}<span>${muted ? "音效：靜音" : "音效：開啟"}</span>`;
   }
 }
 
@@ -166,13 +181,113 @@ function applyTheme() {
     if (state.run.active && state.run.isImmortal) {
       eraPill.textContent = "∞ 永生紀元";
     } else if (theme === "danger") {
-      eraPill.textContent = "⚠ 殺機警戒";
+      eraPill.textContent = "殺機警戒";
     } else if (theme === "demon") {
       eraPill.textContent = "血契深淵";
     } else {
       eraPill.textContent = "凡人紀元";
     }
   }
+}
+
+// ---------- 第一人稱動態場景與生物渲染 ----------
+function setSceneBackdrop(sceneObj) {
+  if (!sceneObj) return;
+  particles.setWeather(sceneObj.weather || "stardust");
+  if (state.activeSceneId === sceneObj.id) return;
+  state.activeSceneId = sceneObj.id;
+
+  const imgA = $("scene-img-a");
+  const imgB = $("scene-img-b");
+  const incoming = state.activePlate === "a" ? imgB : imgA;
+  const outgoing = state.activePlate === "a" ? imgA : imgB;
+  state.activePlate = state.activePlate === "a" ? "b" : "a";
+
+  incoming.src = sceneObj.image;
+  incoming.classList.add("is-active");
+  outgoing.classList.remove("is-active");
+}
+
+function renderEntityStage(entity, { playSound = false } = {}) {
+  const stage = $("pov-entity-stage");
+  const portrait = $("entity-portrait");
+  const apparition = $("entity-apparition");
+  const nameEl = $("entity-name");
+  const subEl = $("entity-subtitle");
+  if (!stage) return;
+
+  if (!entity) {
+    stage.classList.add("hidden");
+    state.activeEntityKey = "";
+    return;
+  }
+
+  const key = `${entity.id}:${entity.aura || "silver"}:${entity.hasArt ? "art" : "svg"}`;
+  const changed = key !== state.activeEntityKey;
+  state.activeEntityKey = key;
+
+  stage.setAttribute("data-aura", entity.aura || "silver");
+  nameEl.textContent = entity.name || "";
+  subEl.textContent = entity.subtitle || "";
+
+  if (entity.hasArt) {
+    apparition.classList.add("hidden");
+    apparition.innerHTML = "";
+    portrait.src = entity.image;
+    portrait.alt = entity.name || "";
+    portrait.classList.remove("hidden");
+  } else {
+    portrait.classList.add("hidden");
+    apparition.innerHTML = buildEntityApparitionSvg(entity.id);
+    apparition.classList.remove("hidden");
+  }
+
+  if (changed) {
+    stage.classList.remove("hidden", "is-react-hit", "is-react-glow");
+    // 觸發重繪以重播登場動畫
+    void stage.offsetWidth;
+    if (playSound) audio.playEntityAppear(entity.aura || "silver");
+  } else {
+    stage.classList.remove("hidden");
+  }
+}
+
+function triggerEntityReaction(kind) {
+  const stage = $("pov-entity-stage");
+  if (!stage || stage.classList.contains("hidden")) return;
+  stage.classList.remove("is-react-hit", "is-react-glow");
+  void stage.offsetWidth;
+  stage.classList.add(kind === "hit" ? "is-react-hit" : "is-react-glow");
+}
+
+function playTravelTransition(targetVisual, onComplete) {
+  if (state.travelTimer) clearTimeout(state.travelTimer);
+  state.traveling = true;
+  document.body.classList.add("is-traveling");
+  particles.setTraveling(true);
+  renderEntityStage(null);
+
+  const overlay = $("travel-overlay");
+  const lineEl = $("travel-line");
+  if (lineEl) {
+    lineEl.textContent =
+      (targetVisual && targetVisual.scene && targetVisual.scene.travelLine) ||
+      "意識循著微光向前行去……";
+  }
+  if (overlay) overlay.classList.remove("hidden");
+  audio.playFootsteps();
+
+  if (targetVisual && targetVisual.scene) {
+    setSceneBackdrop(targetVisual.scene);
+  }
+
+  state.travelTimer = setTimeout(() => {
+    state.traveling = false;
+    document.body.classList.remove("is-traveling");
+    particles.setTraveling(false);
+    if (overlay) overlay.classList.add("hidden");
+    if (typeof onComplete === "function") onComplete();
+  }, TRAVEL_MS);
 }
 
 // ---------- 持久化與雲端同步 ----------
@@ -182,42 +297,57 @@ function persistAll(includeLeaderboard = false) {
   setSyncStatus("syncing", "● 同步中");
   state.syncTimer = setTimeout(() => {
     doCloudUpload(false, includeLeaderboard);
-  }, 900);
+  }, 260);
 }
 
 async function doCloudUpload(showMessage = false, includeLeaderboard = false) {
   if (!state.saveCode || state.syncBusy) return false;
   state.syncBusy = true;
+  const upBtn = $("btn-cloud-upload");
+  const prevLabel = upBtn ? upBtn.textContent : "";
+  if (upBtn && showMessage) {
+    upBtn.disabled = true;
+    upBtn.textContent = "同步中…";
+  }
   setSyncStatus("syncing", "● 同步中");
   if (showMessage) setCloudModalMsg("正在同步至 Firebase 雲端…");
 
-  const res = await uploadCloudSave(state.saveCode, state.run, state.meta);
-  if (res.ok) {
-    state.meta.cloudLastSyncedAt = res.updatedAt;
-    saveLocal(state.saveCode, state.run, state.meta);
-    if (includeLeaderboard) {
-      await syncLeaderboard(state.saveCode, state.meta);
+  try {
+    const res = await uploadCloudSave(state.saveCode, state.run, state.meta);
+    if (res.ok) {
+      state.meta.cloudLastSyncedAt = res.updatedAt;
+      saveLocal(state.saveCode, state.run, state.meta);
+      if (includeLeaderboard) {
+        await syncLeaderboard(state.saveCode, state.meta);
+      }
+      setSyncStatus("online", "● 雲端已同步");
+      const syncTimeEl = $("modal-sync-time");
+      if (syncTimeEl) syncTimeEl.textContent = formatSyncTime(res.updatedAt);
+      if (showMessage) setCloudModalMsg(`已成功同步至存檔碼 ${state.saveCode}！`, "ok");
+      return true;
     }
-    setSyncStatus("online", "● 雲端已同步");
-    const syncTimeEl = $("modal-sync-time");
-    if (syncTimeEl) syncTimeEl.textContent = formatSyncTime(res.updatedAt);
-    if (showMessage) setCloudModalMsg(`已成功同步至存檔碼 ${state.saveCode}！`, "ok");
+    setSyncStatus("error", "● 離線備援");
+    if (showMessage) setCloudModalMsg("無法連線雲端，進度已安全保留於本機瀏覽器。", "err");
+    return false;
+  } finally {
     state.syncBusy = false;
-    return true;
+    if (upBtn && showMessage) {
+      upBtn.disabled = false;
+      upBtn.textContent = prevLabel || "☁️ 立即上傳雲端";
+    }
   }
-
-  setSyncStatus("error", "● 離線備援");
-  if (showMessage) setCloudModalMsg("無法連線雲端，進度已安全保留於本機瀏覽器。", "err");
-  state.syncBusy = false;
-  return false;
 }
 
 // ---------- 畫面切換 ----------
 function showView(viewName) {
+  document.body.setAttribute("data-mode", viewName);
   ["view-home", "view-play", "view-ending"].forEach((id) => {
     const el = $(id);
     if (el) el.classList.toggle("hidden", id !== `view-${viewName}`);
   });
+  if (viewName === "home") {
+    setSceneBackdrop(SCENES.misty_star_crossroads);
+  }
   applyTheme();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -225,7 +355,10 @@ function showView(viewName) {
 // ---------- 渲染首頁 ----------
 function renderHome() {
   const m = state.meta;
-  const eqTitle = m.equippedTitleId && TITLES_BY_ID[m.equippedTitleId] ? TITLES_BY_ID[m.equippedTitleId].name : "未裝備";
+  const eqTitle =
+    m.equippedTitleId && TITLES_BY_ID[m.equippedTitleId]
+      ? TITLES_BY_ID[m.equippedTitleId].name
+      : "未裝備稱號";
   $("home-equipped-title").textContent = eqTitle;
   $("home-nickname").textContent = m.nickname || "無名意識";
   $("home-save-code").textContent = state.saveCode;
@@ -264,14 +397,13 @@ function renderHome() {
       <div class="origin-stats">
         <span class="mini-pill">意識 ${origin.stats.consciousness}</span>
         <span class="mini-pill">權能 ${origin.stats.power}</span>
-        <span class="mini-pill">業力 ${origin.stats.karma >= 0 ? "+" : ""}${origin.stats.karma}</span>
+        <span class="mini-pill">業力 ${formatKarma(origin.stats.karma)}</span>
         <span class="mini-pill">殺機 ${origin.stats.threat}</span>
         ${origin.tags.map((t) => `<span class="mini-pill is-tag">${escapeHtml(t)}</span>`).join("")}
       </div>
     `;
     btn.addEventListener("click", () => {
       audio.unlock();
-      audio.playCardFlip();
       beginRun(origin.id);
     });
     grid.appendChild(btn);
@@ -284,35 +416,36 @@ function beginRun(originId) {
   state.nodeDepth = 1;
   state.run = startNewRun(originId, state.meta, CARDS_ALL, CARDS_BY_ID);
   persistAll(false);
-  renderPlay();
   showView("play");
+  renderHudAndLog();
+
+  const rawCard = CARDS_BY_ID[state.run.currentCardId];
+  const vis = resolveCardVisual(rawCard, state.run, state.meta);
+  playTravelTransition(vis, () => {
+    renderPlay({ playEntitySound: true });
+  });
 }
 
-// ---------- 渲染遊玩畫面 ----------
-function renderPlay() {
+function renderHudAndLog() {
   const r = state.run;
-  if (!r || !r.active) {
-    renderHome();
-    showView("home");
-    return;
-  }
+  if (!r || !r.active) return;
 
   applyTheme();
+  const rawCard = CARDS_BY_ID[r.currentCardId];
+  const vis = resolveCardVisual(rawCard, r, state.meta);
 
-  const originObj = ORIGINS.find((o) => o.id === r.originId);
-  $("hud-origin-icon").textContent = originObj ? originObj.icon : "✨";
+  $("hud-location-name").textContent = vis.location || vis.scene.name;
   $("hud-origin-name").textContent = r.originName || "旅人";
-  $("hud-step").textContent = `第 ${r.step} 段路程`;
+  $("hud-step").textContent = `第 ${r.step} 段`;
 
   const causalBadge = $("hud-causal-badge");
   if (r.causalCardsTriggered > 0) {
     causalBadge.classList.remove("hidden");
-    causalBadge.textContent = `⛓️ 連鎖 ${r.causalCardsTriggered}`;
+    causalBadge.textContent = `連鎖 ${r.causalCardsTriggered}`;
   } else {
     causalBadge.classList.add("hidden");
   }
 
-  // 壽元
   if (r.isImmortal) {
     $("stat-age-text").textContent = `${r.age} 歲 / ∞`;
     $("stat-age-fill").style.width = "100%";
@@ -322,16 +455,13 @@ function renderPlay() {
     $("stat-age-fill").style.width = `${pct.toFixed(1)}%`;
   }
 
-  // 意識
   $("stat-mind-text").textContent = String(r.stats.consciousness);
   $("stat-mind-fill").style.width = `${r.stats.consciousness}%`;
 
-  // 權能
   $("stat-power-text").textContent = String(r.stats.power);
   $("stat-power-fill").style.width = `${r.stats.power}%`;
 
-  // 業力 (-100 ~ +100)
-  $("stat-karma-text").textContent = `${r.stats.karma >= 0 ? "+" : ""}${r.stats.karma}`;
+  $("stat-karma-text").textContent = formatKarma(r.stats.karma);
   const kFill = $("stat-karma-fill");
   if (r.stats.karma >= 0) {
     kFill.classList.remove("is-neg");
@@ -343,12 +473,10 @@ function renderPlay() {
     kFill.style.width = `${Math.abs(r.stats.karma) / 2}%`;
   }
 
-  // 殺機
   $("stat-threat-text").textContent = String(r.stats.threat);
   $("stat-threat-fill").style.width = `${r.stats.threat}%`;
   $("stat-threat-box").classList.toggle("is-alert", r.stats.threat >= 75);
 
-  // 標籤與前世印記條
   const tagsBar = $("active-tags-bar");
   tagsBar.innerHTML = "";
   r.tags.forEach((tag) => {
@@ -369,23 +497,65 @@ function renderPlay() {
     tagsBar.appendChild(chip);
   });
 
-  // 當前事件卡
+  // 明確區分「起點」與「已完成段數」
+  const allLogs = r.log || [];
+  const eventLogs = allLogs.filter((l) => (Number(l.step) || 0) > 0);
+  $("log-count").textContent = `起點 + ${eventLogs.length} 段`;
+  const logList = $("journey-log-list");
+  logList.innerHTML = [...allLogs]
+    .reverse()
+    .map((entry) => {
+      const isOrigin = (Number(entry.step) || 0) === 0;
+      const badge = isOrigin
+        ? `<span class="log-origin-pill">起點</span>`
+        : `<span class="log-origin-pill">第 ${entry.step} 段</span>`;
+      return `
+        <div class="log-item">
+          <div class="log-item-head">
+            <span>${badge}${escapeHtml(entry.title)}</span>
+            <span class="dim-text">${entry.age} 歲</span>
+          </div>
+          <div class="log-item-desc">${escapeHtml(entry.summary)}</div>
+        </div>`;
+    })
+    .join("");
+}
+
+// ---------- 渲染遊玩畫面 ----------
+function renderPlay({ playEntitySound = false } = {}) {
+  const r = state.run;
+  if (!r || !r.active) {
+    renderHome();
+    showView("home");
+    return;
+  }
+
+  renderHudAndLog();
+
   const rawCard = CARDS_BY_ID[r.currentCardId];
   const cardView = resolveCardView(rawCard, r, state.meta);
   if (!cardView) return;
-  const node = cardView.nodes[r.currentNodeId] || cardView.nodes.start;
+  const vis = resolveCardVisual(rawCard, r, state.meta);
+  setSceneBackdrop(vis.scene);
+  renderEntityStage(vis.entity, { playSound: playEntitySound });
 
-  $("card-id-pill").textContent = cardView.id;
+  const node = cardView.nodes[r.currentNodeId] || cardView.nodes.start;
+  $("card-location-pill").textContent = vis.location || vis.scene.name;
   $("card-category").textContent = cardView.category;
   $("card-causal-pill").classList.toggle("hidden", !cardView.isCausal);
-  $("card-depth-pill").textContent = r.currentNodeId === "start" ? "第 1 層" : `第 ${state.nodeDepth} 層分支`;
-  $("card-icon").textContent = cardView.icon;
+  const depthEl = $("card-depth-pill");
+  if (r.currentNodeId === "start") {
+    depthEl.classList.add("hidden");
+  } else {
+    depthEl.classList.remove("hidden");
+    depthEl.textContent = "後續抉擇";
+  }
   $("card-title").textContent = cardView.title;
 
   const mutBanner = $("card-mutation-banner");
   if (cardView.mutationNote) {
     mutBanner.classList.remove("hidden");
-    mutBanner.textContent = `✦ 跨世因果異變：${cardView.mutationNote}`;
+    mutBanner.textContent = `✦ 跨世迴響：${cardView.mutationNote}`;
   } else {
     mutBanner.classList.add("hidden");
   }
@@ -403,49 +573,35 @@ function renderPlay() {
     outcomeEl.classList.add("hidden");
     choicesEl.classList.remove("hidden");
     choicesEl.innerHTML = "";
-    (node.choices || []).forEach((ch) => {
+    (node.choices || []).forEach((ch, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = `choice-btn tone-${ch.tone || "neutral"}${ch.isUnlockedHidden ? " is-hidden-unlock" : ""}`;
+      // 徹底移除紅綠藍劇透配色，全部統一為黑曜石金邊神秘命運卡牌
+      btn.className = `choice-btn${ch.isUnlockedHidden ? " is-hidden-unlock" : ""}`;
+      btn.style.setProperty("--card-idx", String(idx));
       btn.disabled = Boolean(ch.locked);
+
+      const numSpan = document.createElement("span");
+      numSpan.className = "choice-numeral";
+      numSpan.textContent = ROMAN[idx] || String(idx + 1);
+      btn.appendChild(numSpan);
 
       const labelSpan = document.createElement("span");
       labelSpan.textContent = ch.label;
       btn.appendChild(labelSpan);
 
+      // 只在特殊標籤／前世印記解鎖時呈現低調星輝感應提示（絕不標示「展開分支」）
       if (ch.isUnlockedHidden) {
-        const b = document.createElement("span");
-        b.className = "choice-badge is-unlock";
-        b.textContent = "✨ 隱藏解鎖";
-        btn.appendChild(b);
-      } else if (ch.next) {
-        const b = document.createElement("span");
-        b.className = "choice-badge is-branch";
-        b.textContent = "▸ 展開分支";
-        btn.appendChild(b);
+        const resTag = document.createElement("span");
+        resTag.className = "choice-resonance";
+        resTag.textContent = "✦ 因果感應";
+        btn.appendChild(resTag);
       }
 
       btn.addEventListener("click", () => handleChoice(ch.id));
       choicesEl.appendChild(btn);
     });
   }
-
-  // 日誌
-  const logs = [...(r.log || [])].reverse();
-  $("log-count").textContent = String(logs.length);
-  const logList = $("journey-log-list");
-  logList.innerHTML = logs
-    .map(
-      (entry) => `
-      <div class="log-item">
-        <div class="log-item-head">
-          <span>${escapeHtml(entry.title)}</span>
-          <span class="dim-text">${entry.age} 歲</span>
-        </div>
-        <div class="log-item-desc">${escapeHtml(entry.summary)}</div>
-      </div>`
-    )
-    .join("");
 }
 
 function renderOutcomePanel(po) {
@@ -494,11 +650,11 @@ function renderOutcomePanel(po) {
     deltasEl.appendChild(chip);
   });
 
-  const notesEl = $("outcome-notes");
-  notesEl.innerHTML = (po.notes || []).map((n) => `<div>✦ ${escapeHtml(n)}</div>`).join("");
+  $("outcome-notes").innerHTML = (po.notes || []).map((n) => `<div>✦ ${escapeHtml(n)}</div>`).join("");
 }
 
 function handleChoice(choiceId) {
+  if (state.traveling) return;
   audio.unlock();
   const res = chooseOption(state.run, state.meta, choiceId, CARDS_BY_ID);
   if (res.kind === "error") {
@@ -510,16 +666,26 @@ function handleChoice(choiceId) {
     state.nodeDepth += 1;
     audio.playBranch();
     persistAll(false);
-    renderPlay();
+    renderPlay({ playEntitySound: true });
     return;
   }
 
-  // 播放對應奇幻音效
-  if (res.sound === "immortal") audio.playImmortal();
-  else if (res.sound === "demon") audio.playDemon();
-  else if (res.sound === "death") audio.playDeath();
-  else if (state.run.stats.threat >= 80) audio.playDanger();
-  else audio.playChoice();
+  if (res.sound === "immortal") {
+    audio.playImmortal();
+    triggerEntityReaction("glow");
+  } else if (res.sound === "demon") {
+    audio.playDemon();
+    triggerEntityReaction("hit");
+  } else if (res.sound === "death") {
+    audio.playDeath();
+    triggerEntityReaction("hit");
+  } else if (state.run.stats.threat >= 80) {
+    audio.playDanger();
+    triggerEntityReaction("hit");
+  } else {
+    audio.playChoice();
+    triggerEntityReaction("glow");
+  }
 
   if (Array.isArray(res.addedImprints) && res.addedImprints.length > 0) {
     state.lastAddedImprints.push(...res.addedImprints);
@@ -542,12 +708,17 @@ function handleChoice(choiceId) {
 }
 
 function handleNextStep() {
+  if (state.traveling) return;
   audio.unlock();
-  audio.playCardFlip();
   state.nodeDepth = 1;
   advanceAfterOutcome(state.run, state.meta, CARDS_ALL, CARDS_BY_ID);
   persistAll(false);
-  renderPlay();
+
+  const rawCard = CARDS_BY_ID[state.run.currentCardId];
+  const vis = resolveCardVisual(rawCard, state.run, state.meta);
+  playTravelTransition(vis, () => {
+    renderPlay({ playEntitySound: true });
+  });
 }
 
 // ---------- 渲染結局 ----------
@@ -642,14 +813,14 @@ function renderTitlesModal() {
         <span class="title-tile-name">${t.icon} ${escapeHtml(t.name)}</span>
         <span class="dim-text">${escapeHtml(t.category)}</span>
       </div>
-      <div class="title-tile-desc">${unlocked ? escapeHtml(t.desc) : `解鎖條件：${escapeHtml(t.hint)}`}</div>
+      <div class="title-tile-desc">${unlocked ? escapeHtml(t.desc) : `線索：${escapeHtml(t.hint)}`}</div>
     `;
     if (unlocked) {
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = `btn btn-sm ${equipped ? "btn-astral" : "btn-secondary"}`;
       btn.style.marginTop = "6px";
-      btn.textContent = equipped ? "✓ 裝備中（點擊卸下）" : "裝備稱號";
+      btn.textContent = equipped ? "裝備中（點擊卸下）" : "裝備稱號";
       btn.addEventListener("click", () => {
         state.meta.equippedTitleId = equipped ? "" : t.id;
         persistAll(true);
@@ -666,7 +837,7 @@ function renderEndingsModal() {
   $("endings-progress").textContent = `已解鎖 ${state.meta.unlockedEndings.length} / ${ENDINGS.length}`;
   const groups = [
     { key: "lifespan", label: "壽命耗盡" },
-    { key: "killed", label: "俾人殺死" },
+    { key: "killed", label: "橫死與劫數" },
     { key: "collapse", label: "意識崩潰" },
     { key: "immortal_end", label: "永生終結" },
     { key: "epic", label: "史詩結局" },
@@ -686,8 +857,8 @@ function renderEndingsModal() {
       const tile = document.createElement("div");
       tile.className = `ending-tile ${unlocked ? "is-unlocked" : ""}`;
       tile.innerHTML = `
-        <div class="ending-tile-title">${unlocked ? e.icon : "🔒"} ${escapeHtml(e.id)} · ${unlocked ? escapeHtml(e.title) : "未知結局"}</div>
-        <div class="ending-tile-desc">${unlocked ? escapeHtml(e.epilogue) : `提示：${escapeHtml(e.hint)}`}</div>
+        <div class="ending-tile-title">${unlocked ? `${e.icon} ${escapeHtml(e.title)}` : "🔒 未知終章"}</div>
+        <div class="ending-tile-desc">${unlocked ? escapeHtml(e.epilogue) : `低語：${escapeHtml(e.hint)}`}</div>
       `;
       sub.appendChild(tile);
     });
@@ -732,12 +903,14 @@ function renderLeaderboardRows() {
     .slice(0, 50)
     .map((r, i) => {
       const isMe = r.saveCode === state.saveCode;
+      const titleDisplay = r.equippedTitleName ? `「${escapeHtml(r.equippedTitleName)}」` : "未裝備稱號";
+      const safeMasked = escapeHtml(maskSaveCode(r.saveCode));
       return `
         <div class="lb-row ${isMe ? "is-me" : ""}">
           <div class="lb-rank">${i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1}</div>
           <div>
             <div class="lb-name">${escapeHtml(r.nickname)}${isMe ? "（你）" : ""}</div>
-            <div class="lb-meta">「${escapeHtml(r.equippedTitleName || "初醒意識")}」 · ${escapeHtml(r.saveCode)}</div>
+            <div class="lb-meta"><span>${titleDisplay}</span><span class="dim-text">·</span><span class="lb-code">${safeMasked}</span></div>
           </div>
           <div class="lb-score-col">
             <div><strong>${r.unlockedEndingsCount}</strong>/20 結局</div>
@@ -797,15 +970,13 @@ function bindEvents() {
 
   $("btn-random-origin").addEventListener("click", () => {
     audio.unlock();
-    audio.playCardFlip();
     beginRun("random");
   });
 
   $("btn-resume-run").addEventListener("click", () => {
     audio.unlock();
-    audio.playCardFlip();
-    renderPlay();
     showView("play");
+    renderPlay({ playEntitySound: true });
   });
 
   $("btn-next-step").addEventListener("click", handleNextStep);
@@ -823,9 +994,7 @@ function bindEvents() {
   });
 
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      closeModal(btn.getAttribute("data-close-modal"));
-    });
+    btn.addEventListener("click", () => closeModal(btn.getAttribute("data-close-modal")));
   });
 
   document.querySelectorAll(".modal-overlay").forEach((ov) => {
@@ -834,7 +1003,6 @@ function bindEvents() {
     });
   });
 
-  // 設定／雲端
   $("btn-save-nickname").addEventListener("click", () => {
     const val = $("input-nickname").value.trim().slice(0, 18) || "無名意識";
     state.meta.nickname = val;
@@ -890,8 +1058,8 @@ function bindEvents() {
     renderHome();
     setSyncStatus("online", "● 雲端已載入");
     if (state.run.active && state.run.status === "playing") {
-      renderPlay();
       showView("play");
+      renderPlay({ playEntitySound: true });
     } else {
       showView("home");
     }
@@ -899,6 +1067,10 @@ function bindEvents() {
   });
 
   $("btn-abandon-run").addEventListener("click", () => {
+    if (state.travelTimer) clearTimeout(state.travelTimer);
+    state.traveling = false;
+    document.body.classList.remove("is-traveling");
+    particles.setTraveling(false);
     state.run = createIdleRun();
     persistAll(false);
     closeModal("modal-settings");
@@ -907,7 +1079,6 @@ function bindEvents() {
     showToast("已放棄今世進度，永久印記與稱號全部保留。");
   });
 
-  // 排行榜排序分頁
   document.querySelectorAll("[data-lb-sort]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.lbSort = btn.getAttribute("data-lb-sort");
@@ -918,9 +1089,7 @@ function bindEvents() {
     });
   });
 
-  $("btn-lb-refresh").addEventListener("click", () => {
-    refreshLeaderboard();
-  });
+  $("btn-lb-refresh").addEventListener("click", () => refreshLeaderboard());
 }
 
 // ---------- 啟動 ----------
@@ -938,18 +1107,15 @@ function boot() {
   renderHome();
 
   if (state.run.active && state.run.status === "playing" && state.run.currentCardId) {
-    renderPlay();
     showView("play");
+    renderPlay({ playEntitySound: false });
   } else {
     showView("home");
   }
 
-  // 背景輕量確認雲端連線
   if (state.meta.totalRuns > 0 || state.run.active) {
     setSyncStatus("syncing", "● 連線中");
-    setTimeout(() => {
-      doCloudUpload(false, false);
-    }, 1200);
+    setTimeout(() => doCloudUpload(false, false), 450);
   }
 }
 
