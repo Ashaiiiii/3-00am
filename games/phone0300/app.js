@@ -1618,6 +1618,10 @@
       pendingQuotaAction: null,
       childhoodSecretUnlocked: false,
       day6RevealedNpcId: null,
+      inspectedExifPhotos: [],
+      forwardedPhotos: {},
+      photoProofAllies: {},
+      photoBreakthroughs: [],
       flags: createDefaultRunFlags(),
       loopTier: getLoopTier(metaState),
       npcs: npcStates,
@@ -1807,6 +1811,10 @@
       awakenedAllies: ensureArr(raw.awakenedAllies),
       arcDirectiveAuditLog: ensureArr(raw.arcDirectiveAuditLog),
       usedTemporalCodes: ensureArr(raw.usedTemporalCodes),
+      inspectedExifPhotos: ensureArr(raw.inspectedExifPhotos),
+      photoBreakthroughs: ensureArr(raw.photoBreakthroughs),
+      forwardedPhotos: (raw.forwardedPhotos && typeof raw.forwardedPhotos === "object" && !Array.isArray(raw.forwardedPhotos)) ? raw.forwardedPhotos : {},
+      photoProofAllies: (raw.photoProofAllies && typeof raw.photoProofAllies === "object" && !Array.isArray(raw.photoProofAllies)) ? raw.photoProofAllies : {},
       bank: {
         currency: typeof rawBank.currency === "string" && rawBank.currency ? rawBank.currency : cityCfg.currency,
         symbol: typeof rawBank.symbol === "string" && rawBank.symbol ? rawBank.symbol : cityCfg.currencySymbol,
@@ -2158,6 +2166,10 @@
     if (!s.seedId) s.seedId = `seed_${s.truth ? s.truth.contactIdentity : "run"}_${s.truth ? s.truth.storyArc : "arc"}`;
     if (!s.tamperedNotes || typeof s.tamperedNotes !== "object") s.tamperedNotes = {};
     if (!Array.isArray(s.usedTemporalCodes)) s.usedTemporalCodes = [];
+    if (!Array.isArray(s.inspectedExifPhotos)) s.inspectedExifPhotos = [];
+    if (!Array.isArray(s.photoBreakthroughs)) s.photoBreakthroughs = [];
+    if (!s.forwardedPhotos || typeof s.forwardedPhotos !== "object" || Array.isArray(s.forwardedPhotos)) s.forwardedPhotos = {};
+    if (!s.photoProofAllies || typeof s.photoProofAllies !== "object" || Array.isArray(s.photoProofAllies)) s.photoProofAllies = {};
     if (!s.revelationShownKeys || typeof s.revelationShownKeys !== "object") s.revelationShownKeys = {};
     if (!s.storyLockTriggered || typeof s.storyLockTriggered !== "object") s.storyLockTriggered = {};
     if (typeof s.revelationMode !== "boolean") s.revelationMode = false;
@@ -3470,6 +3482,7 @@
         if (!flagVal) return false;
       }
       if (opt.kind === "day6_confess" && gameState.day6RevealedNpcId) return false;
+      if (opt.requiresPhotoIntel && !hasPhotoIntelAccess()) return false;
       if (opt.isFormal && gameState.dailyQuestionLeft <= 0) return false;
       return true;
     });
@@ -3492,6 +3505,8 @@
           !opt.isFormal &&
           !opt.noHijack &&
           !opt.ngPlusHighlight &&
+          !opt.isTacticalBreakthrough &&
+          opt.kind !== "ng_photo_sin_probe" &&
           opt.kind !== "day6_confess" &&
           opt.kind !== "dr_gu_grounding" &&
           opt.kind !== "dr_gu_grounding_decline" &&
@@ -3548,12 +3563,18 @@
         return;
       }
 
-      btn.className = "reply-btn" + (opt.isFormal ? " reply-formal" : "") + (opt.kind === "dr_gu_grounding" ? " reply-grounding" : "") + (opt.ngPlusHighlight ? " ng-plus-highlight" : "");
+      btn.className = "reply-btn" +
+        (opt.isFormal ? " reply-formal" : "") +
+        (opt.kind === "dr_gu_grounding" ? " reply-grounding" : "") +
+        (opt.isTacticalBreakthrough ? " reply-tactical" : "") +
+        (opt.ngPlusHighlight ? " ng-plus-highlight" : "");
       const tagHtml = opt.ngPlusHighlight
         ? `<span class="reply-tag reply-tag-ng">${opt.ngBadge || "異變"}</span>`
-        : (opt.isFormal
-          ? `<span class="reply-tag">正式提問</span>`
-          : (opt.kind === "dr_gu_grounding" ? `<span class="reply-tag reply-tag-grounding">安神休整</span>` : ""));
+        : (opt.isTacticalBreakthrough
+          ? `<span class="reply-tag reply-tag-tactical">物證破局</span>`
+          : (opt.isFormal
+            ? `<span class="reply-tag">正式提問</span>`
+            : (opt.kind === "dr_gu_grounding" ? `<span class="reply-tag reply-tag-grounding">安神休整</span>` : "")));
       btn.innerHTML = `<span>${fmt(opt.label)}</span>` + tagHtml;
       btn.addEventListener("click", () => handleChatOptionClick(chatId, opt));
       box.appendChild(btn);
@@ -4106,7 +4127,8 @@
           // Day 2 & Day 4 凌晨：追加本局聯絡人的差異化／有毒干預指令
           const dir = DATA.identityDirectives[gameState.truth.contactIdentity][`day${gameState.day}`];
           sendDelayedIncoming("unknown", dir.promptMessage, { suspense: false }, () => {
-            enqueueChatOptions("unknown", [
+            const tacCfg = (DATA.photoIntelSystem && DATA.photoIntelSystem.tacticalBreakthroughConfig) || {};
+            const dirOpts = [
               {
                 id: `${dir.id}_obey`,
                 label: dir.obeyOption.label,
@@ -4124,8 +4146,26 @@
                 obeyed: false,
                 directive: dir,
                 choice: dir.defyOption
+              },
+              {
+                id: `${dir.id}_photo_verify`,
+                label: tacCfg.dirLabel || "【物證核實】用異常相片 EXIF 交叉比對指示內容，留存副本暫緩執行",
+                playerText: tacCfg.dirPlayerText || "「先等等，我剛查完異常相片的 EXIF 資訊，裝置與時間戳對不上。我先留存證據暫緩執行。」",
+                kind: "identity_directive_choice",
+                obeyed: false,
+                tacticalBreakthrough: true,
+                requiresPhotoIntel: true,
+                isTacticalBreakthrough: true,
+                noHijack: true,
+                directive: dir,
+                choice: {
+                  contactReply: tacCfg.dirContactReply || "「……你竟然先核對檔案寫入痕跡。行，這一晚我也不強求你了。」",
+                  resultSummary: tacCfg.dirSummary || "你憑藉相片 EXIF 痕跡冷靜交叉核實，成功化解這道深夜指令陷阱。",
+                  effects: { timelineStability: 4 }
+                }
               }
-            ], { replace: true });
+            ];
+            enqueueChatOptions("unknown", dirOpts, { replace: true });
             saveGame();
           });
         } else {
@@ -4365,8 +4405,51 @@
       return;
     }
 
+    if (opt.kind === "ng_photo_sin_probe") {
+      chat.pendingOptions = prevOptions.filter((o) => o.id !== opt.id);
+      if (opt.sinNpcId) {
+        if (!metaState.discoveredSins || typeof metaState.discoveredSins !== "object") metaState.discoveredSins = {};
+        metaState.discoveredSins[opt.sinNpcId] = true;
+        saveMeta(metaState);
+      }
+      if (opt.clueId && opt.clueTitle && opt.clueText) {
+        addClue(opt.clueId, opt.clueTitle, opt.clueText);
+      }
+      if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
+      gameState.photoBreakthroughs.push(`借圖逼問 ${DATA.npcs[opt.sinNpcId] ? DATA.npcs[opt.sinNpcId].name : opt.sinNpcId}：解鎖 1209 原罪拼圖「${opt.clueTitle || "核心證詞"}」`);
+      sendDelayedIncoming(chatId, opt.npcReply, { suspense: true, ngPlusHighlight: true, ngBadge: "原罪逼問" }, () => {
+        renderChatOptions(chatId);
+        advanceChatOptionQueue(chatId);
+        saveGame();
+      });
+      return;
+    }
+
     if (opt.kind === "identity_directive_choice") {
       const ch = opt.choice;
+      if (opt.tacticalBreakthrough) {
+        SoundEngine.playConfirmPing();
+        gameState.timelineStability = clamp(gameState.timelineStability + 4, 0, 100);
+        if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
+        gameState.photoBreakthroughs.push(`Day ${gameState.day} 憑相片 EXIF 核實拆解深夜指令（${opt.directive.type}），免除陷阱風險並穩定時間線 +4`);
+        const tacCfg = (DATA.photoIntelSystem && DATA.photoIntelSystem.tacticalBreakthroughConfig) || {};
+        addClue(`clue_photo_tac_dir_d${gameState.day}`, tacCfg.clueTitle || "物證破局：憑相片 EXIF 拆解深夜陷阱", tacCfg.clueText || "你透過相片 EXIF 資訊核對指令矛盾，化解了該次深夜風險。");
+        gameState.directiveHistory.push(
+          `Day ${gameState.day} 干預指令（${opt.directive.type}）：你選擇了「物證核實（第三選項）」— ${ch.resultSummary}`
+        );
+        sendDelayedIncoming("unknown", ch.contactReply, { suspense: false }, () => {
+          pushMessage("unknown", { sender: "system", text: ch.resultSummary });
+          pushMessage("unknown", { sender: "system", text: DATA.days[gameState.day].night0300.disconnectNotice });
+          gameState.canAdvance = true;
+          gameState.advanceLabel = `Day ${gameState.day} 凌晨通訊已結束`;
+          gameState.objectiveText = `返回桌面點擊下方推進按鈕，進入 Day ${gameState.day + 1}。`;
+          if (currentChatId === "unknown") renderChatMessages("unknown");
+          renderHome();
+          saveGame();
+        });
+        return;
+      }
+
       const eff = ch.effects || {};
       applyEffects(eff);
 
@@ -4414,52 +4497,71 @@
       const matrixCfg = (DATA.arcDirectiveMatrix && DATA.arcDirectiveMatrix[arcId]) || null;
       const directiveNature = (matrixCfg && matrixCfg.natureByIdentity && matrixCfg.natureByIdentity[idNow]) || "truth_rescue";
       const obeyedContact = typeof opt.followDirective === "boolean" ? opt.followDirective : (opt.newTimeline === "T1");
-      gameState.flags.arcObeyedDirective = obeyedContact;
       const hostId = opt.hostNpcId || chatId;
       const secId = opt.secondaryNpcId || "xu_jiayan";
 
-      // 徹底脫鈎「聽話＝跳 T1」：依 3 種隱藏指令本質（truth_rescue / active_bait / reverse_trap）動態結算
-      if (directiveNature === "truth_rescue") {
-        if (obeyedContact) {
-          gameState.timelineStability = clamp(gameState.timelineStability + 6, 0, 100);
-          gameState.arcDirectiveAuditLog.push(
-            `Day ${gameState.day}【${arcObj.title}】指令本質為「真實救命／取證」：你選擇聽從並成功避開真實災禍，穩守時間線。`
-          );
-        } else {
-          applyBlindDefiancePenalty((matrixCfg && matrixCfg.penaltyKey) || "er_minor_injury", hostId, arcObj.title, "truth_rescue");
-          gameState.arcDirectiveAuditLog.push(
-            `Day ${gameState.day}【${arcObj.title}】指令本質其實是「真實救命／取證」：你出於慣性盲目違抗，直接撞上現實災禍並錯失夜間行動配額。`
-          );
-        }
-      } else if (directiveNature === "active_bait") {
-        if (obeyedContact) {
-          gameState.trapDepth += 1;
-          gameState.timelineStability = clamp(gameState.timelineStability - 12, 0, 100);
-          if (idNow === "imposter" && arcId === "arc_midnight_parcel") {
-            gameState.evidenceLost = true;
+      if (opt.tacticalBreakthrough) {
+        SoundEngine.playConfirmPing();
+        gameState.flags.arcObeyedDirective = null;
+        const tacCfg = (DATA.photoIntelSystem && DATA.photoIntelSystem.tacticalBreakthroughConfig) || {};
+        const stabGain = directiveNature === "truth_rescue" ? 4 : 6;
+        gameState.timelineStability = clamp(gameState.timelineStability + stabGain, 0, 100);
+        const natureText = directiveNature === "active_bait"
+          ? "主動誘餌陷阱"
+          : (directiveNature === "reverse_trap" ? "反話心理陷阱" : "真實救命／取證");
+        if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
+        gameState.photoBreakthroughs.push(
+          `Day ${gameState.day}【${arcObj.title}】憑相片物證安全化解「${natureText}」，保住夜間行動配額且 trapDepth 未增加（穩定度 +${stabGain}）`
+        );
+        gameState.arcDirectiveAuditLog.push(
+          `Day ${gameState.day}【${arcObj.title}】指令本質為「${natureText}」：你憑相片 EXIF 物證冷靜破局（第三選項），成功保住當晚夜間行動配額並穩守時間線。`
+        );
+        addClue(`clue_photo_tac_arc_d${gameState.day}`, tacCfg.clueTitle || "物證破局：憑相片 EXIF 拆解危機陷阱", tacCfg.clueText || "你憑相簿異常相片的 EXIF 資訊冷靜核實，保住夜間行動配額且未踩中陷阱。");
+      } else {
+        gameState.flags.arcObeyedDirective = obeyedContact;
+        // 徹底脫鈎「聽話＝跳 T1」：依 3 種隱藏指令本質（truth_rescue / active_bait / reverse_trap）動態結算
+        if (directiveNature === "truth_rescue") {
+          if (obeyedContact) {
+            gameState.timelineStability = clamp(gameState.timelineStability + 6, 0, 100);
+            gameState.arcDirectiveAuditLog.push(
+              `Day ${gameState.day}【${arcObj.title}】指令本質為「真實救命／取證」：你選擇聽從並成功避開真實災禍，穩守時間線。`
+            );
+          } else {
+            applyBlindDefiancePenalty((matrixCfg && matrixCfg.penaltyKey) || "er_minor_injury", hostId, arcObj.title, "truth_rescue");
+            gameState.arcDirectiveAuditLog.push(
+              `Day ${gameState.day}【${arcObj.title}】指令本質其實是「真實救命／取證」：你出於慣性盲目違抗，直接撞上現實災禍並錯失夜間行動配額。`
+            );
           }
-          advanceTimelineStage(`Day ${gameState.day} 踩中敵方主動誘餌陷阱（${arcObj.title}）`);
-          gameState.arcDirectiveAuditLog.push(
-            `Day ${gameState.day}【${arcObj.title}】指令本質為「主動誘餌陷阱」：你順從敵方誘導主動入局（trapDepth +1），引發時間線撕裂。`
-          );
-        } else {
-          gameState.timelineStability = clamp(gameState.timelineStability + 5, 0, 100);
-          gameState.arcDirectiveAuditLog.push(
-            `Day ${gameState.day}【${arcObj.title}】指令本質為「主動誘餌陷阱」：你看穿誘導果斷拒絕，成功保身並穩守時間線。`
-          );
-        }
-      } else if (directiveNature === "reverse_trap") {
-        if (!obeyedContact) {
-          gameState.trapDepth += 1;
-          applyBlindDefiancePenalty((matrixCfg && matrixCfg.penaltyKey) || "police_detained", hostId, arcObj.title, "reverse_trap");
-          gameState.arcDirectiveAuditLog.push(
-            `Day ${gameState.day}【${arcObj.title}】指令其實是「反話心理陷阱」：敵方刻意用可疑口吻誘導你出於逆反心理去踩雷，你正中下懷（trapDepth +1 並錯失當晚配額）。`
-          );
-        } else {
-          gameState.timelineStability = clamp(gameState.timelineStability + 4, 0, 100);
-          gameState.arcDirectiveAuditLog.push(
-            `Day ${gameState.day}【${arcObj.title}】指令本質為「反話心理陷阱」：你沒有出於慣性逆反去碰雷區，成功化解了對方的心理圈套。`
-          );
+        } else if (directiveNature === "active_bait") {
+          if (obeyedContact) {
+            gameState.trapDepth += 1;
+            gameState.timelineStability = clamp(gameState.timelineStability - 12, 0, 100);
+            if (idNow === "imposter" && arcId === "arc_midnight_parcel") {
+              gameState.evidenceLost = true;
+            }
+            advanceTimelineStage(`Day ${gameState.day} 踩中敵方主動誘餌陷阱（${arcObj.title}）`);
+            gameState.arcDirectiveAuditLog.push(
+              `Day ${gameState.day}【${arcObj.title}】指令本質為「主動誘餌陷阱」：你順從敵方誘導主動入局（trapDepth +1），引發時間線撕裂。`
+            );
+          } else {
+            gameState.timelineStability = clamp(gameState.timelineStability + 5, 0, 100);
+            gameState.arcDirectiveAuditLog.push(
+              `Day ${gameState.day}【${arcObj.title}】指令本質為「主動誘餌陷阱」：你看穿誘導果斷拒絕，成功保身並穩守時間線。`
+            );
+          }
+        } else if (directiveNature === "reverse_trap") {
+          if (!obeyedContact) {
+            gameState.trapDepth += 1;
+            applyBlindDefiancePenalty((matrixCfg && matrixCfg.penaltyKey) || "police_detained", hostId, arcObj.title, "reverse_trap");
+            gameState.arcDirectiveAuditLog.push(
+              `Day ${gameState.day}【${arcObj.title}】指令其實是「反話心理陷阱」：敵方刻意用可疑口吻誘導你出於逆反心理去踩雷，你正中下懷（trapDepth +1 並錯失當晚配額）。`
+            );
+          } else {
+            gameState.timelineStability = clamp(gameState.timelineStability + 4, 0, 100);
+            gameState.arcDirectiveAuditLog.push(
+              `Day ${gameState.day}【${arcObj.title}】指令本質為「反話心理陷阱」：你沒有出於慣性逆反去碰雷區，成功化解了對方的心理圈套。`
+            );
+          }
         }
       }
 
@@ -4676,6 +4778,8 @@
       const tierCfg = DATA.day6ConfessionTiers && DATA.day6ConfessionTiers.npcs[chatId];
       const highMin = (DATA.day6ConfessionTiers && DATA.day6ConfessionTiers.thresholds.highTrustMin) || 75;
       const midMin = (DATA.day6ConfessionTiers && DATA.day6ConfessionTiers.thresholds.midTrustMin) || 45;
+      const hasPhotoProof = Boolean(gameState.photoProofAllies && gameState.photoProofAllies[chatId]);
+      const effectiveHighMin = hasPhotoProof ? Math.min(65, highMin) : highMin;
       const isAnchor = chatId === gameState.truth.anomalyNPC;
       const isUnanchoredAnomaly = isAnchor && gameState.anomalyStatus !== "anchored";
       const currentTrust = gameState.npcs[chatId] ? gameState.npcs[chatId].trust : 0;
@@ -4687,17 +4791,20 @@
         trust: currentTrust,
         tier: "mid",
         chipName: null,
-        backlashLabel: null
+        backlashLabel: null,
+        usedPhotoProof: false,
+        effectiveThreshold: effectiveHighMin,
+        proofPreventedBacklash: false
       };
 
-      // 嚴格禁止在 Day 6 攤牌自動加好感或灌滿 trust！純粹進行信任與異常狀態驗收檢定
+      // 嚴格禁止在 Day 6 攤牌自動加好感或灌滿 trust！純粹進行信任、物證與異常狀態驗收檢定
       if (gameState.evidenceLost && (chatId === "xu_jiayan" || chatId === "reporter_song")) {
         resultRecord.tier = "sabotaged";
         resultRecord.backlashLabel = "先前遭誘導刪除關鍵日誌，對方拒絕介入";
         replyText = chatId === "xu_jiayan"
           ? "「你之前把我分享給你的伺服器異常日誌刪得一乾二淨，現在叫我拿什麼幫你查？沒有底層證據，我沒辦法介入。」"
           : "「你前兩天突然把我封鎖了四十八小時，還刪了關鍵紀錄，現在才跑來找我合作？抱歉，我沒辦法信任一個會幫對方毀滅證據的人。」";
-      } else if (currentTrust >= highMin) {
+      } else if (currentTrust >= effectiveHighMin) {
         if (isUnanchoredAnomaly) {
           resultRecord.tier = "anomaly_blocked";
           resultRecord.backlashLabel = "該角色為未安撫定錨之異常點，認知混亂無法交出籌碼";
@@ -4710,9 +4817,15 @@
             addClue(`clue_d6_blocked_${chatId}`, tierCfg.anomalyBlocked.clueTitle, tierCfg.anomalyBlocked.clueText);
           }
         } else {
-          // 高信任且非失控異常點：攤牌成功，正式納入 Day 7 現實盟友與籌碼（不額外灌滿 trust）
+          // 高信任（或持有物理相片物證達 65 分）且非失控異常點：攤牌成功，正式納入 Day 7 現實盟友與籌碼
           resultRecord.tier = "high";
+          resultRecord.usedPhotoProof = hasPhotoProof;
           replyText = tierCfg ? tierCfg.highTrust.reply : legacyCfg.successReply;
+          if (hasPhotoProof && currentTrust < highMin) {
+            replyText = `「要不是你之前把那張圖直接傳給我看，我今天只會當你在胡說……好，我信你一次。」\n\n${replyText}`;
+            if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
+            gameState.photoBreakthroughs.push(`Day 6 攤牌【${DATA.npcs[chatId].name}】：憑先前轉傳的相片物證將門檻從 ${highMin} 放寬至 ${effectiveHighMin}，在信任 ${currentTrust} 下成功說服並解鎖盟友`);
+          }
           if (!gameState.activeAllies.includes(chatId)) {
             gameState.activeAllies.push(chatId);
           }
@@ -4733,12 +4846,20 @@
             addClue("clue_xu_deduction", "許嘉言底層技術紀錄", legacyCfg.deductionHints[gameState.truth.contactIdentity]);
           }
         }
-      } else if (currentTrust >= midMin) {
-        // 中信任（45 <= trust < 75）：半信半疑、婉拒介入，不給籌碼
+      } else if (currentTrust >= midMin || hasPhotoProof) {
+        // 中信任（45 <= trust < effectiveHighMin），或雖低於 45 但持有物理相片物證（免疫低信任反噬！）
         resultRecord.tier = "mid";
-        replyText = tierCfg ? tierCfg.midTrust.reply : legacyCfg.failReply;
-        if (tierCfg) {
-          addClue(`clue_d6_mid_${chatId}`, tierCfg.midTrust.clueTitle, tierCfg.midTrust.clueText);
+        resultRecord.usedPhotoProof = hasPhotoProof;
+        if (hasPhotoProof && currentTrust < midMin) {
+          resultRecord.proofPreventedBacklash = true;
+          replyText = `「老實說我原本真的以為你這幾天是不是瘋了……但看在之前那張照片確實不假的分上，我不會把你當成在胡說或到處亂講。只是現在要我立刻押上身家跟你介入，我還做不到。」`;
+          if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
+          gameState.photoBreakthroughs.push(`Day 6 攤牌【${DATA.npcs[chatId].name}】：因先前已交出物理相片物證，成功免疫低信任反噬（信任 ${currentTrust}）`);
+        } else {
+          replyText = tierCfg ? tierCfg.midTrust.reply : legacyCfg.failReply;
+          if (tierCfg) {
+            addClue(`clue_d6_mid_${chatId}`, tierCfg.midTrust.clueTitle, tierCfg.midTrust.clueText);
+          }
         }
       } else {
         // 低信任（trust < 45）：真實反噬劇情
@@ -5683,11 +5804,300 @@
     });
   }
 
+  function hasPhotoIntelAccess() {
+    if (!gameState) return false;
+    const exifDone = Array.isArray(gameState.inspectedExifPhotos) && gameState.inspectedExifPhotos.length > 0;
+    const fwValid = gameState.forwardedPhotos && typeof gameState.forwardedPhotos === "object"
+      ? Object.values(gameState.forwardedPhotos).some((f) => f && f.validCheck)
+      : false;
+    return Boolean(exifDone || fwValid);
+  }
+
+  function buildPhotoExifData(photo) {
+    const sys = DATA.photoIntelSystem || {};
+    const sceneMeta = (sys.sceneExifMeta && sys.sceneExifMeta[photo.scene]) || {
+      captureTime: photo.dateStamp || "未知",
+      deviceBase: "未知裝置",
+      noteBase: photo.caption || "",
+      useIdentityProfile: photo.category === "anomaly"
+    };
+    const isAnomaly = photo.category === "anomaly" || Boolean(sceneMeta.useIdentityProfile);
+    const idKey = (gameState && gameState.truth && gameState.truth.contactIdentity) || "future_self";
+    const arcKey = (gameState && gameState.truth && gameState.truth.storyArc) || "arc_bistro";
+    const idProf = isAnomaly && sys.identityExifProfiles ? sys.identityExifProfiles[idKey] : null;
+    const arcHint = isAnomaly && sys.arcExifHints ? sys.arcExifHints[arcKey] : "";
+
+    const captureTime = idProf && idProf.timeNote
+      ? `${fmt(sceneMeta.captureTime)} ｜ ${fmt(idProf.timeNote)}`
+      : fmt(sceneMeta.captureTime);
+    const device = idProf && idProf.device
+      ? `${fmt(idProf.device)}`
+      : fmt(sceneMeta.deviceBase);
+    const noteParts = [fmt(sceneMeta.noteBase)];
+    if (idProf && idProf.coordNote) noteParts.push(`座標殘碼：${fmt(idProf.coordNote)}`);
+    if (arcHint) noteParts.push(fmt(arcHint));
+    const memoSummary = idProf && idProf.memoSummary
+      ? `${fmt(idProf.memoSummary)}${arcHint ? " " + fmt(arcHint) : ""}`
+      : fmt(sceneMeta.noteBase);
+
+    return {
+      isAnomaly,
+      captureTime,
+      device,
+      coordNote: noteParts.filter(Boolean).join(" ／ "),
+      memoSummary
+    };
+  }
+
+  function renderLightboxExifPanel(photo, expanded) {
+    const panel = $("lightbox-exif-panel");
+    const btn = $("btn-photo-exif");
+    if (!panel || !btn) return;
+    if (!expanded || !photo) {
+      panel.classList.add("hidden");
+      btn.classList.remove("active");
+      btn.setAttribute("aria-expanded", "false");
+      return;
+    }
+    const exif = buildPhotoExifData(photo);
+    const logged = Boolean(
+      photo.category === "anomaly" &&
+      gameState &&
+      Array.isArray(gameState.inspectedExifPhotos) &&
+      gameState.inspectedExifPhotos.includes(photo.id)
+    );
+    panel.innerHTML = "";
+    const addRow = (label, val) => {
+      const row = document.createElement("div");
+      row.className = "exif-row";
+      const lb = document.createElement("span");
+      lb.className = "exif-label";
+      lb.textContent = label;
+      const vl = document.createElement("span");
+      vl.className = "exif-val";
+      vl.textContent = val;
+      row.appendChild(lb);
+      row.appendChild(vl);
+      panel.appendChild(row);
+    };
+    addRow("拍攝時間", exif.captureTime);
+    addRow("裝置／來源", exif.device);
+    addRow("座標／備註", exif.coordNote);
+    if (logged) {
+      const b = document.createElement("div");
+      b.className = "exif-logged-badge";
+      b.textContent = "✓ 已自動記進備忘錄（可用於核對深夜指令矛盾）";
+      panel.appendChild(b);
+    }
+    panel.classList.remove("hidden");
+    btn.classList.add("active");
+    btn.setAttribute("aria-expanded", "true");
+  }
+
+  function syncLightboxForwardButton(photo) {
+    const btn = $("btn-forward-photo");
+    if (!btn || !gameState || !photo) return;
+    if (gameState.isEnded || photo.scene === "normal_coffee") {
+      btn.classList.add("hidden");
+      return;
+    }
+    btn.classList.remove("hidden");
+    const rec = gameState.forwardedPhotos && gameState.forwardedPhotos[photo.id];
+    if (rec && rec.targetName) {
+      btn.textContent = `已轉傳給 ${rec.targetName}`;
+      btn.disabled = true;
+      btn.classList.add("is-forwarded");
+    } else {
+      btn.textContent = "轉傳給聯絡人核對";
+      btn.disabled = false;
+      btn.classList.remove("is-forwarded");
+    }
+  }
+
+  function executePhotoForward(photo, targetId) {
+    if (!gameState || !photo) return;
+    if (!gameState.forwardedPhotos || typeof gameState.forwardedPhotos !== "object") gameState.forwardedPhotos = {};
+    if (gameState.forwardedPhotos[photo.id]) return;
+    if (!gameState.photoProofAllies || typeof gameState.photoProofAllies !== "object") gameState.photoProofAllies = {};
+    if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
+
+    const sys = DATA.photoIntelSystem || {};
+    const targetName = targetId === "unknown"
+      ? "未知聯絡人（03:00）"
+      : ((DATA.npcs[targetId] && DATA.npcs[targetId].name) || targetId);
+    const sceneKey = photo.scene || "";
+    const outText = targetId === "unknown"
+      ? `我剛在手機相簿翻到這張 ${photo.title}——為什麼會出現在我這裡？你最好解釋清楚。`
+      : `幫我看一下這張照片（${photo.title}），這畫面跟我這幾天遇到的事有關，你覺得哪裡不對勁嗎？`;
+
+    const highShockScenes = ["death_cert", "sleeping_profile", "stalker_street", "identity_erasure"];
+    const specRule = sys.specialistRules && sys.specialistRules[targetId];
+    const isSpecialistMatch = Boolean(specRule && Array.isArray(specRule.scenes) && specRule.scenes.includes(sceneKey));
+    const sinKey = `${sceneKey}__${targetId}`;
+    const sinCfg = sys.sinPhotoReactions && sys.sinPhotoReactions[sinKey];
+    const tier = gameState.loopTier || getLoopTier(metaState);
+
+    let replyText = "";
+    let validCheck = false;
+    let isExpertProof = false;
+    let outcome = "checked";
+    let ngProbeOption = null;
+
+    if (targetId === "unknown") {
+      const idKey = (gameState.truth && gameState.truth.contactIdentity) || "future_self";
+      replyText = (sys.unknownContactReplies && sys.unknownContactReplies[idKey]) || "「別在這些殘影上糾結太久。」";
+      validCheck = true;
+      outcome = "unknown_confronted";
+      addClue(`clue_fw_unk_${photo.id}`, `質問 03:00：${photo.title}`, `你將 ${photo.title} 傳給未知聯絡人對質，對方的反應為：${fmt(replyText)}`);
+      gameState.photoBreakthroughs.push(`正面將 ${photo.title} 傳給 03:00 未知聯絡人對質`);
+    } else if (sinCfg) {
+      validCheck = true;
+      outcome = tier >= 2 ? "sin_ng_probe" : "sin_run1_slip";
+      replyText = fmt(sinCfg.run1Reply);
+      if (isSpecialistMatch) {
+        isExpertProof = true;
+        gameState.photoProofAllies[targetId] = true;
+        addClue(`clue_proof_${targetId}_${photo.id}`, specRule.clueTitle, specRule.clueText);
+        gameState.photoBreakthroughs.push(`核對物證 ${photo.title} → ${targetName}（Day 6 攤牌門檻 75→65 且免反噬）`);
+      }
+      if (tier >= 2) {
+        ngProbeOption = {
+          id: `ng_sin_probe_${sinKey}_${Date.now()}`,
+          label: sinCfg.ngProbeLabel,
+          playerText: sinCfg.ngProbePlayerText,
+          npcReply: sinCfg.ngProbeReply,
+          sinNpcId: sinCfg.npcId || targetId,
+          clueId: sinCfg.clueId,
+          clueTitle: sinCfg.clueTitle,
+          clueText: sinCfg.clueText,
+          kind: "ng_photo_sin_probe",
+          ngPlusHighlight: true,
+          ngBadge: "借圖逼問",
+          noHijack: true
+        };
+      } else {
+        addClue(`clue_slip_${targetId}_${photo.id}`, `對話微裂縫：${targetName} 看到 ${photo.title}`, `${targetName} 收到幾乎缺乏明確標示的 ${photo.title} 後，不自覺說出一段細思極恐的細節。`);
+      }
+    } else if (isSpecialistMatch) {
+      validCheck = true;
+      isExpertProof = true;
+      outcome = "expert_proof";
+      gameState.photoProofAllies[targetId] = true;
+      replyText = fmt((specRule.repliesByScene && (specRule.repliesByScene[sceneKey] || specRule.repliesByScene.default)) || "「這張圖我確認過了，確實不尋常。」");
+      addClue(`clue_proof_${targetId}_${photo.id}`, specRule.clueTitle, specRule.clueText);
+      if (targetId === "zhou_yuan" && specRule.trapRelief) {
+        gameState.trapDepth = Math.max(0, (gameState.trapDepth || 0) - specRule.trapRelief);
+        if (!gameState.flags) gameState.flags = {};
+        gameState.flags.physicalStalkingExposed = true;
+        gameState.photoBreakthroughs.push(`將 ${photo.title} 傳給周予安：提早揭露實體跟蹤風險，trapDepth -1（Day 6 攤牌門檻 75→65 且免反噬）`);
+      } else {
+        gameState.photoBreakthroughs.push(`核對物證 ${photo.title} → ${targetName}（Day 6 攤牌門檻 75→65 且免反噬）`);
+      }
+    } else {
+      const npc = gameState.npcs[targetId];
+      const trust = npc ? npc.trust : 50;
+      const wr = sys.wrongTargetReactions && sys.wrongTargetReactions[targetId];
+      if (trust < 65) {
+        outcome = "wrong_target_penalty";
+        if (npc) npc.trust = clamp(npc.trust - 8, 0, 100);
+        if (highShockScenes.includes(sceneKey)) {
+          adjustAnomalyLevel(8);
+          gameState.photoBreakthroughs.push(`誤傳衝擊相片 ${photo.title} 給 ${targetName}（信任 -8，異常度 +8）`);
+        } else {
+          gameState.photoBreakthroughs.push(`誤傳相片 ${photo.title} 給非對口對象 ${targetName}（信任 -8）`);
+        }
+        replyText = fmt((wr && wr.lowTrust) || "「你突然傳這張來做什麼？我看了有點不舒服。」");
+      } else {
+        outcome = "wrong_target_worried";
+        adjustAnomalyLevel(4);
+        replyText = fmt((wr && wr.highTrust) || "「這張我看不太懂，但你最近小心一點。」");
+      }
+    }
+
+    // 若轉傳對象為本局未定錨的 anomalyNPC，保持自然並在回覆尾端暗藏一處微妙錯位
+    if (
+      ALL_NPC_IDS.includes(targetId) &&
+      gameState.truth &&
+      targetId === gameState.truth.anomalyNPC &&
+      gameState.anomalyStatus !== "anchored" &&
+      sys.anomalyMismatchByScene &&
+      sys.anomalyMismatchByScene[sceneKey]
+    ) {
+      replyText += `\n\n「${fmt(sys.anomalyMismatchByScene[sceneKey])}」`;
+      outcome += "_anomaly_drift";
+    }
+
+    gameState.forwardedPhotos[photo.id] = {
+      targetId,
+      targetName,
+      day: gameState.day,
+      validCheck,
+      isExpertProof,
+      isSinPhoto: Boolean(sinCfg),
+      outcome
+    };
+
+    pushMessage(targetId, {
+      sender: "outgoing",
+      text: outText,
+      photoId: photo.id,
+      time: gameState.currentTime
+    });
+    syncLightboxForwardButton(photo);
+    closeLightbox();
+    openApp("messages");
+    openChatRoom(targetId);
+
+    sendDelayedIncoming(targetId, replyText, { suspense: Boolean(sinCfg || isExpertProof || targetId === "unknown"), glitch: targetId === "unknown" }, () => {
+      if (ngProbeOption) {
+        enqueueChatScene(targetId, {
+          messages: [],
+          options: [ngProbeOption],
+          priority: "high"
+        });
+      }
+      renderChatOptions(targetId);
+      renderHome();
+      saveGame();
+    });
+    saveGame();
+  }
+
+  function openPhotoForwardPicker(photo) {
+    if (!photo || !gameState || gameState.isEnded) return;
+    if (gameState.forwardedPhotos && gameState.forwardedPhotos[photo.id]) {
+      showToast("已轉傳", `此相片已轉傳給 ${gameState.forwardedPhotos[photo.id].targetName}（每張限轉傳 1 次）。`, false);
+      return;
+    }
+    const buttons = ALL_NPC_IDS.map((nid) => ({
+      label: `${DATA.npcs[nid].name}（${DATA.npcs[nid].role || "聯絡人"}）`,
+      onClick: () => executePhotoForward(photo, nid)
+    }));
+    buttons.push({
+      label: "未知聯絡人（03:00）",
+      danger: true,
+      onClick: () => executePhotoForward(photo, "unknown")
+    });
+    buttons.push({ label: "取消", subtle: true });
+
+    showSysModal({
+      title: `轉傳核對：${photo.title}`,
+      body: "每張異常相片最多只能轉傳 1 次。\n交給對口對象可取得 Day 6 物證效力；亂傳衝擊相片可能引發恐慌或猜疑：",
+      vertical: true,
+      buttons
+    });
+  }
+
   function openLightbox(photoId) {
     const photo = gameState.photos.find((p) => p.id === photoId);
     if (!photo) return;
     SoundEngine.playTypingTick();
     currentLightboxPhotoId = photoId;
+
+    const lbBody = $("lightbox-body");
+    if (lbBody) lbBody.scrollTop = 0;
+    renderLightboxExifPanel(photo, false);
+    syncLightboxForwardButton(photo);
 
     const imgPath = PhotoAssets.getImagePath(photo);
     const isChildhoodUnstable = photo.scene === "childhood_photo" && (gameState.timelineStability < 50 || (gameState.truth.anomalyNPC === "sister_nian" && gameState.day >= 5));
@@ -6924,14 +7334,31 @@
     gameState.unreadBadges.feed += 1;
 
     showScreen("screen-home");
+    const morningPhotoHook = dt.morningPhotoMonologue ? fmt(dt.morningPhotoMonologue) : "";
     if (tier >= 2 && ngSys.day1MorningMonologues) {
       const mKey = tier >= 4 ? "tier4" : (tier === 3 ? "tier3" : "tier2");
       const mono = fmt(ngSys.day1MorningMonologues[mKey] || ngSys.day1MorningMonologues.tier2);
+      const bodyText = morningPhotoHook
+        ? `${mono}\n\n${morningPhotoHook.split("\n\n")[0]}`
+        : mono;
       gameState.timelineLog.push({ id: "tl_ng_wake_" + tier, label: `Day 1 [Tier ${tier}]`, text: mono.replace(/\n/g, " ") });
       showSysModal({
         title: `Day 1 清晨・輪迴幻痛（Tier ${tier}）`,
-        body: mono,
-        buttons: [{ label: "睜開眼睛" }]
+        body: bodyText,
+        buttons: [
+          { label: "睜開眼睛" },
+          { label: "打開『相簿』查證", onClick: () => openApp("gallery") }
+        ]
+      });
+    } else if (morningPhotoHook) {
+      gameState.timelineLog.push({ id: "tl_d1_photo_wake", label: "Day 1 清晨", text: "昨晚未拍過照片，相簿快取卻憑空殘留一張異常影像。" });
+      showSysModal({
+        title: "Day 1 清晨・殘留的快取影像",
+        body: morningPhotoHook,
+        buttons: [
+          { label: "先看手機桌面" },
+          { label: "前往『相簿』查看", onClick: () => openApp("gallery") }
+        ]
       });
     } else {
       showToast("早安", "天亮了，聯絡人們陸續傳來了日常訊息。", false);
@@ -7424,14 +7851,32 @@
 
     const tHost = dayNum === 2 ? "21:10" : (arc.id === "arc_ferry" ? "15:30" : "17:30");
     const tSec = addMinutes(tHost, 2);
+    const tacCfg = (DATA.photoIntelSystem && DATA.photoIntelSystem.tacticalBreakthroughConfig) || {};
+    const arcOpts = bf.options.map((o) => ({
+      ...o,
+      hostNpcId: bf.hostNpcId,
+      secondaryNpcId: bf.secondaryNpcId,
+      kind: "day3_butterfly"
+    }));
+    arcOpts.push({
+      id: `arc_photo_breakthrough_${arc.id}`,
+      label: tacCfg.arcLabel || "【物證破局】出示查獲的相片 EXIF 時間戳與異常紀錄，冷靜核實而不盲從或硬撞",
+      playerText: tacCfg.arcPlayerText || "「等等，我剛對過異常相片的 EXIF 時間戳，先留在原處留存紀錄、從側線核實真偽！」",
+      hostReply: tacCfg.arcHostReply || "「……你竟然連快取時間戳都對出來了？好吧，先各自保持距離留存紀錄。」",
+      secondaryReply: tacCfg.arcSecReply || "「你這一步很穩，保留原檔比急著表態有用得多。」",
+      timelineLog: tacCfg.arcRescueNote || `${arcObjTitle(arc)}：憑異常相片時間戳冷靜核實，成功化解陷阱風險。`,
+      hostNpcId: bf.hostNpcId,
+      secondaryNpcId: bf.secondaryNpcId,
+      kind: "day3_butterfly",
+      tacticalBreakthrough: true,
+      requiresPhotoIntel: true,
+      isTacticalBreakthrough: true,
+      noHijack: true
+    });
+    function arcObjTitle(a) { return (a && a.title) || "突發危機"; }
     enqueueChatScene(bf.hostNpcId, {
       messages: [{ sender: "incoming", text: fmt(bf.hostMessage), time: tHost }],
-      options: bf.options.map((o) => ({
-        ...o,
-        hostNpcId: bf.hostNpcId,
-        secondaryNpcId: bf.secondaryNpcId,
-        kind: "day3_butterfly"
-      })),
+      options: arcOpts,
       priority: "high"
     });
     enqueueChatScene(bf.secondaryNpcId, {
@@ -8830,8 +9275,12 @@
         : ["  - ✘ 本局未取得任何現實盟友籌碼（Day 7 陷入孤立無援狀態）"]),
       ...(gameState.confessionResults.length
         ? gameState.confessionResults.map((r) => {
-            if (r.tier === "high") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：成功說服並解鎖「${r.chipName || "現實支援"}」`;
-            if (r.tier === "mid") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：信任度不足（未達 75），對方半信半疑未介入`;
+            const proofNote = r.usedPhotoProof ? `｜物證門檻 ${r.effectiveThreshold || 65}` : "";
+            if (r.tier === "high") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}${proofNote}）：成功說服並解鎖「${r.chipName || "現實支援"}」`;
+            if (r.tier === "mid") {
+              if (r.proofPreventedBacklash) return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}${proofNote}）：持有相片物證免疫低信任反噬，對方暫不介入但未反目`;
+              return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}${proofNote}）：信任度不足（未達 ${r.effectiveThreshold || 75}），對方半信半疑未介入`;
+            }
             if (r.tier === "anomaly_blocked") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：受阻 — ${r.backlashLabel}`;
             if (r.tier === "sabotaged") return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：失敗 — ${r.backlashLabel}`;
             return `  - Day 6 攤牌【${r.npcName}】（信任 ${r.trust}）：觸發低信任反噬 — ${r.backlashLabel || "關係徹底破裂"}`;
@@ -8841,6 +9290,24 @@
         ? [`  - ⚠ 功虧一簣原因：${gameState.isolatedFailureInfo.missingHint}`]
         : []),
       `  - 六位角色最終信任度：${ALL_NPC_IDS.map((nid) => `${DATA.npcs[nid].name} ${gameState.npcs[nid].trust}`).join(" ｜ ")}`,
+      ``,
+      `【相片物證查核紀錄】`,
+      `  - 已查閱 EXIF 異常相片：${(gameState.inspectedExifPhotos || []).length} 張`,
+      ...(() => {
+        const fwEntries = gameState.forwardedPhotos ? Object.entries(gameState.forwardedPhotos) : [];
+        const proofIds = gameState.photoProofAllies ? Object.keys(gameState.photoProofAllies).filter((k) => gameState.photoProofAllies[k]) : [];
+        const proofNames = proofIds.map((nid) => (DATA.npcs[nid] ? DATA.npcs[nid].name : nid)).join("、") || "無";
+        const out = [
+          `  - 已轉傳核對相片：${fwEntries.length} 張${fwEntries.length ? "（" + fwEntries.map(([pid, r]) => `${pid}→${r.targetName}`).join("、") + "）" : ""}`,
+          `  - 持有物理物證之盟友（Day 6 門檻 75→65 且免反噬）：${proofNames}`
+        ];
+        if (Array.isArray(gameState.photoBreakthroughs) && gameState.photoBreakthroughs.length) {
+          gameState.photoBreakthroughs.forEach((b) => out.push(`  - ${b}`));
+        } else {
+          out.push("  - （本局未觸發相片物證破局紀錄）");
+        }
+        return out;
+      })(),
       ``,
       `【本局主線指令真實性質揭密（救命／主動誘餌／反話陷阱）】`,
       ...(gameState.arcDirectiveAuditLog && gameState.arcDirectiveAuditLog.length
@@ -9870,6 +10337,41 @@
       SoundEngine.playTypingTick();
       closeLightbox();
     });
+    const btnPhotoExif = $("btn-photo-exif");
+    if (btnPhotoExif) {
+      btnPhotoExif.addEventListener("click", () => {
+        const photo = gameState && gameState.photos.find((p) => p.id === currentLightboxPhotoId);
+        if (!photo) return;
+        const panel = $("lightbox-exif-panel");
+        const willExpand = Boolean(panel && panel.classList.contains("hidden"));
+        if (willExpand && photo.category === "anomaly") {
+          if (!Array.isArray(gameState.inspectedExifPhotos)) gameState.inspectedExifPhotos = [];
+          if (!gameState.inspectedExifPhotos.includes(photo.id)) {
+            gameState.inspectedExifPhotos.push(photo.id);
+            const exif = buildPhotoExifData(photo);
+            SoundEngine.playConfirmPing();
+            addClue(`clue_exif_${photo.id}`, `EXIF 詳情：${photo.title}`, exif.memoSummary);
+            if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
+            gameState.photoBreakthroughs.push(`查閱異常相片 EXIF：${photo.title}（已記進備忘錄並解鎖物證破局選項）`);
+            saveGame();
+          } else {
+            SoundEngine.playTypingTick();
+          }
+        } else {
+          SoundEngine.playTypingTick();
+        }
+        renderLightboxExifPanel(photo, willExpand);
+      });
+    }
+    const btnForwardPhoto = $("btn-forward-photo");
+    if (btnForwardPhoto) {
+      btnForwardPhoto.addEventListener("click", () => {
+        const photo = gameState && gameState.photos.find((p) => p.id === currentLightboxPhotoId);
+        if (!photo) return;
+        SoundEngine.playTypingTick();
+        openPhotoForwardPicker(photo);
+      });
+    }
     $("btn-inspect-photo").addEventListener("click", () => {
       const photo = gameState.photos.find((p) => p.id === currentLightboxPhotoId);
       if (!photo) return;
@@ -10392,7 +10894,7 @@
 
   /* iPhone / iPad 手勢縮放與橡皮筋拖動鎖定（僅放行內部捲動容器） */
   function initMobileViewportLock() {
-    const SCROLLABLE_SEL = ".app-scroll, .chat-messages, .reply-options, .init-scroll, .ending-scroll, .archive-modal-body, .cloud-modal-body, .sys-modal-card, .sys-modal-actions.actions-vertical, .term-log-output, .side-console";
+    const SCROLLABLE_SEL = ".app-scroll, .chat-messages, .reply-options, .init-scroll, .ending-scroll, .archive-modal-body, .cloud-modal-body, .lightbox-body, .sys-modal-card, .sys-modal-actions.actions-vertical, .term-log-output, .side-console";
     const INTERACTIVE_SEL = "input, textarea, select, label, button, a, summary, [role='button'], [role='tab']";
     let touchStartY = 0;
     let lastTouchEndTime = 0;

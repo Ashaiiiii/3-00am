@@ -816,37 +816,46 @@
                   <div id="lightbox-title" class="lightbox-title">IMG_0300.RAW</div>
                   <div id="lightbox-meta" class="lightbox-meta">拍攝日期：2029-10-21 03:00</div>
                 </div>
-                <button type="button" id="btn-close-lightbox" class="btn-close-icon" aria-label="關閉預覽">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="18" y1="6" x2="6" y2="18"></line>
-                    <line x1="6" y1="6" x2="18" y2="18"></line>
-                  </svg>
-                </button>
-              </div>
-              <div class="lightbox-stage">
-                <div id="lightbox-photo-frame" class="lightbox-photo-frame">
-                  <div class="photo-stage">
-                    <img id="lightbox-img" class="lightbox-img" alt="相簿預覽照片" />
-                    <span id="lightbox-dynamic-name" class="photo-dynamic-name hidden" aria-hidden="true"></span>
-                    <div id="lightbox-fallback" class="photo-fallback-film hidden" aria-hidden="true">
-                      <div class="film-sprockets"></div>
-                      <span class="film-code">FILM_0300 // NEGATIVE</span>
-                      <span id="lightbox-fallback-file" class="film-filename"></span>
-                      <span id="lightbox-fallback-note" class="film-note">影像訊號受損・等待底片顯影</span>
-                    </div>
-                    <div class="photo-fx-grain" aria-hidden="true"></div>
-                    <div class="photo-fx-vignette" aria-hidden="true"></div>
-                    <div id="lightbox-fx-glitch" class="photo-fx-glitch" aria-hidden="true"></div>
-                    <span id="lightbox-watermark" class="photo-fx-timestamp"></span>
-                  </div>
+                <div class="lightbox-header-btns">
+                  <button type="button" id="btn-photo-exif" class="btn-exif-toggle" aria-expanded="false" aria-controls="lightbox-exif-panel">ⓘ 檔案詳情</button>
+                  <button type="button" id="btn-close-lightbox" class="btn-close-icon" aria-label="關閉預覽">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
                 </div>
               </div>
-              <div class="lightbox-footer">
-                <p id="lightbox-caption" class="lightbox-caption"></p>
-                <div class="lightbox-actions">
-                  <button type="button" id="btn-inspect-photo" class="btn btn-danger-outline">
-                    放大檢視異常細節
-                  </button>
+              <div id="lightbox-body" class="lightbox-body">
+                <div class="lightbox-stage">
+                  <div id="lightbox-photo-frame" class="lightbox-photo-frame">
+                    <div class="photo-stage">
+                      <img id="lightbox-img" class="lightbox-img" alt="相簿預覽照片" />
+                      <span id="lightbox-dynamic-name" class="photo-dynamic-name hidden" aria-hidden="true"></span>
+                      <div id="lightbox-fallback" class="photo-fallback-film hidden" aria-hidden="true">
+                        <div class="film-sprockets"></div>
+                        <span class="film-code">FILM_0300 // NEGATIVE</span>
+                        <span id="lightbox-fallback-file" class="film-filename"></span>
+                        <span id="lightbox-fallback-note" class="film-note">影像訊號受損・等待底片顯影</span>
+                      </div>
+                      <div class="photo-fx-grain" aria-hidden="true"></div>
+                      <div class="photo-fx-vignette" aria-hidden="true"></div>
+                      <div id="lightbox-fx-glitch" class="photo-fx-glitch" aria-hidden="true"></div>
+                      <span id="lightbox-watermark" class="photo-fx-timestamp"></span>
+                    </div>
+                  </div>
+                </div>
+                <div class="lightbox-footer">
+                  <div id="lightbox-exif-panel" class="lightbox-exif-panel hidden" aria-live="polite"></div>
+                  <p id="lightbox-caption" class="lightbox-caption"></p>
+                  <div class="lightbox-actions">
+                    <button type="button" id="btn-forward-photo" class="btn btn-secondary">
+                      轉傳給聯絡人核對
+                    </button>
+                    <button type="button" id="btn-inspect-photo" class="btn btn-danger-outline">
+                      放大檢視異常細節
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
