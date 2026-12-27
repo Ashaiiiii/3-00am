@@ -6,7 +6,7 @@
      - 已繪製油畫立繪無縫羽化融圖（crimson_demon, godslayer_hunters）；待補槽位零幾何剪影
    ========================================================================== */
 
-const V = "20261227d";
+const V = "20261227e";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -245,7 +245,7 @@ export const CARD_VISUALS = {
   C012: { scene: "dragon_canyon_volcano", location: "斷崖山谷", entity: "baby_dragon" },
   C013: { scene: "misty_tavern_alley", location: "夜霧琉璃市集" },
   C014: { scene: "desert_tomb_ruins", location: "深淵斷橋" },
-  C015: { scene: "misty_star_crossroads", location: "暮色石階市集", entity: "blind_bard" },
+  C015: { scene: "misty_tavern_alley", location: "暮色石階市集", variant: "dusk_market", weatherOverride: "embers", entity: "blind_bard" },
 
   // Pool B（C016–C030）
   C016: { scene: "stone_citadel_throne", location: "古王國王座廳", entity: "imperial_court" },
@@ -292,7 +292,7 @@ export const CARD_VISUALS = {
   C053: { scene: "world_tree_forest", location: "永晝月泉森林" },
   C054: { scene: "desert_tomb_ruins", location: "巨像試煉石門" },
   C055: { scene: "dragon_canyon_volcano", location: "鳳凰火山涅槃崖" },
-  C056: { scene: "world_tree_forest", location: "地底發光蘑菇城" },
+  C056: { scene: "misty_sea_altar", location: "地底發光蘑菇城", variant: "mushroom_cavern", weatherOverride: "stardust" },
   C057: { scene: "desert_tomb_ruins", location: "墜落金屬羽翼山谷", entity: "chained_angel" },
   C058: { scene: "misty_star_crossroads", location: "天外隕石深坑" },
   C059: { scene: "misty_sea_altar", location: "萬年玄冰湖底" },
@@ -371,9 +371,12 @@ export const CARD_VISUALS = {
   C119: { scene: "astral_time_gate", location: "十世輪迴古井", entity: "mirror_self" },
   C120: { scene: "astral_time_gate", location: "造物主素白書桌" },
 
-  // 隱藏彩蛋卡（C121–C122）
+  // 隱藏彩蛋卡（C121–C122）與半路突襲卡（C123–C125）
   C121: { scene: "astral_time_gate", location: "意識深處・雙重命運裂隙", variant: "double_destiny", entity: "mirror_self" },
-  C122: { scene: "misty_star_crossroads", location: "荒原盡頭・無名石碑", variant: "monolith_glow", weatherOverride: "golden_leaves" }
+  C122: { scene: "misty_star_crossroads", location: "荒原盡頭・無名石碑", variant: "monolith_glow", weatherOverride: "golden_leaves" },
+  C123: { scene: "misty_tavern_alley", location: "雨夜暗巷・半路伏擊", variant: "clocktower", weatherOverride: "bloodmoon", entity: "shadow_assassin" },
+  C124: { scene: "white_tower_cathedral", location: "白塔關卡・攔路封鎖", variant: "plaza_dusk", weatherOverride: "holy_beams", entity: "inquisitor_paladin" },
+  C125: { scene: "crimson_abyss_crossroads", location: "紅月荒徑・深淵截殺", weatherOverride: "bloodmoon", entity: "demon_collector" }
 };
 
 export function resolveCardVisual(card, run, meta) {

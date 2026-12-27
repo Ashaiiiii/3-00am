@@ -25,7 +25,7 @@ export const POOL_B = [
         addChoices: [
           { id: "c16_statue_secret", label: "輕聲念出王室密咒開啟地下秘室", tone: "gold", isHiddenUnlock: true, outcome: {
             text: "石像背後無聲裂開石梯，前世預先封存嘅聖物同護道秘藥仍然閃住微光！你一舉重掌威望。",
-            effects: { consciousness: 14, power: 18, karma: 12, maxAgeDelta: 10, addTags: ["#王權血脈", "#破曉聖劍"] }
+            effects: { consciousness: 9, power: 14, karma: 9, threat: 8, maxAgeDelta: 10, addTags: ["#王權血脈", "#破曉聖劍"] }
           }}
         ]
       }
@@ -93,7 +93,7 @@ export const POOL_B = [
           }},
           { id: "c17_expose", label: "指尖微亮，當眾照出酒液裡嘅破綻", tone: "astral", requires: { anyTags: ["#秘術感知", "#預知之眼"] }, hiddenWhenLocked: true, outcome: {
             text: "一記靈光令酒液即場冒出黑煙，連隱藏喺侍衛入面嘅同謀都露咗餡。",
-            effects: { power: 14, consciousness: 8, karma: 10, threat: -14 }
+            effects: { consciousness: 5, power: 11, karma: 8, threat: 6 }
           }},
           { id: "c17_feign", label: "假裝飲完毒倒，引背後刺客現身", tone: "neutral", outcome: {
             text: "等黑影撲過嚟補刀嗰陣你反手擒獲，問出唔少暗網情報，但戲演得太逼真傷咗少少氣血。",
@@ -110,7 +110,7 @@ export const POOL_B = [
           }},
           { id: "c17_f_spare", label: "只廢佢官職並公審交俾法庭", tone: "good", outcome: {
             text: "依法處理令城邦百姓交口稱讚，殺機亦大幅回落。",
-            effects: { karma: 16, threat: -12, power: 8 }
+            effects: { power: -4, karma: 13, threat: -6 }
           }}
         ]
       }
@@ -215,7 +215,7 @@ export const POOL_B = [
           }},
           { id: "c20_report", label: "暗中通知忠誠城防軍平叛", tone: "good", outcome: {
             text: "兵變尚未開始就被化解於無形，城中免於一場腥風血雨。",
-            effects: { karma: 18, threat: -14, power: 6 }
+            effects: { power: -4, karma: 14, threat: -7 }
           }}
         ]
       },
@@ -271,7 +271,7 @@ export const POOL_B = [
           }},
           { id: "c21_shadow", label: "吹響暗哨叫 暗巷故人 劫法場！", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
             text: "滿場煙霧彈轟然爆開！暗影刺客將你從斷頭台邊緣拉走，順手塞多份假通關文牒俾你。",
-            effects: { threat: -14, consciousness: 6, power: 8, removeTags: ["#被通緝"] }
+            effects: { consciousness: 4, power: -6, threat: -10, removeTags: ["#被通緝"] }
           }}
         ]
       },
@@ -305,7 +305,7 @@ export const POOL_B = [
           { id: "c22_ritual", label: "冒險啟動先王留低嘅換身儀式", tone: "danger", next: "n_ritual" },
           { id: "c22_destroy", label: "覺得太邪門，徹底銷毀禁忌實驗", tone: "good", outcome: {
             text: "陣圖喺藍火中崩解，好似釋放咗幾十條被囚禁嘅舊靈魂，整個人瞬間清明好多。",
-            effects: { karma: 20, consciousness: 14, threat: -8 }
+            effects: { consciousness: 9, power: -6, karma: 16, threat: -4 }
           }},
           { id: "c22_take", label: "靜雞雞拎走架上啲秘藥", tone: "gold", outcome: {
             text: "你挑咗兩瓶標註「返春」嘅淡金液體，飲完即刻感覺精神年輕咗十幾歲。",
@@ -343,7 +343,7 @@ export const POOL_B = [
           { id: "c23_accept", label: "順水推舟接受聯姻", tone: "gold", next: "n_accept" },
           { id: "c23_eye", label: "搶先望穿紅紗之下嗰道寒光", tone: "astral", requires: { anyTags: ["#預知之眼"] }, hiddenWhenLocked: true, outcome: {
             text: "紅紗掀開，原來真公主早已被調包！你反手擒下死士，鄰國嚇到即刻雙倍賠償和平金。",
-            effects: { power: 16, consciousness: 10, threat: -14, karma: 10 }
+            effects: { consciousness: 7, power: 12, karma: 8, threat: 6 }
           }},
           { id: "c23_refuse", label: "冷面拒絕聯姻，當眾挑釁鄰國", tone: "danger", outcome: {
             text: "使臣拂袖而去，邊境好快緊張起嚟，但冇人再有機會貼身捅你一刀。",
@@ -360,7 +360,7 @@ export const POOL_B = [
           }},
           { id: "c23_a_talk", label: "唔出手，笑問佢：「你都係被迫嚟嘅？」", tone: "good", outcome: {
             text: "匕首喺咽喉前停住三秒，刺客終於嘆氣收刀。從此暗影裡多咗一位替你通風報信嘅故人。",
-            effects: { karma: 14, consciousness: 8, threat: -14, addTags: ["#影之盟友"] }
+            effects: { consciousness: 5, power: -6, karma: 11, threat: -7, addTags: ["#影之盟友"] }
           }}
         ]
       }
@@ -406,7 +406,7 @@ export const POOL_B = [
           }},
           { id: "c24_f_spare", label: "放走佢並托話叫僱主縮手", tone: "neutral", outcome: {
             text: "震懾力滿分，連懸賞令背後嗰個貴族都靜咗幾個月。",
-            effects: { power: 12, threat: -10, karma: 6 }
+            effects: { power: -6, karma: 4, threat: -7 }
           }}
         ]
       }
@@ -440,7 +440,7 @@ export const POOL_B = [
         choices: [
           { id: "c25_e_press", label: "貼滿廣場，等全城自己公審", tone: "good", outcome: {
             text: "輿論排山倒海，黃金商會一日內崩盤，百姓讚你為無名義士。",
-            effects: { karma: 22, threat: -12, consciousness: 6 }
+            effects: { consciousness: 4, power: -6, karma: 18, threat: -6 }
           }},
           { id: "c25_e_blackmail", label: "先私下勒索商會交出保命錢同通道", tone: "arcane", outcome: {
             text: "佢哋乖乖吐出半數資產仲幫你抹走風險。",
@@ -521,7 +521,7 @@ export const POOL_B = [
             bonuses: [{ when: { anyTags: ["#破曉聖劍", "#聖劍覺醒"] }, add: 0.25 }],
             success: {
               text: "一記重擊劈裂黑死騎士長頭盔！佢驚恐勒馬退軍，全城歡聲雷動。",
-              effects: { power: 20, karma: 16, threat: -16 }
+              effects: { power: 16, karma: 12, threat: 6 }
             },
             fail: {
               text: "你被長槍震飛落護城河邊，雖然撿回條命，但傷勢令你元氣大傷。",
@@ -530,7 +530,7 @@ export const POOL_B = [
           }},
           { id: "c27_d_wit", label: "借地形誘佢衝入泥沼陷坑", tone: "astral", outcome: {
             text: "戰馬深陷爛泥，騎士長無奈舉白旗撤軍——有時用腦平過用劍。",
-            effects: { consciousness: 10, karma: 12, threat: -12, power: 8 }
+            effects: { consciousness: 7, power: -4, karma: 10, threat: -6 }
           }}
         ]
       }
@@ -555,7 +555,7 @@ export const POOL_B = [
           }},
           { id: "c28_ally", label: "將信塞進暗巷磚縫，等故人查明來意", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
             text: "暗影公會半晚就查出原來係某個小貴族自作聰明。第二日佢自己登門跪低道歉兼封嘴。",
-            effects: { threat: -18, power: 10, consciousness: 6 }
+            effects: { consciousness: 4, power: -6, threat: -13 }
           }}
         ]
       },
@@ -634,7 +634,7 @@ export const POOL_B = [
           { id: "c30_brother", label: "干杯結拜，融入海盜自治領", tone: "gold", next: "n_brother" },
           { id: "c30_navy", label: "暗中配合皇家海軍突襲港灣", tone: "good", outcome: {
             text: "火砲照亮翡翠灣，你立下大功洗白咗唔少舊帳，但海盜餘黨記恨咗你。",
-            effects: { karma: 12, threat: -14, power: 10 }
+            effects: { power: 8, karma: 9, threat: 6 }
           }},
           { id: "c30_gamble", label: "同海盜王賭一把！贏走佢艘旗艦", tone: "astral", outcomeCheck: {
             baseChance: 0.44,

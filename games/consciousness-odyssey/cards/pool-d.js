@@ -122,7 +122,7 @@ export const POOL_D = [
         addChoices: [
           { id: "c48_gift", label: "伸手接下銀龍主動褪落嘅護心鱗甲", tone: "gold", isHiddenUnlock: true, outcome: {
             text: "銀龍鱗甲溫暖地貼合你胸口，未來一次致命刺殺或殺機爆錶，佢將會代你硬扛！",
-            effects: { karma: 16, consciousness: 12, power: 10, addTags: ["#龍鱗庇護"] }
+            effects: { consciousness: 8, power: 8, karma: 12, threat: 8, addTags: ["#龍鱗庇護"] }
           }}
         ]
       }
@@ -233,7 +233,7 @@ export const POOL_D = [
           }},
           { id: "c50_seal", label: "趁佢講緊嘢強行加固鐵鏈封印", tone: "good", outcome: {
             text: "「喂唔好咁小氣啦——」活體典籍被重新封住，管理員感激咁塞咗把護身鑰匙俾你。",
-            effects: { karma: 16, consciousness: 10, threat: -8 }
+            effects: { consciousness: 7, power: -6, karma: 13, threat: -4 }
           }},
           { id: "c50_story", label: "同佢講一個前世經歷作為交換", tone: "astral", next: "n_story" }
         ]
@@ -272,7 +272,7 @@ export const POOL_D = [
           { id: "c51_upgrade", label: "強化你身上嘅聖劍或者機械義體", tone: "gold", next: "n_upgrade" },
           { id: "c51_forge", label: "幫手拉風箱，順便鍛造一把稱手武器", tone: "neutral", outcome: {
             text: "揮足三日三夜大汗，雖然手臂酸軟，但拎走一把鋒利百煉武器。",
-            effects: { power: 14, karma: 8, consciousness: 4 }
+            effects: { consciousness: 4, power: 11, karma: 6, threat: 8 }
           }}
         ]
       },
@@ -318,17 +318,30 @@ export const POOL_D = [
       n_roulette: {
         text: "骨頭船長「啪」一聲合實轉輪推過嚟，海風靜得聽見你心跳——",
         choices: [
-          { id: "c52_r_normal", label: "規規矩矩對住自己額角扣扳機", tone: "neutral", outcomeCheck: {
-            baseChance: 0.65,
-            stat: "consciousness",
-            scale: 0.004,
-            success: {
-              text: "「咔噠」一聲空彈！船長哈哈大笑，豪爽交出《永生海圖》！",
-              effects: { consciousness: 10, power: 10, addTags: ["#時間裂隙"] }
-            },
-            fail: {
-              text: "幽魂彈炸穿靈體，痛到差啲斷氣，好在被海浪衝返岸上撿回條命。",
-              effects: { consciousness: -22, maxAgeDelta: -5, threat: 6 }
+          { id: "c52_r_normal", label: "規規矩矩對住自己額角扣扳機", tone: "neutral", fateFlip: {
+            title: "幽靈船・靈魂輪盤",
+            subtitle: "六格轉輪化為三張暗海命運牌——空彈奪寶、險擦幽魂，定係槍火炸裂靈體？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "空彈爆響・奪得海圖",
+                text: "「咔噠」一聲空彈！骷髏船長哈哈大笑，豪爽交出《永生海圖》同半匣時間碎屑，但亦令呢片海域嘅亡靈記低咗你。",
+                effects: { power: 14, maxAgeDelta: 10, threat: 8, addTags: ["#時間裂隙"], grantTitles: ["T18"] },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "擦邊而過・陰氣侵體",
+                text: "槍聲卡殼只噴出一股冷煙。你硬搶到半張舊海圖同幾分魄力，但靈魂亦冷得隱隱作痛。",
+                effects: { power: 10, consciousness: -8, threat: 6 }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "幽魂實彈・折壽重創",
+                text: "幽魂彈炸穿靈體，痛到差啲斷氣！好彩被海浪衝返岸邊撿回條命，但神智與青春俱損。",
+                effects: { consciousness: -18, ageDelta: 8, threat: 12 },
+                sound: "demon"
+              }
             }
           }},
           { id: "c52_r_shoot_cap", label: "突然調轉槍口爆咗船長個頭！", tone: "danger", outcome: {
@@ -488,7 +501,7 @@ export const POOL_D = [
           { id: "c56_inhale", label: "深吸一口螢光預知孢子", tone: "astral", next: "n_inhale" },
           { id: "c56_cure", label: "幫成座地下城邦清理黑斑毒素", tone: "good", outcome: {
             text: "孢子城恢復湛藍微光，居民奉上淨化藥草令你身心舒暢。",
-            effects: { karma: 20, consciousness: 12, maxAgeDelta: 8, threat: -8 }
+            effects: { consciousness: 8, power: -6, karma: 16, threat: -4, maxAgeDelta: 8 }
           }},
           { id: "c56_poison", label: "暗中採集幾瓶致幻毒孢子做暗器", tone: "danger", outcome: {
             text: "暗巷搏殺多咗張陰招王牌，但總歸唔太光彩。",
@@ -568,7 +581,7 @@ export const POOL_D = [
           }},
           { id: "c58_guide", label: "引導餘溫暖化旁邊快被凍死嘅村落", tone: "good", outcome: {
             text: "整條山村免於寒災，餘溫最後凝成一簇永不熄滅嘅 微溫星光 投入你胸口！",
-            effects: { karma: 24, consciousness: 12, threat: -8, addTags: ["#星辰火種"] }
+            effects: { consciousness: 8, power: -6, karma: 19, threat: -4, addTags: ["#星辰火種"] }
           }}
         ]
       },
@@ -606,7 +619,7 @@ export const POOL_D = [
           }},
           { id: "c59_leave", label: "輕輕擦去冰面雪花，靜靜離開", tone: "good", outcome: {
             text: "唔去驚動古時代嘅眠者，心境平靜無波，意識回復。",
-            effects: { consciousness: 12, karma: 10, threat: -4 }
+            effects: { consciousness: 9, power: -4, karma: 7, threat: -4 }
           }}
         ]
       },
@@ -615,7 +628,7 @@ export const POOL_D = [
         choices: [
           { id: "c59_w_tell", label: "溫和講出而家嘅時代同人類故事", tone: "good", outcome: {
             text: "巨人嘆息住贈予你一枚遠古寒鐵符文後，重新步入雪山深處。",
-            effects: { consciousness: 14, power: 12, karma: 12 }
+            effects: { consciousness: 9, power: 9, karma: 9, threat: 8 }
           }},
           { id: "c59_w_duel", label: "邀請佢過兩招檢驗自己實力", tone: "gold", outcome: {
             text: "切磋完雙方大笑，你嘅戰鬥權能大幅提升！",
@@ -639,7 +652,7 @@ export const POOL_D = [
         choices: [
           { id: "c60_deliver", label: "義無反顧幫佢送去王城盟友", tone: "good", outcome: {
             text: "盟友及時避開陷阱，從此成為你最穩靠嘅後盾。",
-            effects: { karma: 16, threat: -14, power: 8 }
+            effects: { power: -4, karma: 13, threat: -7 }
           }},
           { id: "c60_letter", label: "拆開暗殺密函先睇睇邊個針對你", tone: "arcane", next: "n_letter" },
           { id: "c60_glide", label: "借佢隻風箏親自乘風飛越群山", tone: "astral", outcome: {
@@ -653,7 +666,7 @@ export const POOL_D = [
         choices: [
           { id: "c60_l_leak", label: "曝光密函反將僱主一軍", tone: "good", outcome: {
             text: "政壇即刻地震，原本盯住你嘅勢力手忙腳亂收隊。",
-            effects: { threat: -22, karma: 10, power: 8 }
+            effects: { power: -6, karma: 7, threat: -16 }
           }},
           { id: "c60_l_keep", label: "靜靜袋起做護身把柄", tone: "gold", outcome: {
             text: "暗地握住對方死穴，必要時絕對好使。",

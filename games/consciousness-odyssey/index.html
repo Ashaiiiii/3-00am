@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261227d" />
+  <link rel="stylesheet" href="./style.css?v=20261227e" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227d" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227d" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227e" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227e" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -42,14 +42,26 @@
     </div>
   </div>
 
-  <!-- 前世宿命解鎖流金儀式浮層 -->
+  <!-- 前世宿命解鎖全屏流金儀式浮層 -->
   <div id="destiny-unlock-overlay" class="destiny-unlock-overlay hidden" aria-live="polite">
+    <div class="destiny-unlock-ring" aria-hidden="true"></div>
     <div class="destiny-unlock-card">
       <span id="destiny-unlock-icon" class="destiny-unlock-icon"></span>
       <div class="destiny-unlock-copy">
         <div class="destiny-unlock-kicker">命運覺醒 · 已收錄至前世檔案館</div>
         <div id="destiny-unlock-name" class="destiny-unlock-name">流亡王座宿命</div>
+        <div class="destiny-unlock-sub">今世意識已刻入輪迴長河，下一世可攜帶此宿命轉生</div>
       </div>
+    </div>
+  </div>
+
+  <!-- 半路突襲緊急警戒浮層 -->
+  <div id="ambush-fx-overlay" class="ambush-fx-overlay hidden" aria-hidden="true">
+    <div class="ambush-vignette"></div>
+    <div class="ambush-banner">
+      <div class="ambush-eyebrow">EMERGENCY AMBUSH</div>
+      <div class="ambush-title" id="ambush-fx-title">半路突襲！警戒！</div>
+      <div class="ambush-sub" id="ambush-fx-sub">前方暗影驟起，行進被強行打斷——</div>
     </div>
   </div>
 
@@ -189,6 +201,7 @@
             </div>
             <div class="hud-right-pills">
               <span id="hud-act-pill" class="hud-act-pill" title="第一幕・探索發育">第一幕</span>
+              <span id="hud-tension-badge" class="hud-tension-badge hidden">樹大招風</span>
               <span id="hud-causal-badge" class="hud-causal-badge hidden">連鎖 0</span>
             </div>
           </div>
@@ -292,6 +305,20 @@
 
             <!-- 神秘命運卡牌列表（統一黑曜石羊皮紙金邊，無劇透配色） -->
             <div id="choices-list" class="choices-list"></div>
+
+            <!-- 命運翻牌（3 選 1 賭命時刻 3D 翻牌互動區） -->
+            <div id="fate-flip-panel" class="fate-flip-panel hidden">
+              <div class="fate-flip-head">
+                <div id="fate-flip-title" class="fate-flip-title">命運翻牌・賭命時刻</div>
+                <div id="fate-flip-subtitle" class="fate-flip-subtitle">三張命運牌藏住截然不同嘅結局——憑直覺翻開一張。</div>
+              </div>
+              <div id="fate-cards-row" class="fate-cards-row"></div>
+              <div id="fate-flip-actions" class="fate-flip-actions">
+                <button type="button" id="btn-fate-peek" class="btn btn-astral btn-sm hidden">啟用預知：偷窺其中 1 張底牌</button>
+                <button type="button" id="btn-fate-reroll" class="btn btn-secondary btn-sm hidden">逆轉命運：重抽一次（本局限 1 次）</button>
+                <button type="button" id="btn-fate-confirm" class="btn btn-primary btn-sm hidden">接受命運 →</button>
+              </div>
+            </div>
 
             <!-- 結果結算面板 -->
             <div id="outcome-panel" class="outcome-panel hidden">
@@ -513,6 +540,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261227d"></script>
+  <script type="module" src="./app.js?v=20261227e"></script>
 </body>
 </html>

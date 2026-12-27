@@ -7,8 +7,8 @@
      - 必備頂層四欄位：version, updatedAt, run (絕不為 null), meta
    ========================================================================== */
 
-import { getFirebaseClient } from "../../shared/firebase-client.js?v=20261227d";
-import { GAME_ID, GAME_VERSION, TITLES_BY_ID } from "./data-meta.js?v=20261227d";
+import { getFirebaseClient } from "../../shared/firebase-client.js?v=20261227e";
+import { GAME_ID, GAME_VERSION, TITLES_BY_ID } from "./data-meta.js?v=20261227e";
 
 export const SAVE_CODE_PREFIX = "FATE-";
 export const SAVE_CODE_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -132,6 +132,8 @@ export function createIdleRunSnapshot() {
     currentCardId: "",
     currentNodeId: "start",
     pendingOutcome: null,
+    pendingFateFlip: null,
+    lastDrawWasAmbush: false,
     causalCardsTriggered: 0,
     ageReversedTotal: 0,
     immortalSteps: 0,

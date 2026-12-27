@@ -67,7 +67,7 @@ export const POOL_C = [
           }},
           { id: "c31_leave", label: "「多謝好意，我唔同魔鬼做生意。」", tone: "good", outcome: {
             text: "惡魔嘆口氣吹熄黑蠟燭：「有啲骨氣，可惜呢個世界好少人夠膽講唔要。」",
-            effects: { consciousness: 10, karma: 10, threat: -4 }
+            effects: { consciousness: 7, power: -4, karma: 7, threat: -4 }
           }}
         ]
       },
@@ -79,20 +79,30 @@ export const POOL_C = [
             effects: { power: 16, karma: -22, threat: 16, setImmortal: "惡魔血契", addTags: ["#惡魔契約"], queueCards: [{ cardId: "C091", delay: [3, 6], priority: 150 }, { cardId: "C095", delay: [2, 4], priority: 132 }] },
             sound: "demon"
           }},
-          { id: "c31_dice", label: "拿起骨骰，同佢賭一鋪無牽無掛", tone: "astral", outcomeCheck: {
-            baseChance: 0.36,
-            stat: "consciousness",
-            scale: 0.005,
-            bonuses: [{ when: { anyTags: ["#命運賭徒", "#預知之眼"] }, add: 0.28 }],
-            success: {
-              text: "骰盅掀開竟然係三粒六！你趁惡魔愣神偷換走一粒骨骰——成功無代價贏得永生！惡魔氣到發抖。",
-              effects: { consciousness: 12, power: 12, setImmortal: "骨骰贏得之永生", addImprints: ["cheated_demon"], grantTitles: ["T15"] },
-              sound: "immortal"
-            },
-            fail: {
-              text: "惡魔冷笑收起骰盅：「輸咗就要照規矩簽半張契！」你未拎到永生，反而欠落一筆魔債。",
-              effects: { consciousness: -10, threat: 14, addTags: ["#惡魔契約"], queueCards: [{ cardId: "C091", delay: [3, 6], priority: 142 }] },
-              sound: "demon"
+          { id: "c31_dice", label: "拿起骨骰，同佢賭一鋪無牽無掛", tone: "astral", fateFlip: {
+            title: "惡魔骨骰・無契搏命",
+            subtitle: "三枚骨骰喺暗紅絨布下化作三張命運牌——贏盡長生、險中取利，抑或反欠血債？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "三粒六・偷天贏永生",
+                text: "骰盅掀開竟然係三粒六！你趁惡魔愣神偷換走一粒骨骰——成功無代價贏得永生！惡魔氣到發抖，全深淵亦開始盯上你。",
+                effects: { power: 14, threat: 10, setImmortal: "惡魔骨骰賭贏", addImprints: ["cheated_demon"], grantTitles: ["T15"] },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "平局收手・險勝半籌",
+                text: "骨骰停喺詭異嘅平衡點。惡魔嗤笑一聲只俾你延壽十四年與一股暗勁，但亦順手令你染上陰冷氣息同敵意。",
+                effects: { maxAgeDelta: 14, power: 10, threat: 14, karma: -8 }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "血契代價・強行留命",
+                text: "骰面齊齊開出猩紅骷髏！惡魔冷笑將燙紅血契烙入你掌心：「永生係俾咗你，不過遲早連本帶利收返！」",
+                effects: { setImmortal: "血契代價", consciousness: -12, karma: -14, threat: 14, addTags: ["#惡魔契約"], queueCards: [{ cardId: "C091", delay: [3, 5], priority: 145 }] },
+                sound: "demon"
+              }
             }
           }},
           { id: "c31_rip", label: "以秘術偷撕走羊皮紙背後嘅免責條款", tone: "arcane", requires: { anyTags: ["#秘術感知", "#自由意志"] }, hiddenWhenLocked: true, outcome: {
@@ -156,17 +166,30 @@ export const POOL_C = [
       n_life: {
         text: "黑晶骰盅晃到火花四濺，你feel到自己血管一齊跳動——",
         choices: [
-          { id: "c32_l_high", label: "叫大！孤注一擲", tone: "danger", outcomeCheck: {
-            baseChance: 0.46,
-            stat: "power",
-            scale: 0.004,
-            success: {
-              text: "六六五！你贏返足足 20 年壽元上限加滿手金光，從此敢同命運對賭！",
-              effects: { maxAgeDelta: 20, ageDelta: -10, power: 10, addTags: ["#命運賭徒"] }
-            },
-            fail: {
-              text: "一二三通殺。荷官微笑抽走你嘅青春氣息。",
-              effects: { maxAgeDelta: -16, consciousness: -6 }
+          { id: "c32_l_high", label: "叫大！孤注一擲", tone: "danger", fateFlip: {
+            title: "三界骰局・押壽孤注",
+            subtitle: "黑晶骰盅底下浮現三張賭命牌——滿盤通贏、險中撈本，定係輸光青春？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "六六五・通殺黑曜桌",
+                text: "骰面轟然開大！你贏返足足廿二年壽元上限加滿手金光，從此敢同命運對賭——但莊家亦記實你張面。",
+                effects: { maxAgeDelta: 22, power: 14, threat: 10, addTags: ["#命運賭徒"] },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "險擦邊線・撈走暗籌",
+                text: "莊家皺眉補咗份暗籌俾你，權能略升但氣息染黑，離場時背後多咗兩道追蹤目光。",
+                effects: { power: 10, karma: -6, threat: 8, addTags: ["#命運賭徒"] }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "一二三・青春被抽",
+                text: "荷官微笑收走你押上嘅光陰！白髮瞬間爬上鬢角，神智亦因慘敗震盪。",
+                effects: { ageDelta: 18, consciousness: -10, threat: 14 },
+                sound: "demon"
+              }
             }
           }},
           { id: "c32_l_pull", label: "中途反悔抽返一半籌碼", tone: "neutral", outcome: {
@@ -244,7 +267,7 @@ export const POOL_C = [
         choices: [
           { id: "c34_b_star", label: "引出胸口微溫星光，靜靜照向血紅祭石", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "銀藍星光瞬間熄滅血火，所有村童平安脫險，連月亮都恢復返皎白！",
-            effects: { karma: 26, consciousness: 14, threat: -14, power: 10 }
+            effects: { consciousness: 9, power: 8, karma: 20, threat: 6 }
           }},
           { id: "c34_b_smash", label: "硬生生用身體撞裂祭壇石柱", tone: "good", outcome: {
             text: "法陣轟然瓦解，孩子們喊住逃向森林，你受咗啲輕傷但換嚟莫大善業。",
@@ -312,7 +335,7 @@ export const POOL_C = [
           { id: "c36_fake", label: "屏息凝神，喺紙頁寫下一個似真似假嘅名字", tone: "astral", next: "n_fake" },
           { id: "c36_seal", label: "唔貪心，用鐵鎖連環封印黑書", tone: "good", outcome: {
             text: "黑書發出一聲不甘嘅嗚咽慢慢熄滅，你守護住咗靈魂清白。",
-            effects: { consciousness: 12, karma: 14, threat: -6 }
+            effects: { consciousness: 8, power: -6, karma: 11, threat: -3 }
           }}
         ]
       },
@@ -326,7 +349,7 @@ export const POOL_C = [
             bonuses: [{ when: { anyTags: ["#自由意志", "#夢境織網"] }, add: 0.22 }],
             success: {
               text: "黑書竟然當咗係真名！你分文未付就賺走禁咒秘術，笑到差啲咳出聲。",
-              effects: { power: 20, consciousness: 10, karma: 4 }
+              effects: { consciousness: 7, power: 16, karma: 2, threat: 6 }
             },
             fail: {
               text: "火焰反噬燒到眉心劇痛，你急急腳合實黑書先保住理智。",
@@ -360,7 +383,7 @@ export const POOL_C = [
           { id: "c37_info", label: "假裝迷醉，套取深淵內部弱點情報", tone: "gold", next: "n_info" },
           { id: "c37_break", label: "咬舌醒神，一刀斬斷幻境！", tone: "good", outcome: {
             text: "香霧散開，魅魔鼓掌消失：「定力唔錯嘛，有得玩。」",
-            effects: { consciousness: 10, power: 10, karma: 8, addTags: ["#自由意志"] }
+            effects: { consciousness: 7, power: 8, karma: 6, threat: 8, addTags: ["#自由意志"] }
           }}
         ]
       },
@@ -449,7 +472,7 @@ export const POOL_C = [
           }},
           { id: "c39_smash", label: "一腳踹碎石碑，拒絕被定義！", tone: "astral", outcome: {
             text: "整條鏡廊喺你嘅咆哮中化作銀屑！你贏得絕對嘅 不羈意志。",
-            effects: { consciousness: 14, karma: 10, power: 8, addTags: ["#自由意志"] }
+            effects: { consciousness: 9, power: 6, karma: 6, threat: 6, addTags: ["#自由意志"] }
           }}
         ]
       },
@@ -462,7 +485,7 @@ export const POOL_C = [
           }},
           { id: "c39_p_humble", label: "「我唔特別，只係想活清楚。」", tone: "good", outcome: {
             text: "虛影化作清風融入眉心，意識平穩升華。",
-            effects: { consciousness: 16, karma: 12, threat: -8 }
+            effects: { consciousness: 10, power: -6, karma: 10, threat: -4 }
           }}
         ]
       }
@@ -482,7 +505,7 @@ export const POOL_C = [
         choices: [
           { id: "c40_blade", label: "拔出破曉長劍，只斬開黑霧唔傷血肉", tone: "gold", requires: { anyTags: ["#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
             text: "破曉劍光只斬黑霧唔傷血肉！惡魔尖叫潰散，聖女脫困後將最純淨嘅祝福刻入你靈魂。",
-            effects: { karma: 26, consciousness: 16, power: 10, threat: -16, addTags: ["#星辰火種"] }
+            effects: { consciousness: 10, power: 8, karma: 20, threat: 6, addTags: ["#星辰火種"] }
           }},
           { id: "c40_deal", label: "同附身惡魔暗中交易", tone: "danger", next: "n_deal" },
           { id: "c40_slay", label: "為免後患，連人帶魔一齊斬殺", tone: "danger", outcome: {
@@ -568,7 +591,7 @@ export const POOL_C = [
           }},
           { id: "c42_purify", label: "引燃火焰將整具魔骸徹底淨化", tone: "astral", outcome: {
             text: "黑煙化作白灰飄散，沼澤水質奇蹟轉清，意識亦因此穩固。",
-            effects: { karma: 20, consciousness: 12, threat: -6 }
+            effects: { consciousness: 8, power: -6, karma: 16, threat: -3 }
           }}
         ]
       },
@@ -645,24 +668,37 @@ export const POOL_C = [
           }},
           { id: "c44_chop", label: "揮斧斬斷邪樹樹根", tone: "good", outcome: {
             text: "樹皮發出短暫慘叫後化成黑泥，泥土中露出幾枚被吞噬旅人留下嘅護符。",
-            effects: { karma: 16, consciousness: 8, threat: -6 }
+            effects: { consciousness: 5, power: -6, karma: 13, threat: -3 }
           }}
         ]
       },
       n_eat: {
         text: "甜到入骨嘅汁水滑過喉嚨，下一秒身體開始發熱發麻——",
         choices: [
-          { id: "c44_e_swallow", label: "全部吞落肚硬搏吉運", tone: "astral", outcomeCheck: {
-            baseChance: 0.5,
-            stat: "karma",
-            scale: 0.004,
-            success: {
-              text: "好彩到爆！蘋果汁化作生機洪流，壽元上限暴漲二十年！",
-              effects: { maxAgeDelta: 20, consciousness: 8 }
-            },
-            fail: {
-              text: "詛咒喺胸口爆開，折損咗壽元上限同心神。",
-              effects: { maxAgeDelta: -10, consciousness: -8, addTags: ["#深淵詛咒"] }
+          { id: "c44_e_swallow", label: "全部吞落肚硬搏吉運", tone: "astral", fateFlip: {
+            title: "猩紅禁果・生死盲吞",
+            subtitle: "甜得入骨嘅紅汁喺體內分裂成三張命運牌——延壽生機、躁動奇力，抑或深淵詛咒？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "生機洪流・壽元暴漲",
+                text: "好彩到爆！蘋果汁化作溫暖洪流，壽元上限暴漲二十年，但散出嘅果香亦引來附近暗影注意。",
+                effects: { maxAgeDelta: 20, consciousness: 8, threat: 6 },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "微苦果核・以神換力",
+                text: "汁水略帶毒澀，神智微微發脹，但身體確實多咗八年壽元上限同幾分蠻力。",
+                effects: { maxAgeDelta: 8, power: 8, consciousness: -6 }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "紅果反噬・深淵詛咒",
+                text: "詛咒喺胸口轟然爆開！歲月被削走十年，腦海更浮現陰冷低語。",
+                effects: { ageDelta: 10, consciousness: -12, addTags: ["#深淵詛咒"] },
+                sound: "demon"
+              }
             }
           }},
           { id: "c44_e_spit", label: "即刻吐返一半出嚟保命", tone: "neutral", outcome: {

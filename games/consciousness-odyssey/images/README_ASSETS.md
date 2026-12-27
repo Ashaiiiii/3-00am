@@ -29,8 +29,8 @@
 - `crimson_demon.webp` — 猩紅十字路口惡魔
 - `godslayer_hunters.webp` — 弒神者獵團（白銀長矛獵人三人組）
 
-### 待分批補圖插槽（已徹底移除幾何 SVG 剪影；目前以光暈氛圍＋半透明角色銘牌呈現，零缺圖／零 404）
-補入對應 `.webp` 檔案（建議黑色邊緣暗角構圖，比例 `3:4`）後，只需把 `visuals.js` 中該實體的 `hasArt` 改為 `true` 即可即時啟用：
+### 待分批補圖插槽（已徹底移除幾何 SVG 剪影；`gemini-nano-banana-3` 影像配額於 2026-12-27 14:45 UTC 冷卻中，預計約 `2h37m` 後恢復；目前以光暈氛圍＋半透明角色銘牌呈現，零缺圖／零 404）
+補入對應 `.webp` 檔案（建議黑色邊緣暗角構圖，比例 `3:4`，`640×854`）後，只需把 `visuals.js` 中該實體的 `hasArt` 改為 `true` 即可即時啟用：
 
 1. `redhead_demon_heir.webp` — 紅髮女惡魔繼任者
 2. `demon_collector.webp` — 惡魔討債使者

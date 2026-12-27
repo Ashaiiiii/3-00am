@@ -41,7 +41,7 @@ export const POOL_A = [
         choices: [
           { id: "c1_absorb", label: "屏息迎向掌心嗰縷溫熱星光", tone: "astral", outcome: {
             text: "眼前驟然炸開滿天銀屑，再睜眼時你感覺到意識比以前清醒得多，胸口亦多咗一點溫熱嘅 微溫星光。",
-            effects: { consciousness: 12, power: 6, karma: 6, addTags: ["#星辰火種"] }
+            effects: { consciousness: 9, power: -4, karma: 4, addTags: ["#星辰火種"] }
           }},
           { id: "c1_sell", label: "用黑布包好，賣去下一個黑市", tone: "gold", outcome: {
             text: "黑市買家雙眼發光咁拍低一袋金幣，你轉身走人。袋重咗、勢力厚咗，但星光同時引來幾道唔懷好意嘅目光。",
@@ -105,19 +105,30 @@ export const POOL_A = [
       n_gold: {
         text: "金色液體啱啱掂到舌尖就沸騰起嚟！老術師急急腳遞過一小撮藍灰色星塵：「想唔想加埋催化劑搏一搏？穩陣收手定去盡佢？」",
         choices: [
-          { id: "c2_gold_push", label: "加入藍灰星塵，睇吓會變成咩模樣", tone: "astral", outcomeCheck: {
-            baseChance: 0.34,
-            stat: "consciousness",
-            scale: 0.005,
-            bonuses: [{ when: { anyTags: ["#秘術感知", "#星辰火種"] }, add: 0.14 }],
-            success: {
-              text: "金光貫穿成副軀體！老術師跪喺地上激動到喊——奇蹟居然真係喺一間爛酒館發生咗，你嘅衰老從呢刻起徹底停低！",
-              effects: { consciousness: 10, power: 12, threat: 14, setImmortal: "迷霧酒館金液奇蹟", incMetaCounter: "mysteryPotionsDrunk" },
-              sound: "immortal"
-            },
-            fail: {
-              text: "藥力喺胸口爆開，你咳咗一晚金血，雖然保住條命仲多咗幾年元氣，但距離真正永生始終差一線。",
-              effects: { consciousness: -14, power: 8, maxAgeDelta: 8, threat: 6, incMetaCounter: "mysteryPotionsDrunk" }
+          { id: "c2_gold_push", label: "加入藍灰星塵，睇吓會變成咩模樣", tone: "astral", fateFlip: {
+            title: "煉金催化・三命盲試",
+            subtitle: "沸騰金液喺三張命運牌之間翻湧——大吉成仙、半成傷身，定係藥火反噬？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "賢者之露・停駐歲月",
+                text: "金光貫穿成副軀體！老術師跪喺地上激動到喊——奇蹟居然真係喺一間爛酒館發生咗，你嘅衰老從呢刻起徹底停低！但異象亦引來暗處目光。",
+                effects: { consciousness: 8, power: 12, threat: 14, setImmortal: "迷霧酒館金液奇蹟", incMetaCounter: "mysteryPotionsDrunk" },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "半成秘藥・延壽添力",
+                text: "藥力喺胸口劇震，燒走你幾分神智，卻勉強煉成半份精華——力量暴漲之餘，壽元上限亦靜靜多出十二年。",
+                effects: { maxAgeDelta: 12, power: 10, consciousness: -6, threat: 4, incMetaCounter: "mysteryPotionsDrunk" }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "藥火反噬・氣血虧損",
+                text: "星塵與金液瞬間爆開！你咳咗一晚金血，神智震盪兼加速衰老，酒館更被炸穿惹來四方追查。",
+                effects: { consciousness: -14, ageDelta: 8, threat: 12, incMetaCounter: "mysteryPotionsDrunk" },
+                sound: "demon"
+              }
             }
           }},
           { id: "c2_gold_safe", label: "見好就收，慢慢煉化", tone: "good", outcome: {
@@ -162,7 +173,7 @@ export const POOL_A = [
         choices: [
           { id: "c3_share", label: "坐低同佢分享自己嘅經歷", tone: "good", outcome: {
             text: "佢將你講過嘅悲喜全部譜成一段溫柔短曲。最後一粒音散開時，你感覺內心嗰啲裂痕靜靜癒合咗。",
-            effects: { consciousness: 14, karma: 10, threat: -6 }
+            effects: { consciousness: 10, power: -4, karma: 7, threat: -4 }
           }},
           { id: "c3_ask", label: "追問佢點解可以睇穿你", tone: "astral", next: "n_ask" },
           { id: "c3_guard", label: "保持戒備，趁佢仲彈緊就離開", tone: "neutral", outcome: {
@@ -180,7 +191,7 @@ export const POOL_A = [
           }},
           { id: "c3_death", label: "算一算今世嘅死劫", tone: "arcane", outcome: {
             text: "「刀嚟喺暗巷，火嚟自高塔，債嚟自紅字。」聽完佢嘅低語，你眼眸一凝，往後察覺殺機敏銳咗幾倍！",
-            effects: { consciousness: 6, threat: -14, power: 6, addTags: ["#預知之眼"] }
+            effects: { consciousness: 4, power: -6, threat: -10, addTags: ["#預知之眼"] }
           }}
         ]
       }
@@ -216,6 +227,32 @@ export const POOL_A = [
           { id: "c4_sell_heart", label: "裝入鉛盒，帶去黑市放售", tone: "gold", outcome: {
             text: "寶石離棺一刻發出細微尖叫，你迅速賣俾外域富商換咗一大筆資源，但心頭總覺得背後有人盯住。",
             effects: { power: 12, karma: -6, threat: 10 }
+          }},
+          { id: "c4_tomb_gambit", label: "摸索石棺暗格入面三隻密封金匣", tone: "astral", fateFlip: {
+            title: "古墓陪葬金匣・三選一",
+            subtitle: "三隻積滿黃沙嘅金匣刻住唔同符紋——邊一隻藏住生機、古力，抑或法老詛咒？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "不朽金油・生機湧現",
+                text: "金匣內躺住一瓶仍然發光嘅太陽聖油！你服下之後精神飽滿、壽元上限暴漲，但墓室微震引動咗外界目光。",
+                effects: { maxAgeDelta: 14, power: 12, consciousness: 6, threat: 6 },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "古朝秘刃・煞氣入骨",
+                text: "你抽中一把生滿銅綠但鋒利如初嘅祭祀短刀。權能大漲，但身上亦多咗股令人畏懼嘅陰煞。",
+                effects: { power: 14, threat: 10, karma: -6 }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "毒沙噴湧・法老印記",
+                text: "一陣黑金色咒沙撲面而來！你雖然狼狽逃出，卻已折損光陰兼被刻下 法老印記，追索遲早降臨。",
+                effects: { ageDelta: 7, threat: 16, addTags: ["#法老印記"], queueCards: [{ cardId: "C096", delay: [3, 5], priority: 130 }] },
+                sound: "demon"
+              }
+            }
           }}
         ]
       },
@@ -249,7 +286,7 @@ export const POOL_A = [
           { id: "c5_enter", label: "冒險入城搵瘟疫源頭", tone: "good", next: "n_enter" },
           { id: "c5_spell", label: "留喺城外，以秘術遠距擊碎鎮魂碑", tone: "arcane", outcome: {
             text: "符光劃開灰霧擊裂邪碑，霧氣散去一半，城民保住半條命，你亦冇直接沾染毒氣。",
-            effects: { karma: 10, consciousness: 4, power: 6, threat: -4 }
+            effects: { consciousness: 4, power: -4, karma: 7, threat: -4 }
           }},
           { id: "c5_leave", label: "以濕布掩實口鼻，繞遠路離開", tone: "neutral", outcome: {
             text: "身後嘅哭喊聲好快俾灰霧吞沒。你活得穩陣，但心裡總覺得壓住嚿石頭。",
@@ -262,7 +299,7 @@ export const POOL_A = [
         choices: [
           { id: "c5_slay", label: "拔刃斬殺噬時蟲，拯救全城！", tone: "good", outcome: {
             text: "巨蟲化成無數金色光粒倒流返居民身上，灰霧瞬間散盡！全城跪地歡呼，你嘅名聲同壽元一齊暴漲。",
-            effects: { karma: 24, consciousness: 8, power: 10, maxAgeDelta: 12, threat: -14, grantTitles: ["T13"] }
+            effects: { consciousness: 5, power: 8, karma: 19, threat: 6, maxAgeDelta: 12, grantTitles: ["T13"] }
           }},
           { id: "c5_tame", label: "試圖將嗰股時間氣息收為己用", tone: "danger", outcome: {
             text: "冰冷時間流湧入心脈，你一下子年輕咗唔少，但成座城嘅怨氣同殺機瞬間鎖死咗你！",
@@ -319,7 +356,7 @@ export const POOL_A = [
             bonuses: [{ when: { anyTags: ["#預知之眼", "#高維視角"] }, add: 0.35 }],
             success: {
               text: "全場靜咗足足兩秒——你兩指精準停喺劍聖脈門前！佢搖頭苦笑，將 破曉聖劍 拋咗入你懷中。",
-              effects: { power: 14, consciousness: 10, karma: 10, addTags: ["#破曉聖劍"], grantTitles: ["T11"] }
+              effects: { consciousness: 7, power: 11, karma: 8, threat: 8, addTags: ["#破曉聖劍"], grantTitles: ["T11"] }
             },
             fail: {
               text: "對方快咗半拍收招，劃傷你衣袖。雖然輸咗一招，但全場觀眾都為你嘅膽色鼓掌。",
@@ -453,7 +490,7 @@ export const POOL_A = [
           }},
           { id: "c9_calm", label: "請佢幫你掃走心頭陰霾", tone: "good", outcome: {
             text: "冥風輕拂額角，累積多時嘅焦慮與殺氣瞬間減退一大半。",
-            effects: { consciousness: 14, threat: -14, karma: 8 }
+            effects: { consciousness: 9, power: -6, karma: 5, threat: -10 }
           }}
         ]
       }
@@ -485,7 +522,7 @@ export const POOL_A = [
           }},
           { id: "c10_burn", label: "感覺唔對路，一把火燒毀", tone: "good", outcome: {
             text: "火光變咗兩秒紫色先熄滅，四周海水回復平靜。你守住咗自己理智，亦避免災厄擴散。",
-            effects: { consciousness: 10, karma: 12, threat: -8 }
+            effects: { consciousness: 7, power: -6, karma: 10, threat: -4 }
           }}
         ]
       },
@@ -532,7 +569,7 @@ export const POOL_A = [
         choices: [
           { id: "c11_rep", label: "託佢喺商路之間為你美言幾句", tone: "good", outcome: {
             text: "異鄉商會果然夠義氣，好快成條大陸嘅通緝耳目都開始唔理你。",
-            effects: { karma: 14, threat: -16, consciousness: 4 }
+            effects: { consciousness: 4, power: -6, karma: 11, threat: -8 }
           }},
           { id: "c11_map", label: "只討取佢手裡嘅星圖殘頁", tone: "astral", outcome: {
             text: "「原來恩人搵緊時間嘅痕跡……」首領爽快送上星圖，從此你有咗 時間裂縫 線索。",

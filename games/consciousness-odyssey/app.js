@@ -1,10 +1,10 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261227d：
-     - 極簡首頁 × 白紙「無名凡人」一鍵出發 × 第 0 幕：迷霧甦醒開場過場
-     - 「前世檔案館」隱藏彩蛋分頁（6 大前世宿命雙刃劍解鎖與轉生切換）
-     - 前世宿命覺醒流金儀式動畫 + 雲端同步
-     - 保留三幕節奏、亮底牌逆轉特效、4 位核心 NPC 同世重逢記憶、統一暗金 SVG
+   v20261227e：
+     - 修復前世宿命即時覺醒流金儀式、隊列雲端同步防丟失、後天覺醒身份動態更新
+     - 強化第 0 幕迷霧甦醒保護 + 修正 C015 暮色石階市集與 C056 地底蘑菇城場景
+     - 去無敵化數值取捨平衡 + 「樹大招風」高權能反噬 + 極端業力針對
+     - 新增「命運翻牌（賭命時刻）」3 選 1 3D 翻牌小玩法與「半路突襲」緊急打斷過場
    ========================================================================== */
 
 import {
@@ -18,8 +18,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227d";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227d";
+} from "./data-meta.js?v=20261227e";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227e";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -33,36 +33,51 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261227d";
-import { audio } from "./audio.js?v=20261227d";
-import { ParticleField } from "./particles.js?v=20261227d";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227d";
+} from "./cloud.js?v=20261227e";
+import { audio } from "./audio.js?v=20261227e";
+import { ParticleField } from "./particles.js?v=20261227e";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227e";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261227d";
+} from "./icons.js?v=20261227e";
 import {
   advanceAfterOutcome,
   chooseOption,
+  confirmFateFlip,
   createDefaultMeta,
   createIdleRun,
   determineVisualTheme,
+  evaluateDestinies,
   getCurrentAct,
+  getFateFlipChoice,
   normalizeMeta,
   normalizeRun,
+  peekFateFlip,
+  pickFateFlip,
+  rerollFateFlip,
   resolveCardView,
-  startNewRun
-} from "./engine.js?v=20261227d";
+  startNewRun,
+  syncTravelerIdentity
+} from "./engine.js?v=20261227e";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
 const TRAVEL_MS = 1480;
+const AMBUSH_CUT_AT_MS = 660;
+const AMBUSH_HOLD_MS = 780;
 const TRUMP_FX_MS = 840;
-const AWAKENING_MS = 2000;
-const DESTINY_RITUAL_MS = 1280;
+const AWAKENING_MS = 2100;
+const DESTINY_RITUAL_MS = 1450;
+
+const FATE_TIER_LABELS = {
+  great: "大吉奇遇",
+  mid: "中等收穫",
+  peril: "驚險代價"
+};
 
 const ICON_SOUND_ON = svgIcon("soundOn", 16);
 const ICON_SOUND_OFF = svgIcon("soundOff", 16);
@@ -77,6 +92,8 @@ const state = {
   lbList: [],
   syncTimer: null,
   syncBusy: false,
+  syncPending: false,
+  syncPendingLb: false,
   nodeDepth: 1,
   lastAddedImprints: [],
   lastUnlockedTitles: [],
@@ -86,6 +103,8 @@ const state = {
   activeEntityKey: "",
   traveling: false,
   travelTimer: null,
+  ambushTimer: null,
+  fateRevealTimer: null,
   trumpTimer: null,
   destinyQueue: [],
   destinyShowing: false,
@@ -235,17 +254,21 @@ function runNextDestinyRitual() {
   const d = state.destinyQueue.shift();
   const iconEl = $("destiny-unlock-icon");
   const nameEl = $("destiny-unlock-name");
-  if (iconEl) iconEl.innerHTML = getOriginIcon(d.id, 20);
+  const cardEl = overlay.querySelector(".destiny-unlock-card");
+  if (iconEl) iconEl.innerHTML = getOriginIcon(d.id, 24);
   if (nameEl) nameEl.textContent = d.name;
 
   overlay.classList.add("hidden");
+  if (cardEl) cardEl.classList.remove("is-active");
   void overlay.offsetWidth;
   overlay.classList.remove("hidden");
+  if (cardEl) cardEl.classList.add("is-active");
   audio.playDestinyUnlock();
 
   setTimeout(() => {
     overlay.classList.add("hidden");
-    setTimeout(runNextDestinyRitual, 120);
+    if (cardEl) cardEl.classList.remove("is-active");
+    setTimeout(runNextDestinyRitual, 140);
   }, DESTINY_RITUAL_MS);
 }
 
@@ -286,7 +309,7 @@ function playAwakeningCutscene(destinyId) {
       }, 360);
     };
     const onClick = () => {
-      if (Date.now() - startTs < 260) return;
+      if (Date.now() - startTs < 500) return;
       finish();
     };
     overlay.addEventListener("click", onClick);
@@ -419,16 +442,27 @@ function renderEntityStage(entity, { playSound = false, reunion = null } = {}) {
     }
   }
 
-  if (entity.hasArt) {
+  if (entity.hasArt && entity.image) {
     stage.classList.remove("is-presence-only");
     if (crest) {
       crest.classList.add("hidden");
       crest.innerHTML = "";
     }
+    portrait.onerror = () => {
+      portrait.onerror = null;
+      stage.classList.add("is-presence-only");
+      portrait.classList.add("hidden");
+      portrait.removeAttribute("src");
+      if (crest) {
+        crest.innerHTML = svgIcon("spark", 20, "icon-gold");
+        crest.classList.remove("hidden");
+      }
+    };
     portrait.src = entity.image;
     portrait.alt = entity.name || "";
     portrait.classList.remove("hidden");
   } else {
+    portrait.onerror = null;
     stage.classList.add("is-presence-only");
     portrait.classList.add("hidden");
     portrait.removeAttribute("src");
@@ -488,28 +522,74 @@ function playTrumpSpectacle(trump) {
   }, TRUMP_FX_MS);
 }
 
-function playTravelTransition(targetVisual, onComplete) {
+function playTravelTransition(targetVisual, onComplete, opts = {}) {
+  const isAmbush = Boolean(opts && opts.isAmbush);
+  const ambushTitle = (opts && opts.ambushTitle) || "半路突襲！警戒！";
   if (state.travelTimer) clearTimeout(state.travelTimer);
+  if (state.ambushTimer) clearTimeout(state.ambushTimer);
   state.traveling = true;
+  document.body.classList.remove("is-ambush-hit");
   document.body.classList.add("is-traveling");
   particles.setTraveling(true);
   renderEntityStage(null);
 
   const overlay = $("travel-overlay");
   const lineEl = $("travel-line");
+  const ambOv = $("ambush-fx-overlay");
+  const ambTitle = $("ambush-fx-title");
+  const ambSub = $("ambush-fx-sub");
+  if (ambOv) ambOv.classList.add("hidden");
+
   if (lineEl) {
-    lineEl.textContent =
-      (targetVisual && targetVisual.scene && targetVisual.scene.travelLine) ||
-      "意識循著微光向前行去……";
+    lineEl.textContent = isAmbush
+      ? "腳步聲迴盪於幽暗石路，四周忽然靜得異常……"
+      : ((targetVisual && targetVisual.scene && targetVisual.scene.travelLine) || "意識循著微光向前行去……");
   }
   if (overlay) overlay.classList.remove("hidden");
   audio.playFootsteps();
 
   if (targetVisual && targetVisual.scene) {
-    setSceneBackdrop(targetVisual.scene, {
-      variant: targetVisual.variant || "",
-      weather: targetVisual.weather || ""
-    });
+    preloadImage(targetVisual.scene.image, 900);
+    if (targetVisual.entity && targetVisual.entity.hasArt && targetVisual.entity.image) {
+      preloadImage(targetVisual.entity.image, 900);
+    }
+    if (!isAmbush) {
+      setSceneBackdrop(targetVisual.scene, {
+        variant: targetVisual.variant || "",
+        weather: targetVisual.weather || ""
+      });
+    }
+  }
+
+  if (isAmbush) {
+    state.travelTimer = setTimeout(() => {
+      if (overlay) overlay.classList.add("hidden");
+      document.body.classList.add("is-ambush-hit");
+      if (ambTitle) ambTitle.textContent = `半路突襲：${ambushTitle}`;
+      if (ambSub) ambSub.textContent = "殺意突如其來，行進被強行打斷——";
+      if (ambOv) {
+        ambOv.classList.add("hidden");
+        void ambOv.offsetWidth;
+        ambOv.classList.remove("hidden");
+      }
+      if (targetVisual && targetVisual.scene) {
+        setSceneBackdrop(targetVisual.scene, {
+          variant: targetVisual.variant || "",
+          weather: targetVisual.weather || "bloodmoon",
+          instant: true
+        });
+      }
+      audio.playAmbushAlert();
+
+      state.ambushTimer = setTimeout(() => {
+        state.traveling = false;
+        document.body.classList.remove("is-traveling", "is-ambush-hit");
+        particles.setTraveling(false);
+        if (ambOv) ambOv.classList.add("hidden");
+        if (typeof onComplete === "function") onComplete();
+      }, AMBUSH_HOLD_MS);
+    }, AMBUSH_CUT_AT_MS);
+    return;
   }
 
   state.travelTimer = setTimeout(() => {
@@ -521,18 +601,42 @@ function playTravelTransition(targetVisual, onComplete) {
   }, TRAVEL_MS);
 }
 
-// ---------- 持久化與雲端同步 ----------
-function persistAll(includeLeaderboard = false) {
+// ---------- 持久化與雲端同步（含隊列防丟失機制） ----------
+function reconcileDestinies({ notify = false, sync = false } = {}) {
+  const newly = evaluateDestinies(state.run, state.meta);
+  if (newly.length > 0) {
+    newly.forEach((d) => {
+      state.lastUnlockedDestinies.push(d);
+      if (notify) enqueueDestinyUnlockRitual(d);
+    });
+    saveLocal(state.saveCode, state.run, state.meta);
+    renderHome();
+    if (sync) persistAll(false, { immediate: true });
+  }
+  return newly;
+}
+
+function persistAll(includeLeaderboard = false, { immediate = false } = {}) {
   saveLocal(state.saveCode, state.run, state.meta);
   if (state.syncTimer) clearTimeout(state.syncTimer);
   setSyncStatus("syncing", "● 同步中");
-  state.syncTimer = setTimeout(() => {
+  if (immediate) {
+    state.syncTimer = null;
     doCloudUpload(false, includeLeaderboard);
-  }, 260);
+  } else {
+    state.syncTimer = setTimeout(() => {
+      doCloudUpload(false, includeLeaderboard);
+    }, 220);
+  }
 }
 
 async function doCloudUpload(showMessage = false, includeLeaderboard = false) {
-  if (!state.saveCode || state.syncBusy) return false;
+  if (!state.saveCode) return false;
+  if (state.syncBusy) {
+    state.syncPending = true;
+    if (includeLeaderboard) state.syncPendingLb = true;
+    return false;
+  }
   state.syncBusy = true;
   const upBtn = $("btn-cloud-upload");
   const prevHtml = upBtn ? upBtn.innerHTML : "";
@@ -565,6 +669,12 @@ async function doCloudUpload(showMessage = false, includeLeaderboard = false) {
     if (upBtn && showMessage) {
       upBtn.disabled = false;
       upBtn.innerHTML = prevHtml || `${svgIcon("cloud", 14)}<span>立即上傳雲端</span>`;
+    }
+    if (state.syncPending) {
+      const pendingLb = state.syncPendingLb;
+      state.syncPending = false;
+      state.syncPendingLb = false;
+      setTimeout(() => doCloudUpload(false, pendingLb), 120);
     }
   }
 }
@@ -604,6 +714,7 @@ function renderHome() {
 
   const resumeCard = $("resume-card");
   if (state.run && state.run.active && state.run.status === "playing") {
+    syncTravelerIdentity(state.run);
     resumeCard.classList.remove("hidden");
     const eraHtml = state.run.isImmortal
       ? `<span class="inline-svg-wrap">${svgIcon("infinity", 13, "icon-infinity")}<span>永生</span></span>`
@@ -631,49 +742,58 @@ function renderHome() {
 async function launchJourney() {
   if (state.launching) return;
   state.launching = true;
+  document.querySelectorAll(".modal-overlay").forEach((m) => m.classList.add("hidden"));
   audio.unlock();
 
-  const sel = state.meta.selectedDestinyId;
-  const activeDestinyId =
-    sel && (state.meta.unlockedDestinies || []).includes(sel) && DESTINIES_BY_ID[sel]
-      ? sel
-      : "mortal_blank";
+  try {
+    const sel = state.meta.selectedDestinyId;
+    const activeDestinyId =
+      sel && (state.meta.unlockedDestinies || []).includes(sel) && DESTINIES_BY_ID[sel]
+        ? sel
+        : "mortal_blank";
 
-  state.lastAddedImprints = [];
-  state.lastUnlockedTitles = [];
-  state.lastUnlockedDestinies = [];
-  state.nodeDepth = 1;
-  state.run = startNewRun(activeDestinyId, state.meta, CARDS_ALL, CARDS_BY_ID);
-  persistAll(false);
+    state.lastAddedImprints = [];
+    state.lastUnlockedTitles = [];
+    state.lastUnlockedDestinies = [];
+    state.nodeDepth = 1;
+    state.run = startNewRun(activeDestinyId, state.meta, CARDS_ALL, CARDS_BY_ID);
+    persistAll(false);
 
-  const rawCard = CARDS_BY_ID[state.run.currentCardId];
-  const vis = resolveCardVisual(rawCard, state.run, state.meta);
+    const rawCard = CARDS_BY_ID[state.run.currentCardId];
+    const vis = resolveCardVisual(rawCard, state.run, state.meta);
+    const preloads = [
+      playAwakeningCutscene(activeDestinyId),
+      preloadImage(vis.scene.image, 1200)
+    ];
+    if (vis.entity && vis.entity.hasArt && vis.entity.image) {
+      preloads.push(preloadImage(vis.entity.image, 1200));
+    }
 
-  // 第 0 幕：迷霧甦醒獨白 與 首段目標場景預載 同時並行
-  await Promise.all([
-    playAwakeningCutscene(activeDestinyId),
-    preloadImage(vis.scene.image, 1200)
-  ]);
+    // 第 0 幕：迷霧甦醒獨白 與 首段目標場景／立繪預載 同時並行
+    await Promise.all(preloads);
 
-  setSceneBackdrop(vis.scene, {
-    variant: vis.variant || "",
-    weather: vis.weather || "",
-    instant: true
-  });
+    setSceneBackdrop(vis.scene, {
+      variant: vis.variant || "",
+      weather: vis.weather || "",
+      instant: true
+    });
 
-  showView("play");
-  renderHudAndLog();
-  state.launching = false;
+    showView("play");
+    renderHudAndLog();
 
-  playTravelTransition(vis, () => {
-    renderPlay({ playEntitySound: true });
-  });
+    playTravelTransition(vis, () => {
+      renderPlay({ playEntitySound: true });
+    });
+  } finally {
+    state.launching = false;
+  }
 }
 
 function renderHudAndLog() {
   const r = state.run;
   if (!r || !r.active) return;
 
+  syncTravelerIdentity(r);
   applyTheme();
   const rawCard = CARDS_BY_ID[r.currentCardId];
   const vis = resolveCardVisual(rawCard, r, state.meta);
@@ -688,6 +808,20 @@ function renderHudAndLog() {
     actPill.textContent = actInfo.shortLabel;
     actPill.title = actInfo.label;
     actPill.setAttribute("data-act", actInfo.key);
+  }
+
+  const tensionBadge = $("hud-tension-badge");
+  if (tensionBadge) {
+    const flags = [];
+    if ((Number(r.stats.power) || 0) >= 85) flags.push("樹大招風");
+    if ((Number(r.stats.karma) || 0) >= 60) flags.push("暗影窺伺");
+    else if ((Number(r.stats.karma) || 0) <= -55) flags.push("聖光通緝");
+    if (flags.length > 0) {
+      tensionBadge.classList.remove("hidden");
+      tensionBadge.textContent = flags.join(" · ");
+    } else {
+      tensionBadge.classList.add("hidden");
+    }
   }
 
   const causalBadge = $("hud-causal-badge");
@@ -826,14 +960,22 @@ function renderPlay({ playEntitySound = false } = {}) {
   $("card-body-text").textContent = node ? node.text : "";
 
   const choicesEl = $("choices-list");
+  const fateEl = $("fate-flip-panel");
   const outcomeEl = $("outcome-panel");
 
   if (r.pendingOutcome) {
     choicesEl.classList.add("hidden");
+    if (fateEl) fateEl.classList.add("hidden");
     outcomeEl.classList.remove("hidden");
     renderOutcomePanel(r.pendingOutcome);
+  } else if (r.pendingFateFlip) {
+    choicesEl.classList.add("hidden");
+    outcomeEl.classList.add("hidden");
+    if (fateEl) fateEl.classList.remove("hidden");
+    renderFateFlipPanel();
   } else {
     outcomeEl.classList.add("hidden");
+    if (fateEl) fateEl.classList.add("hidden");
     choicesEl.classList.remove("hidden");
     choicesEl.innerHTML = "";
     (node.choices || []).forEach((ch, idx) => {
@@ -866,6 +1008,98 @@ function renderPlay({ playEntitySound = false } = {}) {
       choicesEl.appendChild(btn);
     });
   }
+}
+
+function renderFateFlipPanel() {
+  const pf = state.run && state.run.pendingFateFlip;
+  const rowEl = $("fate-cards-row");
+  if (!pf || !rowEl) return;
+
+  const ref = getFateFlipChoice(state.run, CARDS_BY_ID);
+  const outcomes = ref && ref.fateFlip ? ref.fateFlip.outcomes : {};
+  const titleEl = $("fate-flip-title");
+  const subEl = $("fate-flip-subtitle");
+  if (titleEl) titleEl.textContent = pf.title || "命運翻牌・賭命時刻";
+  if (subEl) {
+    subEl.textContent = pf.pickedIndex >= 0
+      ? "底牌已揭曉——你可選擇接受命運，或動用賭徒底牌逆轉重抽。"
+      : (pf.subtitle || "三張命運牌藏住截然不同嘅結局——憑直覺翻開一張。");
+  }
+
+  const hasPicked = pf.pickedIndex >= 0;
+  rowEl.innerHTML = "";
+
+  [0, 1, 2].forEach((idx) => {
+    const tier = pf.deck[idx] || "mid";
+    const info = outcomes[tier] || {};
+    const isPicked = pf.pickedIndex === idx;
+    const isPeeked = pf.peekedIndex === idx;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const cls = ["fate-card-slot", `is-${tier}`];
+    if (isPeeked && !hasPicked) cls.push("is-peeked");
+    if (hasPicked) {
+      cls.push("is-flipped");
+      if (!isPicked) cls.push("is-unpicked");
+    }
+    btn.className = cls.join(" ");
+    btn.disabled = hasPicked;
+    btn.setAttribute("data-fate-idx", String(idx));
+
+    const tierIcon = tier === "great" ? svgIcon("star", 20, "icon-gold") : tier === "peril" ? svgIcon("skull", 20) : svgIcon("compass", 20);
+    const peekHtml = isPeeked && !hasPicked
+      ? `<span class="fate-peek-tag">${escapeHtml(FATE_TIER_LABELS[tier] || "已偷窺")}</span>`
+      : "";
+
+    btn.innerHTML = `
+      <div class="fate-card-inner">
+        <div class="fate-card-face fate-card-front">
+          <span class="fate-card-roman">${ROMAN[idx]}</span>
+          ${svgIcon("spark", 18, "icon-gold")}
+          <span class="fate-card-tap">${hasPicked ? "" : "點擊翻開"}</span>
+          ${peekHtml}
+        </div>
+        <div class="fate-card-face fate-card-back">
+          <span class="fate-tier-badge">${escapeHtml(info.label || FATE_TIER_LABELS[tier] || "")}</span>
+          <span>${tierIcon}</span>
+          <span class="fate-headline">${escapeHtml(info.headline || FATE_TIER_LABELS[tier] || "")}</span>
+        </div>
+      </div>`;
+
+    btn.addEventListener("click", () => {
+      if (state.run.pendingFateFlip && state.run.pendingFateFlip.pickedIndex >= 0) return;
+      audio.unlock();
+      const pickRes = pickFateFlip(state.run, idx);
+      if (!pickRes.ok) return;
+      audio.playFateFlip();
+      persistAll(false);
+
+      btn.classList.add("is-flipped");
+      rowEl.querySelectorAll(".fate-card-slot").forEach((el) => {
+        el.disabled = true;
+      });
+      setTimeout(() => audio.playFateReveal(pickRes.tier), 220);
+
+      if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
+      state.fateRevealTimer = setTimeout(() => {
+        renderFateFlipPanel();
+      }, 360);
+    });
+
+    rowEl.appendChild(btn);
+  });
+
+  const peekBtn = $("btn-fate-peek");
+  const rerollBtn = $("btn-fate-reroll");
+  const confirmBtn = $("btn-fate-confirm");
+  const hasEye = (state.run.tags || []).includes("#預知之眼");
+  const hasGambler = (state.run.tags || []).includes("#命運賭徒");
+  const rerollUsed = Boolean((state.run.flags && state.run.flags.gamblerRerollUsed) || pf.rerolled);
+
+  if (peekBtn) peekBtn.classList.toggle("hidden", !(!hasPicked && hasEye && pf.peekedIndex < 0));
+  if (rerollBtn) rerollBtn.classList.toggle("hidden", !(hasPicked && hasGambler && !rerollUsed));
+  if (confirmBtn) confirmBtn.classList.toggle("hidden", !hasPicked);
 }
 
 function renderOutcomePanel(po) {
@@ -927,15 +1161,7 @@ function renderOutcomePanel(po) {
     .join("");
 }
 
-function handleChoice(choiceId) {
-  if (state.traveling) return;
-  audio.unlock();
-  const res = chooseOption(state.run, state.meta, choiceId, CARDS_BY_ID);
-  if (res.kind === "error") {
-    showToast("選項狀態異常，已重新同步。");
-    return;
-  }
-
+function applyChoiceResolution(res) {
   if (res.trumpTriggered) {
     playTrumpSpectacle(res.trumpTriggered);
     triggerEntityReaction("glow");
@@ -946,6 +1172,13 @@ function handleChoice(choiceId) {
     if (!res.trumpTriggered) audio.playBranch();
     persistAll(false);
     renderPlay({ playEntitySound: true });
+    return;
+  }
+
+  if (res.kind === "fate_flip") {
+    audio.playCardFlip();
+    persistAll(false);
+    renderPlay();
     return;
   }
 
@@ -971,11 +1204,14 @@ function handleChoice(choiceId) {
   if (Array.isArray(res.addedImprints) && res.addedImprints.length > 0) {
     state.lastAddedImprints.push(...res.addedImprints);
   }
+  let unlockedDestinyNow = false;
   if (Array.isArray(res.unlockedDestinies) && res.unlockedDestinies.length > 0) {
+    unlockedDestinyNow = true;
     res.unlockedDestinies.forEach((d) => {
       state.lastUnlockedDestinies.push(d);
       enqueueDestinyUnlockRitual(d);
     });
+    renderHome();
   }
   if (Array.isArray(res.unlockedTitles) && res.unlockedTitles.length > 0) {
     res.unlockedTitles.forEach((t) => {
@@ -985,27 +1221,43 @@ function handleChoice(choiceId) {
   }
 
   if (res.endingId) {
-    persistAll(true);
+    persistAll(true, { immediate: true });
     renderEnding(res.endingId);
     showView("ending");
   } else {
-    persistAll(false);
+    persistAll(false, { immediate: unlockedDestinyNow });
     renderPlay();
   }
+}
+
+function handleChoice(choiceId) {
+  if (state.traveling) return;
+  audio.unlock();
+  const res = chooseOption(state.run, state.meta, choiceId, CARDS_BY_ID);
+  if (res.kind === "error") {
+    showToast("選項狀態異常，已重新同步。");
+    return;
+  }
+  applyChoiceResolution(res);
 }
 
 function handleNextStep() {
   if (state.traveling) return;
   audio.unlock();
   state.nodeDepth = 1;
-  advanceAfterOutcome(state.run, state.meta, CARDS_ALL, CARDS_BY_ID);
+  const drawRes = advanceAfterOutcome(state.run, state.meta, CARDS_ALL, CARDS_BY_ID);
+  const isAmbush = Boolean(drawRes && drawRes.isAmbush);
   persistAll(false);
 
   const rawCard = CARDS_BY_ID[state.run.currentCardId];
   const vis = resolveCardVisual(rawCard, state.run, state.meta);
-  playTravelTransition(vis, () => {
-    renderPlay({ playEntitySound: true });
-  });
+  playTravelTransition(
+    vis,
+    () => {
+      renderPlay({ playEntitySound: true });
+    },
+    { isAmbush, ambushTitle: rawCard ? rawCard.title : "半路突襲！" }
+  );
 }
 
 // ---------- 渲染結局 ----------
@@ -1064,7 +1316,10 @@ function openModal(id) {
   if (id === "modal-titles") renderTitlesModal();
   if (id === "modal-endings") renderEndingsModal();
   if (id === "modal-leaderboard") refreshLeaderboard();
-  if (id === "modal-archive") renderArchiveModal();
+  if (id === "modal-archive") {
+    reconcileDestinies({ notify: true, sync: true });
+    renderArchiveModal();
+  }
 }
 
 function closeModal(id) {
@@ -1480,6 +1735,7 @@ function bindEvents() {
     state.meta = normalizeMeta(res.meta);
     state.meta.cloudLastSyncedAt = res.updatedAt || Date.now();
     state.run = normalizeRun(res.run);
+    reconcileDestinies({ notify: false, sync: false });
     saveLocal(state.saveCode, state.run, state.meta);
     $("input-load-code").value = "";
     renderSettingsModal();
@@ -1496,8 +1752,12 @@ function bindEvents() {
 
   $("btn-abandon-run").addEventListener("click", () => {
     if (state.travelTimer) clearTimeout(state.travelTimer);
+    if (state.ambushTimer) clearTimeout(state.ambushTimer);
+    if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
     state.traveling = false;
-    document.body.classList.remove("is-traveling");
+    document.body.classList.remove("is-traveling", "is-ambush-hit");
+    const ambOv = $("ambush-fx-overlay");
+    if (ambOv) ambOv.classList.add("hidden");
     particles.setTraveling(false);
     state.run = createIdleRun();
     persistAll(false);
@@ -1518,6 +1778,48 @@ function bindEvents() {
   });
 
   $("btn-lb-refresh").addEventListener("click", () => refreshLeaderboard());
+
+  const peekBtn = $("btn-fate-peek");
+  if (peekBtn) {
+    peekBtn.addEventListener("click", () => {
+      audio.unlock();
+      const res = peekFateFlip(state.run);
+      if (!res.ok) return;
+      audio.playFatePeek();
+      showToast(`預知之眼睇穿第 ${ROMAN[res.peekedIndex] || res.peekedIndex + 1} 張牌：${FATE_TIER_LABELS[res.tier] || "未知"}`);
+      persistAll(false);
+      renderFateFlipPanel();
+    });
+  }
+
+  const rerollBtn = $("btn-fate-reroll");
+  if (rerollBtn) {
+    rerollBtn.addEventListener("click", () => {
+      audio.unlock();
+      const res = rerollFateFlip(state.run);
+      if (!res.ok) return;
+      if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
+      audio.playFateFlip();
+      showToast("命運賭徒發動：三張命運牌已重新洗牌！");
+      persistAll(false);
+      renderFateFlipPanel();
+    });
+  }
+
+  const confirmBtn = $("btn-fate-confirm");
+  if (confirmBtn) {
+    confirmBtn.addEventListener("click", () => {
+      audio.unlock();
+      if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
+      const res = confirmFateFlip(state.run, state.meta, CARDS_BY_ID);
+      if (res.kind === "error") {
+        showToast("命運牌狀態異常，已重新同步。");
+        renderPlay();
+        return;
+      }
+      applyChoiceResolution(res);
+    });
+  }
 }
 
 // ---------- 啟動 ----------
@@ -1530,6 +1832,7 @@ function boot() {
   state.saveCode = local.saveCode || generateSaveCode();
   state.meta = normalizeMeta(local.meta);
   state.run = normalizeRun(local.run);
+  const retro = reconcileDestinies({ notify: false, sync: false });
   saveLocal(state.saveCode, state.run, state.meta);
 
   bindEvents();
@@ -1542,7 +1845,10 @@ function boot() {
     showView("home");
   }
 
-  if (state.meta.totalRuns > 0 || state.run.active) {
+  if (retro.length > 0) {
+    retro.forEach((d) => enqueueDestinyUnlockRitual(d));
+    persistAll(false, { immediate: true });
+  } else if (state.meta.totalRuns > 0 || state.run.active) {
     setSyncStatus("syncing", "● 連線中");
     setTimeout(() => doCloudUpload(false, false), 450);
   }

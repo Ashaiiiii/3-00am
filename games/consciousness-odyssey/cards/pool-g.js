@@ -145,7 +145,7 @@ export const POOL_G = [
           }},
           { id: "c93_c_continue", label: "將金冠放喺石台，微笑步入人海", tone: "astral", outcome: {
             text: "你笑住放下金冠步下高台，市民夾道送別，整座王國成為你最強大嘅友邦！",
-            effects: { karma: 22, threat: -24, consciousness: 14, removeTags: ["#王權血脈"] }
+            effects: { consciousness: 9, power: -6, karma: 18, threat: -12, removeTags: ["#王權血脈"] }
           }},
           { id: "c93_c_tyrant", label: "冷笑揮劍，以鐵腕鎮壓廣場！", tone: "danger", outcomeCheck: {
             baseChance: 0.36,
@@ -294,7 +294,7 @@ export const POOL_G = [
         choices: [
           { id: "c96_f_strike", label: "破開沙幕直刺法老胸口空洞", tone: "gold", outcome: {
             text: "金色繃帶轟然崩裂！法老嘆息化塵，你徹底解開 法老詛咒。",
-            effects: { power: 16, karma: 6, threat: -8, removeTags: ["#法老印記"] }
+            effects: { power: 13, karma: 4, threat: 6, removeTags: ["#法老印記"] }
           }},
           { id: "c96_f_star", label: "捧出微溫星光，靜靜照進法老空洞眼窩", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "金沙變成溫柔星雨，法老微笑躬身後安息並留贈祝福。",
@@ -363,7 +363,7 @@ export const POOL_G = [
           { id: "c98_slay", label: "毫無退路，死戰屠龍！", tone: "danger", next: "n_slay" },
           { id: "c98_rescue", label: "認錯並當場供出獵人據點幫佢救返幼龍", tone: "good", outcome: {
             text: "銀龍母親先冷靜落嚟疾飛救走幼龍，臨走丟下一句：「呢筆帳我暫時記住。」",
-            effects: { karma: 18, threat: -14, consciousness: 6 }
+            effects: { consciousness: 4, power: -6, karma: 14, threat: -7 }
           }}
         ]
       },
@@ -408,11 +408,11 @@ export const POOL_G = [
           { id: "c99_team", label: "並肩聯手清光所有追兵！", tone: "gold", next: "n_team" },
           { id: "c99_learn", label: "請佢將絕學心法傳授俾你", tone: "astral", outcome: {
             text: "佢將壓箱底嘅保命身法與劍意傾囊相授，戰力飆升！",
-            effects: { power: 20, consciousness: 10, threat: -14 }
+            effects: { consciousness: 7, power: -6, threat: -10 }
           }},
           { id: "c99_people", label: "叫佢唔使守住你，去守護附近遭殃嘅百姓", tone: "good", outcome: {
             text: "劍士深深抱拳：「果然冇救錯人。」你嘅善業同口碑瞬間飆高。",
-            effects: { karma: 26, consciousness: 14, threat: -18 }
+            effects: { consciousness: 9, power: -6, karma: 21, threat: -9 }
           }}
         ]
       },
@@ -425,7 +425,7 @@ export const POOL_G = [
           }},
           { id: "c99_t_drink", label: "事後去酒館痛飲三碗告別", tone: "neutral", outcome: {
             text: "笑聲驅散咗多日積聚嘅壓抑，意識回復舒暢。",
-            effects: { consciousness: 20, karma: 10, threat: -16 }
+            effects: { consciousness: 13, power: -6, karma: 7, threat: -12 }
           }}
         ]
       }
@@ -552,7 +552,7 @@ export const POOL_G = [
         choices: [
           { id: "c102_h_light", label: "「為咗喺最黑暗嘅時候，仍然有人敢抬頭望。」", tone: "good", outcome: {
             text: "破曉聖劍爆發出沖天金輝，正式達成 聖劍真光！獲封《聖劍主宰》！",
-            effects: { power: 22, karma: 18, consciousness: 12, addTags: ["#聖劍覺醒"], grantTitles: ["T11"] }
+            effects: { consciousness: 8, power: 17, karma: 14, threat: 8, addTags: ["#聖劍覺醒"], grantTitles: ["T11"] }
           }},
           { id: "c102_h_free", label: "「唔做邊個嘅工具，只陪我斬開命運。」", tone: "astral", outcome: {
             text: "劍靈朗聲大笑融入掌心！聖劍覺醒之餘仲令你決心堅不可摧。",
@@ -672,11 +672,11 @@ export const POOL_G = [
         choices: [
           { id: "c105_c_win", label: "棄車保帥，強攻死神中門", tone: "gold", outcome: {
             text: "死神瞪大空洞眼窩拍枱大笑：「靚棋！」揮手為你撥開殺機兼延長壽元！",
-            effects: { consciousness: 16, power: 10, maxAgeDelta: 16, threat: -20 }
+            effects: { consciousness: 10, power: -6, threat: -14, maxAgeDelta: 16 }
           }},
           { id: "c105_c_draw", label: "主動提和，留返個體面收場", tone: "good", outcome: {
             text: "和棋收局！死神免費贈你多一陣喘息時間。",
-            effects: { consciousness: 14, karma: 10, threat: -12 }
+            effects: { consciousness: 9, power: -6, karma: 7, threat: -9 }
           }}
         ]
       }

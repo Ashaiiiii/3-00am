@@ -11,8 +11,24 @@ import {
   IMPRINTS_BY_ID,
   TITLES_BY_ID,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227d";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227d";
+} from "./data-meta.js?v=20261227e";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227e";
+
+// ---------- 樹大招風 & 極端業力針對卡池 ----------
+const TALL_POPPY_CARDS = new Set(["C024", "C027", "C061", "C063", "C069", "C092", "C094", "C106"]);
+const DARK_HUNTER_CARDS = new Set(["C024", "C031", "C034", "C036", "C076", "C085", "C092", "C103", "C111"]);
+const LIGHT_HUNTER_CARDS = new Set(["C021", "C061", "C063", "C067", "C068", "C069", "C093", "C094", "C106"]);
+const AMBUSH_CARD_IDS = ["C123", "C124", "C125"];
+
+// ---------- 旅人後天覺醒身份映射 ----------
+const DESTINY_IDENTITY_SLOTS = [
+  { id: "exiled_throne", label: "流亡王座", tags: ["#王權血脈"] },
+  { id: "wasteland_wanderer", label: "荒原孤狼", tags: ["#自由意志"] },
+  { id: "forbidden_apprentice", label: "禁書學者", tags: ["#秘術感知"] },
+  { id: "abyss_gambler", label: "深淵賭徒", tags: ["#命運賭徒"] },
+  { id: "astral_phantom", label: "星界遺火", tags: ["#星辰火種"] },
+  { id: "dream_weaver", label: "夢境織者", tags: ["#夢境織網", "#預知之眼"] }
+];
 
 // ---------- 三幕式節奏門檻常數（目標每世 12–20 段完整起承轉合） ----------
 const ACT1_FORBIDDEN_IMMORTAL = new Set([
@@ -227,6 +243,35 @@ export function createIdleRun() {
   return createIdleRunSnapshot();
 }
 
+export function countAwakenedDestinies(tags) {
+  const arr = Array.isArray(tags) ? tags : [];
+  return DESTINY_IDENTITY_SLOTS.filter((slot) => slot.tags.some((t) => arr.includes(t))).length;
+}
+
+export function computeTravelerIdentity(run) {
+  if (!run || typeof run !== "object") return "無名凡人";
+  if (run.originId && run.originId !== "mortal_blank") {
+    const dObj = DESTINIES_BY_ID[run.originId];
+    return dObj ? dObj.name : (run.originName || "無名凡人");
+  }
+  const tags = Array.isArray(run.tags) ? run.tags : [];
+  if (tags.includes("#雙重宿命")) return "雙重宿命覺醒者";
+  const matched = DESTINY_IDENTITY_SLOTS.filter((slot) => slot.tags.some((t) => tags.includes(t))).map((s) => s.label);
+  if (matched.length === 2) return `雙重覺醒 · ${matched[0]}×${matched[1]}`;
+  if (matched.length >= 3) return `多重視命覺醒（${matched.length}重）`;
+  if (matched.length === 1) return `${matched[0]}（後天覺醒）`;
+  if (tags.includes("#凡人本心")) return "凡人本心・無名者";
+  return "無名凡人";
+}
+
+export function syncTravelerIdentity(run) {
+  if (!run || typeof run !== "object" || !run.active && run.status === "idle") return run ? run.originName : "";
+  if (run.originId === "mortal_blank" || !run.originName) {
+    run.originName = computeTravelerIdentity(run);
+  }
+  return run.originName;
+}
+
 export function normalizeRun(raw) {
   const base = createIdleRunSnapshot();
   if (!raw || typeof raw !== "object") return base;
@@ -256,7 +301,27 @@ export function normalizeRun(raw) {
     });
   }
 
-  return {
+  let pendingFateFlip = null;
+  if (raw.pendingFateFlip && typeof raw.pendingFateFlip === "object" && raw.pendingFateFlip.cardId) {
+    const pf = raw.pendingFateFlip;
+    const deck = toArray(pf.deck).map(String);
+    if (deck.length === 3) {
+      pendingFateFlip = {
+        cardId: String(pf.cardId),
+        nodeId: String(pf.nodeId || "start"),
+        choiceId: String(pf.choiceId || ""),
+        title: String(pf.title || "命運翻牌・賭命時刻"),
+        subtitle: String(pf.subtitle || ""),
+        deck,
+        peekedIndex: Number.isInteger(Number(pf.peekedIndex)) ? Number(pf.peekedIndex) : -1,
+        pickedIndex: Number.isInteger(Number(pf.pickedIndex)) ? Number(pf.pickedIndex) : -1,
+        rerolled: Boolean(pf.rerolled),
+        trumpTriggered: pf.trumpTriggered && typeof pf.trumpTriggered === "object" ? { ...pf.trumpTriggered } : null
+      };
+    }
+  }
+
+  const normalized = {
     active: Boolean(raw.active),
     status: String(raw.status || (raw.active ? "playing" : "idle")),
     originId: String(raw.originId || ""),
@@ -278,6 +343,8 @@ export function normalizeRun(raw) {
     currentCardId: String(raw.currentCardId || ""),
     currentNodeId: String(raw.currentNodeId || "start"),
     pendingOutcome: raw.pendingOutcome && typeof raw.pendingOutcome === "object" ? raw.pendingOutcome : null,
+    pendingFateFlip,
+    lastDrawWasAmbush: Boolean(raw.lastDrawWasAmbush),
     causalCardsTriggered: Math.max(0, Number(raw.causalCardsTriggered) || 0),
     ageReversedTotal: Math.max(0, Number(raw.ageReversedTotal) || 0),
     immortalSteps: Math.max(0, Number(raw.immortalSteps) || 0),
@@ -286,6 +353,10 @@ export function normalizeRun(raw) {
     log,
     endingId: String(raw.endingId || "")
   };
+  if (normalized.active || normalized.status === "ended") {
+    syncTravelerIdentity(normalized);
+  }
+  return normalized;
 }
 
 export function getCurrentAct(run) {
@@ -392,7 +463,7 @@ export function checkCondition(cond, run, meta) {
   if (Array.isArray(cond.originIds) && !cond.originIds.includes(run.originId)) return false;
   if (Array.isArray(cond.notOriginIds) && cond.notOriginIds.includes(run.originId)) return false;
   if (typeof cond.minDestinyTags === "number" || typeof cond.maxDestinyTags === "number") {
-    const dCount = DESTINY_TAG_IDS.filter((t) => tags.includes(t)).length;
+    const dCount = countAwakenedDestinies(tags);
     if (typeof cond.minDestinyTags === "number" && dCount < cond.minDestinyTags) return false;
     if (typeof cond.maxDestinyTags === "number" && dCount > cond.maxDestinyTags) return false;
   }
@@ -444,6 +515,8 @@ function buildNpcReunion(card, run) {
   if (!npcId || !run || !run.npcRelations) return null;
   const rel = run.npcRelations[npcId];
   if (!rel || (Number(rel.met) || 0) < 1) return null;
+  // 同一段剛互動完唔好即刻於結果畫面誤顯「第 2 次重逢」
+  if (Number(rel.lastStep) > 0 && Number(rel.lastStep) === Number(run.step)) return null;
   const info = CORE_NPC_INFO[npcId];
   if (!info) return null;
 
@@ -748,6 +821,16 @@ export function drawNextCard(run, meta, cardsAll, cardsById, rng = Math.random) 
           }
         }
 
+        // 樹大招風 & 極端業力針對加權
+        if ((Number(run.stats.power) || 0) >= 85 && TALL_POPPY_CARDS.has(card.id)) {
+          w *= 2.2;
+        }
+        if ((Number(run.stats.karma) || 0) >= 60 && DARK_HUNTER_CARDS.has(card.id)) {
+          w *= 2.1;
+        } else if ((Number(run.stats.karma) || 0) <= -55 && LIGHT_HUNTER_CARDS.has(card.id)) {
+          w *= 2.1;
+        }
+
         // 前世宿命雙刃劍傾向加權
         if (run.originId === "forbidden_apprentice" && ["C010", "C050", "C076", "C085", "C088", "C103"].includes(card.id)) {
           w *= 1.75;
@@ -882,6 +965,29 @@ export function chooseOption(run, meta, choiceId, cardsById, rng = Math.random) 
       kind: "branch",
       nextNodeId: choice.next,
       sound: choice.sound || "branch",
+      trumpTriggered
+    };
+  }
+
+  // 命運翻牌（3 選 1 賭命時刻）
+  if (choice.fateFlip && choice.fateFlip.outcomes) {
+    const deck = shuffleDeck(["great", "mid", "peril"], rng);
+    run.pendingFateFlip = {
+      cardId: card.id,
+      nodeId: run.currentNodeId,
+      choiceId: choice.id,
+      title: choice.fateFlip.title || "命運翻牌・賭命時刻",
+      subtitle: choice.fateFlip.subtitle || "三張命運牌藏住截然不同嘅結局——憑直覺翻開一張。",
+      deck,
+      peekedIndex: -1,
+      pickedIndex: -1,
+      rerolled: false,
+      trumpTriggered: trumpTriggered || null
+    };
+    return {
+      kind: "fate_flip",
+      fateFlip: run.pendingFateFlip,
+      sound: "branch",
       trumpTriggered
     };
   }
@@ -1179,13 +1285,22 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     };
   }
 
-  // 8. 最高壽元更新
+  // 8. 樹大招風：權能 >= 85 時，每段路程引來各方忌憚，殺機額外 +5~8
+  let endingId = fx.ending || "";
+  if (!endingId && run.stats.power >= 85) {
+    const backlash = randomInt(5, 8, rng);
+    const prevT = run.stats.threat;
+    run.stats.threat = clamp(prevT + backlash, 0, 100);
+    statDeltas.threat = (statDeltas.threat || 0) + (run.stats.threat - prevT);
+    notes.push(`樹大招風：權能震懾各方引來忌憚，殺機額外 +${backlash}`);
+  }
+
+  // 9. 最高壽元更新
   if (run.age > meta.maxAgeReached) {
     meta.maxAgeReached = run.age;
   }
 
-  // 9. 檢查結局與被動保命底牌
-  let endingId = fx.ending || "";
+  // 10. 檢查結局與被動保命底牌
   if (!endingId) {
     if (run.stats.threat >= 100) {
       if (run.tags.includes("#龍鱗庇護")) {
@@ -1230,7 +1345,8 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     }
   }
 
-  // 10. 紀錄日誌
+  // 11. 同步旅人後天覺醒身份與紀錄日誌
+  syncTravelerIdentity(run);
   const summaryText = interpolateText(outcome.text || "", run, meta);
   run.log.push({
     step: run.step,
@@ -1240,7 +1356,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
   });
   if (run.log.length > 40) run.log = run.log.slice(-40);
 
-  // 11. 若觸發結局，結算並寫入永久輪迴記憶與前世宿命解鎖
+  // 12. 若觸發結局，結算並寫入永久輪迴記憶與前世宿命解鎖
   let unlockedTitles = [];
   let unlockedDestinies = [];
   if (endingId && ENDINGS_BY_ID[endingId]) {
@@ -1258,6 +1374,11 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       clearedDemonContract
     });
     unlockedDestinies = evaluateDestinies(run, meta);
+    if (unlockedDestinies.length > 0) {
+      unlockedDestinies.forEach((d) => {
+        notes.push(`命運覺醒：已永久收錄「${d.name}」至前世檔案館！`);
+      });
+    }
     run.pendingOutcome = {
       text: summaryText,
       statDeltas,
@@ -1289,10 +1410,12 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
 
 export function finalizeRun(run, meta, endingId, opts = {}) {
   const ending = ENDINGS_BY_ID[endingId] || ENDINGS_BY_ID.E01;
+  syncTravelerIdentity(run);
   run.active = false;
   run.status = "ended";
   run.endingId = ending.id;
   run.pendingOutcome = null;
+  run.pendingFateFlip = null;
 
   const autoImprintMap = {
     E04: "tyrant_overthrown",
@@ -1351,12 +1474,165 @@ export function finalizeRun(run, meta, endingId, opts = {}) {
   return { ending, unlockedTitles, unlockedDestinies };
 }
 
+export function rollMidRoadAmbush(run, meta, cardsById, rng = Math.random) {
+  if (!run || !run.active || run.status !== "playing") return null;
+  const step = Number(run.step) || 0;
+  const lastAmbush = Number(run.flags && run.flags.lastAmbushStep) || 0;
+  const highThreat = (Number(run.stats.threat) || 0) >= 55;
+  const tallPoppy = (Number(run.stats.power) || 0) >= 85;
+  if (step < 4 || (!highThreat && !tallPoppy) || step - lastAmbush < 3) {
+    return null;
+  }
+
+  let chance = 0.30;
+  if ((Number(run.stats.threat) || 0) >= 72) chance += 0.12;
+  if (tallPoppy && highThreat) chance += 0.10;
+  chance = Math.min(0.55, chance);
+  if (rng() > chance) return null;
+
+  const pool = AMBUSH_CARD_IDS.map((id) => {
+    const card = cardsById[id];
+    if (!card) return null;
+    let w = 10;
+    if (id === "C125" && (run.tags.includes("#惡魔契約") || run.tags.includes("#深淵詛咒"))) w += 18;
+    if (id === "C124" && (run.tags.includes("#白塔公敵") || run.stats.karma <= -40)) w += 16;
+    if (id === "C123" && (run.tags.includes("#被通緝") || run.stats.karma >= 55 || highThreat)) w += 14;
+    return { card, w };
+  }).filter(Boolean);
+  if (pool.length === 0) return null;
+
+  const totalW = pool.reduce((s, x) => s + x.w, 0);
+  let roll = rng() * totalW;
+  let picked = pool[pool.length - 1].card;
+  for (const item of pool) {
+    roll -= item.w;
+    if (roll <= 0) {
+      picked = item.card;
+      break;
+    }
+  }
+
+  if (!run.flags || typeof run.flags !== "object") run.flags = {};
+  run.flags.lastAmbushStep = step;
+  run.currentCardId = picked.id;
+  run.currentNodeId = "start";
+  run.pendingOutcome = null;
+  run.pendingFateFlip = null;
+  run.lastDrawWasAmbush = true;
+  run.causalCardsTriggered = (Number(run.causalCardsTriggered) || 0) + 1;
+  uniquePush(run.seenCards, picked.id);
+  meta.cardHistory[picked.id] = (Number(meta.cardHistory[picked.id]) || 0) + 1;
+  return picked;
+}
+
 export function advanceAfterOutcome(run, meta, cardsAll, cardsById, rng = Math.random) {
   if (!run.active || run.status !== "playing") return null;
   run.pendingOutcome = null;
+  run.pendingFateFlip = null;
+  run.lastDrawWasAmbush = false;
   run.step = (Number(run.step) || 0) + 1;
   if (run.isImmortal) {
     run.immortalSteps = (Number(run.immortalSteps) || 0) + 1;
   }
-  return drawNextCard(run, meta, cardsAll, cardsById, rng);
+
+  // 若今步有到期嘅延遲因果卡，優先讓劇情因果降臨；否則檢查是否觸發「半路突襲」
+  const hasDueQueue = (run.delayedQueue || []).some((q) => {
+    if (q.dueStep > run.step) return false;
+    if (run.seenCards.includes(q.cardId)) return false;
+    const card = cardsById[q.cardId];
+    if (!card) return false;
+    if (card.era === "immortal" && !run.isImmortal) return false;
+    if (card.era === "mortal" && run.isImmortal) return false;
+    return !isCardBlockedByAct(card, run, true);
+  });
+
+  if (!hasDueQueue) {
+    const ambush = rollMidRoadAmbush(run, meta, cardsById, rng);
+    if (ambush) return { card: ambush, isAmbush: true };
+  }
+
+  const card = drawNextCard(run, meta, cardsAll, cardsById, rng);
+  return { card, isAmbush: false };
+}
+
+// ---------- 命運翻牌（3 選 1 賭命時刻）互動控制 ----------
+function shuffleDeck(items, rng = Math.random) {
+  const arr = [...items];
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+export function getFateFlipChoice(run, cardsById) {
+  const pf = run && run.pendingFateFlip;
+  if (!pf || !pf.cardId) return null;
+  const card = cardsById[pf.cardId];
+  const node = card && card.nodes && card.nodes[pf.nodeId || "start"];
+  const choice = node && Array.isArray(node.choices)
+    ? node.choices.find((c) => c.id === pf.choiceId)
+    : null;
+  return choice && choice.fateFlip ? { card, choice, fateFlip: choice.fateFlip } : null;
+}
+
+export function peekFateFlip(run, rng = Math.random) {
+  const pf = run && run.pendingFateFlip;
+  if (!pf || pf.pickedIndex >= 0 || pf.peekedIndex >= 0) return { ok: false, reason: "INVALID_STATE" };
+  if (!Array.isArray(run.tags) || !run.tags.includes("#預知之眼")) {
+    return { ok: false, reason: "MISSING_EYE" };
+  }
+  pf.peekedIndex = Math.floor(rng() * 3);
+  return { ok: true, peekedIndex: pf.peekedIndex, tier: pf.deck[pf.peekedIndex] };
+}
+
+export function pickFateFlip(run, index) {
+  const pf = run && run.pendingFateFlip;
+  const idx = Number(index);
+  if (!pf || !Number.isInteger(idx) || idx < 0 || idx > 2) return { ok: false, reason: "INVALID_INDEX" };
+  if (pf.pickedIndex >= 0) return { ok: false, reason: "ALREADY_PICKED" };
+  pf.pickedIndex = idx;
+  return { ok: true, pickedIndex: idx, tier: pf.deck[idx] };
+}
+
+export function rerollFateFlip(run, rng = Math.random) {
+  const pf = run && run.pendingFateFlip;
+  if (!pf || pf.pickedIndex < 0) return { ok: false, reason: "INVALID_STATE" };
+  if (!Array.isArray(run.tags) || !run.tags.includes("#命運賭徒")) {
+    return { ok: false, reason: "MISSING_GAMBLER" };
+  }
+  if (!run.flags || typeof run.flags !== "object") run.flags = {};
+  if (run.flags.gamblerRerollUsed || pf.rerolled) {
+    return { ok: false, reason: "ALREADY_USED" };
+  }
+  run.flags.gamblerRerollUsed = true;
+  pf.rerolled = true;
+  pf.deck = shuffleDeck(["great", "mid", "peril"], rng);
+  pf.peekedIndex = -1;
+  pf.pickedIndex = -1;
+  return { ok: true, deck: pf.deck };
+}
+
+export function confirmFateFlip(run, meta, cardsById, rng = Math.random) {
+  const pf = run && run.pendingFateFlip;
+  if (!pf || pf.pickedIndex < 0 || pf.pickedIndex > 2) {
+    return { kind: "error", reason: "NO_PICK" };
+  }
+  const ref = getFateFlipChoice(run, cardsById);
+  if (!ref) {
+    run.pendingFateFlip = null;
+    return { kind: "error", reason: "MISSING_CARD" };
+  }
+  const tier = pf.deck[pf.pickedIndex] || "mid";
+  const selectedOutcome = ref.fateFlip.outcomes[tier] || ref.fateFlip.outcomes.mid;
+  const view = resolveCardView(ref.card, run, meta);
+  const trumpTriggered = pf.trumpTriggered || null;
+  run.pendingFateFlip = null;
+
+  const res = applyOutcome(run, meta, selectedOutcome, view, rng, { trumpTriggered });
+  return {
+    kind: "outcome",
+    fateTier: tier,
+    ...res
+  };
 }

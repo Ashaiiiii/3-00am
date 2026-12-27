@@ -22,7 +22,7 @@ export const POOL_F = [
           }},
           { id: "c76_burn", label: "用火油與星光燒毀邪異祭壇", tone: "good", outcome: {
             text: "海面滾起一陣焦煙後迅速平靜，你成功護住咗附近幾個漁村免於瘋狂。",
-            effects: { karma: 20, consciousness: 10, threat: -6, removeTags: ["#古神低語"] }
+            effects: { consciousness: 7, power: -6, karma: 16, threat: -3, removeTags: ["#古神低語"] }
           }}
         ]
       },
@@ -82,19 +82,30 @@ export const POOL_F = [
             text: "二十年青春靜靜注入脈絡，成場拍賣會最抵買嘅一單！",
             effects: { maxAgeDelta: 20, consciousness: 4, incMetaCounter: "dreamAuctionBids" }
           }},
-          { id: "c77_f_immortal", label: "將整根發燙神羽按進心脈之中", tone: "astral", outcomeCheck: {
-            baseChance: 0.35,
-            stat: "consciousness",
-            scale: 0.006,
-            bonuses: [{ when: { anyTags: ["#星辰火種", "#自由意志"] }, add: 0.2 }],
-            success: {
-              text: "全場白面具客起立鼓掌！金焰將你凡胎重塑為不朽鳳凰意識！",
-              effects: { power: 16, consciousness: 8, setImmortal: "拍賣會不死鳥之羽", incMetaCounter: "dreamAuctionBids" },
-              sound: "immortal"
-            },
-            fail: {
-              text: "火勢太猛未能永久駐留，好彩依然為你延壽十二年。",
-              effects: { consciousness: -10, maxAgeDelta: 12, incMetaCounter: "dreamAuctionBids" }
+          { id: "c77_f_immortal", label: "將整根發燙神羽按進心脈之中", tone: "astral", fateFlip: {
+            title: "夢境拍賣・浴火神羽",
+            subtitle: "拍賣廳燈光熄滅，三張火羽命運牌懸浮眼前——重塑不朽、延壽添力，抑或火噬神智？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "浴火涅槃・鳳凰永生",
+                text: "全場白面具客起立鼓掌！金焰將你凡胎重塑為不朽鳳凰意識，同時驚動無數高處窺探者。",
+                effects: { power: 12, consciousness: 6, threat: 8, setImmortal: "夢境不死鳥之羽", incMetaCounter: "dreamAuctionBids" },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "餘燼駐身・延壽換傷",
+                text: "火勢未能永久停駐心脈，神智被燒得隱隱發痛，好彩依然換嚟十四年壽元上限與一股熾烈力量。",
+                effects: { maxAgeDelta: 14, power: 10, consciousness: -8, incMetaCounter: "dreamAuctionBids" }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "神火失控・折壽重創",
+                text: "鳳凰火逆流灼傷經脈！你硬生生老咗十二歲，白面具莊家更將你列入高危名單。",
+                effects: { ageDelta: 12, consciousness: -16, threat: 12, incMetaCounter: "dreamAuctionBids" },
+                sound: "demon"
+              }
             }
           }}
         ]
@@ -118,7 +129,7 @@ export const POOL_F = [
         addChoices: [
           { id: "c78_sub_accept", label: "接受倒影臣服，設為意識哨兵！", tone: "astral", isHiddenUnlock: true, outcome: {
             text: "鏡中倒影化作銀盾駐守你意識海，殺機大降、清明暴升，直接解鎖《鏡城破壁者》！",
-            effects: { consciousness: 20, threat: -22, power: 12, addTags: ["#預知之眼"], grantTitles: ["T29"] }
+            effects: { consciousness: 13, power: -6, threat: -16, addTags: ["#預知之眼"], grantTitles: ["T29"] }
           }}
         ]
       }
@@ -392,7 +403,7 @@ export const POOL_F = [
         choices: [
           { id: "c84_mend", label: "用心修補整張城邦夢網", tone: "good", outcome: {
             text: "幾萬人今晚同時發咗場好夢，善業同意識清淨度大大提升！",
-            effects: { karma: 22, consciousness: 16, threat: -8 }
+            effects: { consciousness: 10, power: -6, karma: 18, threat: -4 }
           }},
           { id: "c84_king", label: "偷偷鑽入國王夢境，勸佢主動退位！", tone: "gold", next: "n_king" },
           { id: "c84_haven", label: "只為自己編織一座永不崩塌嘅意識避風港", tone: "astral", outcome: {
@@ -406,7 +417,7 @@ export const POOL_F = [
         choices: [
           { id: "c84_k_peace", label: "俾佢睇見太平盛世與自己安享晚年", tone: "good", outcome: {
             text: "第二朝國王居然神清氣爽宣佈減稅退位，天下拍爛手掌！",
-            effects: { karma: 18, threat: -16, power: 8 }
+            effects: { power: -4, karma: 14, threat: -8 }
           }},
           { id: "c84_k_scare", label: "放入一場血染王座嘅惡夢嚇醒佢", tone: "danger", outcome: {
             text: "國王嚇到瘋狂收縮權力，你趁勢撈取唔少政治籌碼。",
@@ -430,12 +441,12 @@ export const POOL_F = [
         choices: [
           { id: "c85_wake", label: "敲響大鐘喚醒所有居民逃命！", tone: "good", outcome: {
             text: "雖然震撼到幾個居民暈低，但全鎮逃出夢囈範圍，你嘅善業暴升。",
-            effects: { karma: 22, consciousness: 8, threat: -6 }
+            effects: { consciousness: 5, power: -6, karma: 18, threat: -3 }
           }},
           { id: "c85_sync", label: "順應夢囈頻率，偷取一點禁忌力量", tone: "danger", next: "n_sync" },
           { id: "c85_star", label: "將胸口星輝緩緩按向微震嘅青石地", tone: "astral", requires: { allTags: ["#星辰火種"] }, hiddenWhenLocked: true, outcome: {
             text: "銀藍光芒穿透地殼令古神重新熟睡！你獲得稱號《虛空聆聽者》與大量清明！",
-            effects: { karma: 26, consciousness: 20, power: 10, removeTags: ["#古神低語"], grantTitles: ["T25"] }
+            effects: { consciousness: 13, power: 8, karma: 20, threat: 8, removeTags: ["#古神低語"], grantTitles: ["T25"] }
           }}
         ]
       },
@@ -473,7 +484,7 @@ export const POOL_F = [
           { id: "c86_age", label: "與對面嘅自己交換一點時間氣息", tone: "astral", next: "n_age" },
           { id: "c86_coop", label: "兩位自己聯手打退門口追來嘅異界獵犬！", tone: "good", outcome: {
             text: "背靠背作戰爽到震！擊退敵人後兩人擊掌告別，身心雙豐收。",
-            effects: { power: 16, consciousness: 14, karma: 10, threat: -8 }
+            effects: { consciousness: 9, power: 12, karma: 8, threat: 6 }
           }}
         ]
       },
@@ -507,7 +518,7 @@ export const POOL_F = [
         choices: [
           { id: "c87_light", label: "傾注餘力點亮燈塔，重塑自我！", tone: "good", outcome: {
             text: "溫暖白光掃散所有雜訊與噩夢！你嘅意識大幅回復，重新記起自己點解而行。",
-            effects: { consciousness: 34, karma: 10, threat: -6, removeTags: ["#古神低語"] }
+            effects: { consciousness: 24, power: -4, karma: 7, threat: -4, removeTags: ["#古神低語"] }
           }},
           { id: "c87_share", label: "分出一點燈火照亮周圍迷失靈魂", tone: "astral", next: "n_share" },
           { id: "c87_extinguish", label: "累到極點……伸手熄滅燈光擁抱虛空", tone: "danger", outcome: {
@@ -545,7 +556,7 @@ export const POOL_F = [
         choices: [
           { id: "c88_rebuild", label: "用耐心同秘術幫佢重組水晶球", tone: "good", outcome: {
             text: "星象師感激萬分，幫你洗去唔少隱藏危險並回贈祝福。",
-            effects: { karma: 16, consciousness: 14, threat: -14 }
+            effects: { consciousness: 9, power: -6, karma: 13, threat: -7 }
           }},
           { id: "c88_swallow", label: "偷偷吞下一片發光碎片強化預知", tone: "gold", outcome: {
             text: "眼底閃過金屑，你終於擁有極致嘅 預知直覺！",
@@ -623,7 +634,7 @@ export const POOL_F = [
           { id: "c90_ring12", label: "用力拉下鐘繩，敲響第十二聲巨響", tone: "astral", next: "n_ring12" },
           { id: "c90_destroy", label: "拆毀逆時齒輪，令時間恢復正常", tone: "neutral", outcome: {
             text: "整條山谷恢復咗自然日出日落，時間裂隙平靜下嚟，獲賜 不羈意志。",
-            effects: { karma: 16, power: 10, threat: -8, addTags: ["#自由意志"] }
+            effects: { power: 8, karma: 12, threat: 6, addTags: ["#自由意志"] }
           }}
         ]
       },

@@ -33,12 +33,12 @@ export const POOL_E = [
           }},
           { id: "c61_shadow", label: "輕扣手指發出暗號，靜待紫煙湧起", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
             text: "刺耳哨聲劃破夜空，紫煙瞬間淹沒成條街！聖騎士連你衣角都掂唔到。",
-            effects: { threat: -14, consciousness: 6, power: 6 }
+            effects: { consciousness: 4, power: -6, threat: -10 }
           }},
           { id: "c61_comply", label: "假意順從，趁機潛入白塔地底", tone: "astral", next: "n_dungeon" },
           { id: "c61_authority", label: "緩緩亮出身上信物，等聖騎士自己退開", tone: "gold", requires: { anyTags: ["#王權血脈", "#破曉聖劍", "#聖劍覺醒"] }, hiddenWhenLocked: true, outcome: {
             text: "騎士長見到你手中信物瞬間雙膝半跪！呢份氣場足以令整座白塔收斂三分。",
-            effects: { power: 14, threat: -18, karma: 10, removeTags: ["#白塔公敵"] }
+            effects: { power: 11, karma: 8, threat: 6, removeTags: ["#白塔公敵"] }
           }}
         ]
       },
@@ -71,7 +71,7 @@ export const POOL_E = [
         choices: [
           { id: "c62_confess", label: "忽略異響，誠心坦白今世罪孽", tone: "good", outcome: {
             text: "靜坐片刻後心頭重擔輕咗唔少，業力明顯回升。",
-            effects: { karma: 20, consciousness: 10, threat: -8 }
+            effects: { consciousness: 7, power: -6, karma: 16, threat: -4 }
           }},
           { id: "c62_eavesdrop", label: "屏住呼吸偷聽大主教嘅黑幕！", tone: "gold", next: "n_listen" },
           { id: "c62_water", label: "趁冇人注意，順手偷兩瓶聖水", tone: "neutral", outcome: {
@@ -115,7 +115,7 @@ export const POOL_E = [
             bonuses: [{ when: { anyTags: ["#星辰火種", "#破曉聖劍"] }, add: 0.24 }],
             success: {
               text: "劍尖垂地，鐵面騎士泣不成聲。佢解下徽章發誓護你一路平安。",
-              effects: { karma: 22, consciousness: 10, threat: -16, power: 10 }
+              effects: { consciousness: 7, power: 8, karma: 17, threat: 6 }
             },
             fail: {
               text: "對方心魔太深唔聽勸，你硬吃一記橫掃先拉開距離。",
@@ -133,11 +133,11 @@ export const POOL_E = [
         choices: [
           { id: "c63_d_counter", label: "穩住呼吸尋隙反擊", tone: "gold", outcome: {
             text: "一記清脆撞擊震斷佢黑劍！對方釋懷倒下，留下一縷清醒。",
-            effects: { power: 16, karma: 10, consciousness: 6 }
+            effects: { consciousness: 4, power: 12, karma: 8, threat: 8 }
           }},
           { id: "c63_d_spare", label: "打飛武器但留佢一條生路", tone: "good", outcome: {
             text: "騎士默默收起碎甲轉身離開，往後少咗一位強敵多咗一份敬重。",
-            effects: { karma: 18, threat: -12, power: 8 }
+            effects: { power: -4, karma: 14, threat: -6 }
           }}
         ]
       }
@@ -215,9 +215,31 @@ export const POOL_E = [
             text: "水波安靜，你憑克制贏得清淨與業力。",
             effects: { consciousness: 12, karma: 12 }
           }},
-          { id: "c65_d_drink", label: "照飲一口硬試運氣", tone: "danger", outcome: {
-            text: "強大光芒刺傷視野，換嚟少少力量但耗損壽元。",
-            effects: { power: 10, maxAgeDelta: -5, consciousness: -6 }
+          { id: "c65_d_drink", label: "照飲一口硬試運氣", tone: "danger", fateFlip: {
+            title: "聖杯泉・盲飲試命",
+            subtitle: "鑽石杯倒映出三張聖泉命運牌——飲落去究竟係真露、狂力定係灰燼詛咒？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "真泉澄心・壽元大增",
+                text: "刺眼芒光散去之後化作甘甜清露！你竟飲中真正藏壽嘅那一滴，身心俱澄澈。",
+                effects: { consciousness: 10, power: -4, karma: 7, threat: -4, maxAgeDelta: 16 },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "烈光淬體・微損清淨",
+                text: "泉水灼熱如酒，幫你逼出潛藏權能，代價係眼底殘留幾分浮躁同貪意。",
+                effects: { power: 10, consciousness: -4, karma: -4 }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "假杯化灰・歲月枯蝕",
+                text: "入口竟似滾燙灰燼！光陰如沙漏瀉落，意識海亦被貪念幻象刮出裂痕。",
+                effects: { ageDelta: 12, consciousness: -14, karma: -8 },
+                sound: "demon"
+              }
+            }
           }}
         ]
       }
@@ -275,7 +297,7 @@ export const POOL_E = [
         choices: [
           { id: "c67_saint", label: "接受秘密授勳為「無名聖徒」", tone: "gold", requires: { notFlag: "loneWolf" }, hiddenWhenLocked: true, outcome: {
             text: "白塔監視瞬間撤除，業力同威望同步上升。",
-            effects: { karma: 18, threat: -22, power: 10, removeTags: ["#白塔公敵"] }
+            effects: { power: 8, karma: 14, threat: 6, removeTags: ["#白塔公敵"] }
           }},
           { id: "c67_expose", label: "當面揭穿教會暗中勾結惡魔！", tone: "danger", next: "n_expose" },
           { id: "c67_library", label: "只請求一夜自由借閱白塔禁書庫", tone: "astral", outcome: {
@@ -406,7 +428,7 @@ export const POOL_E = [
           { id: "c70_help", label: "幫佢完成復活摯愛嘅最後一步", tone: "arcane", next: "n_help" },
           { id: "c70_church", label: "替教會淨化墓穴消滅亡靈法師", tone: "good", outcome: {
             text: "墓穴重歸安寧，教會大大降低對你嘅猜疑，業力上升。",
-            effects: { karma: 18, threat: -16, power: 8, removeTags: ["#白塔公敵"] }
+            effects: { power: -4, karma: 14, threat: -8, removeTags: ["#白塔公敵"] }
           }},
           { id: "c70_steal", label: "偷偷記熟佢檯面嘅「靈魂轉移保命術」", tone: "astral", outcome: {
             text: "多咗一套緊急保命意識抽離法，未來遇到絕境多咗條退路。",
@@ -461,7 +483,7 @@ export const POOL_E = [
           }},
           { id: "c71_e_burial", label: "喺山巔默默安葬佢並守夜至天明", tone: "good", outcome: {
             text: "日出金光掃過雪地，你感覺整個人生都被溫柔祝福過。",
-            effects: { karma: 28, consciousness: 18, threat: -12 }
+            effects: { consciousness: 12, power: -6, karma: 22, threat: -6 }
           }}
         ]
       }
@@ -481,7 +503,7 @@ export const POOL_E = [
         choices: [
           { id: "c72_godslayer", label: "重金買入「點樣應付弒神者」情報", tone: "astral", outcome: {
             text: "你摸透咗白銀長矛嘅運作規律！未來即使面對永生大敵亦多一分底氣。",
-            effects: { consciousness: 10, power: 10, threat: -8, addTags: ["#預知之眼"] }
+            effects: { consciousness: 7, power: 8, threat: 6, addTags: ["#預知之眼"] }
           }},
           { id: "c72_demon", label: "買入惡魔討債系統嘅後門弱點", tone: "gold", outcome: {
             text: "手中多咗一份 深淵舊識 秘卷，討債人見到都要忌你三分！",
@@ -533,11 +555,11 @@ export const POOL_E = [
         choices: [
           { id: "c73_h_guard", label: "留佢喺身邊壓低刺殺風險", tone: "good", outcome: {
             text: "有頂尖護衛在旁，殺機急降，整個人安穩晒！",
-            effects: { threat: -22, karma: 14, power: 8 }
+            effects: { power: -4, karma: 11, threat: -11 }
           }},
           { id: "c73_h_train", label: "叫佢傳授騎士團嘅核心防禦劍法", tone: "gold", outcome: {
             text: "實力穩健提升，臨別前仲彼此交換咗江湖信物。",
-            effects: { power: 16, karma: 10, threat: -8 }
+            effects: { power: 12, karma: 8, threat: 6 }
           }}
         ]
       }
@@ -557,7 +579,7 @@ export const POOL_E = [
         choices: [
           { id: "c74_light", label: "踏上光明側，堅守善業之路", tone: "good", outcome: {
             text: "和煦聖光洗滌心胸，業力暴漲，殺機緩緩退去。",
-            effects: { karma: 26, threat: -10, consciousness: 6 }
+            effects: { consciousness: 4, power: -6, karma: 21, threat: -5 }
           }},
           { id: "c74_shadow", label: "踏上漆黑石側，感受沸騰力量湧動", tone: "danger", outcome: {
             text: "沸騰黑焰湧入雙掌，破壞力猛升，代價係光明勢力戒備起來。",
@@ -596,7 +618,7 @@ export const POOL_E = [
           { id: "c75_wish", label: "向祈願池許下一個急切願望", tone: "gold", next: "n_wish" },
           { id: "c75_mend", label: "放棄許願，反過來幫池神修補裂縫", tone: "good", outcome: {
             text: "池神驚喜到激起陣陣銀波：「好耐冇見過肯先幫人嘅旅人！」贈予你全方位溫柔庇佑。",
-            effects: { karma: 22, consciousness: 14, maxAgeDelta: 12, threat: -14 }
+            effects: { consciousness: 9, power: -6, karma: 18, threat: -7, maxAgeDelta: 12 }
           }}
         ]
       },

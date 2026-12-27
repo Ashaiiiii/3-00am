@@ -21,7 +21,7 @@ export const POOL_H = [
         addChoices: [
           { id: "c106_counter", label: "直擊白銀長矛破綻，絕地反殺獵團！", tone: "gold", isHiddenUnlock: true, outcome: {
             text: "「叮！」白銀長矛應聲碎作滿地星屑！弒神者領隊驚恐撤退，從此唔再敢輕易搵你麻煩！",
-            effects: { power: 22, consciousness: 14, threat: -26, karma: 6 }
+            effects: { consciousness: 9, power: -6, karma: 4, threat: -19 }
           }}
         ]
       }
@@ -33,7 +33,7 @@ export const POOL_H = [
           { id: "c106_fight", label: "拔刃迎向三支閃耀寒光嘅白銀長矛", tone: "danger", next: "n_fight" },
           { id: "c106_convert", label: "收起兵刃，靜靜企定望入領隊嘅雙眼", tone: "good", requires: { minStats: { karma: 20 } }, hiddenWhenLocked: true, outcome: {
             text: "佢哋睇見你幾百年嚟為世間留低嘅善跡，終於收起長矛半跪致敬！",
-            effects: { karma: 18, threat: -24, consciousness: 12 }
+            effects: { consciousness: 8, power: -6, karma: 14, threat: -12 }
           }},
           { id: "c106_buy", label: "伸手遞出過盛力量，提議彼此退開一步", tone: "neutral", outcome: {
             text: "獵團收走過盛嘅能量結晶，點頭退入風雪之中。",
@@ -51,7 +51,7 @@ export const POOL_H = [
             bonuses: [{ when: { anyTags: ["#破曉聖劍", "#聖劍覺醒", "#龍鱗庇護"] }, add: 0.25 }],
             success: {
               text: "狂暴衝擊震散三支銀矛！你全身而退，威懾力震動整個紀元！",
-              effects: { power: 18, threat: -18, consciousness: 6 }
+              effects: { consciousness: 4, power: -6, threat: -13 }
             },
             fail: {
               text: "白銀長矛貫穿胸口，不朽之光寸寸碎裂……「世間，唔需要永恆。」",
@@ -120,7 +120,7 @@ export const POOL_H = [
         choices: [
           { id: "c108_guide", label: "匿名指點新皇，留低仁政種子", tone: "good", outcome: {
             text: "新朝開啟咗百年太平，雖然無人記得你真名，但善業與心安溢滿胸口。",
-            effects: { karma: 22, consciousness: 10, threat: -14 }
+            effects: { consciousness: 7, power: -6, karma: 18, threat: -7 }
           }},
           { id: "c108_puppet", label: "留喺幕後操縱三百年政治棋局", tone: "danger", next: "n_puppet" },
           { id: "c108_carve", label: "默默刻石留史，轉身步入山林", tone: "astral", outcome: {
@@ -208,7 +208,7 @@ export const POOL_H = [
         choices: [
           { id: "c110_friend", label: "結為千年知己，交換歲月心得", tone: "good", outcome: {
             text: "喺無盡寂寞之中終於有人聽得明你個笑話，意識同業力雙雙回暖！",
-            effects: { consciousness: 24, karma: 14, threat: -12 }
+            effects: { consciousness: 16, power: -6, karma: 11, threat: -6 }
           }},
           { id: "c110_steal", label: "出手搶奪佢身上嘅不朽核心！", tone: "danger", outcome: {
             text: "一場驚天動地嘅永生者內戰！你重創對方掠走龐大力量，同時引爆無數殺機。",
@@ -253,7 +253,7 @@ export const POOL_H = [
           }},
           { id: "c111_truce", label: "冷靜提出訂立兩界永久停戰協議", tone: "astral", outcome: {
             text: "深淵領主意外欣賞你嘅膽魄與手腕，簽下百年停戰條約。世界重歸平衡！",
-            effects: { karma: 20, threat: -26, power: 14, removeTags: ["#惡魔契約"] }
+            effects: { power: 11, karma: 16, threat: 6, removeTags: ["#惡魔契約"] }
           }}
         ]
       },
@@ -298,7 +298,7 @@ export const POOL_H = [
         choices: [
           { id: "c112_sever", label: "喺夢境盡頭回身一刀斬斷心魔！", tone: "good", outcome: {
             text: "鎖鏈粉碎化成清涼晨光！驚醒之後你覺得神智異常通透堅韌，唔再怕任何威嚇！",
-            effects: { consciousness: 22, karma: 10, threat: -10, addTags: ["#自由意志"] }
+            effects: { consciousness: 14, power: -6, karma: 7, threat: -7, addTags: ["#自由意志"] }
           }},
           { id: "c112_steal", label: "順手從深淵裂縫偷帶出一卷禁術！", tone: "danger", next: "n_steal" }
         ]
@@ -338,7 +338,7 @@ export const POOL_H = [
           }},
           { id: "c113_shadow", label: "化名隱居，默默喺暗中守護城邦", tone: "astral", outcome: {
             text: "做個無人認得嘅守護者，既平安又唔會惹嚟弒神者注意。",
-            effects: { threat: -22, consciousness: 10, karma: 14 }
+            effects: { consciousness: 7, power: -6, karma: 11, threat: -11 }
           }}
         ]
       },
@@ -351,7 +351,7 @@ export const POOL_H = [
           }},
           { id: "c113_a_bless", label: "將香火轉化為雨水祝福百姓", tone: "good", outcome: {
             text: "風調雨順，萬民歌頌，業力大漲且殺機受控。",
-            effects: { karma: 26, threat: -8, consciousness: 10 }
+            effects: { consciousness: 7, power: -6, karma: 21, threat: -4 }
           }}
         ]
       }
@@ -451,7 +451,7 @@ export const POOL_H = [
         choices: [
           { id: "c116_claim", label: "認領先知身份，重燃教團士氣", tone: "gold", outcome: {
             text: "教團全體宣誓庇護你左右！威望、業力同安全感同時滿格。",
-            effects: { karma: 22, power: 14, threat: -24, addTags: ["#星火先知", "#星辰火種"] }
+            effects: { power: 11, karma: 17, threat: 6, addTags: ["#星火先知", "#星辰火種"] }
           }},
           { id: "c116_guide", label: "唔要個人崇拜，引導佢哋追尋更高真理", tone: "astral", next: "n_guide" },
           { id: "c116_tower", label: "借教團力量正面對抗白塔審判庭！", tone: "danger", outcome: {
@@ -497,7 +497,7 @@ export const POOL_H = [
           { id: "c117_fight", label: "反殺特工，搶奪佢哋嘅時空梭！", tone: "gold", next: "n_fight" },
           { id: "c117_convince", label: "冷靜開口，指出抹殺你只會引來更大崩塌", tone: "astral", outcome: {
             text: "特工查完數萬條模擬未來竟然真係收隊敬禮：「抱歉打擾，請繼續維持宇宙平衡。」",
-            effects: { consciousness: 16, threat: -26, power: 10, addTags: ["#高維視角"] }
+            effects: { consciousness: 10, power: -6, threat: -19, addTags: ["#高維視角"] }
           }}
         ]
       },
@@ -586,11 +586,11 @@ export const POOL_H = [
           { id: "c119_summon", label: "召喚過去九世嘅自己並肩匯聚！", tone: "gold", next: "n_summon" },
           { id: "c119_merge", label: "令十世記憶徹底合一，喚醒極致本源", tone: "astral", outcome: {
             text: "龐大經驗與智慧融為一體！你嘅狀態幾乎全線飛升，正式邁向真結局門檻。",
-            effects: { consciousness: 30, power: 24, threat: -20, inheritLastRunTag: true, addTags: ["#高維視角", "#自由意志"], grantTitles: ["T03"] }
+            effects: { consciousness: 20, power: -6, threat: -14, inheritLastRunTag: true, addTags: ["#高維視角", "#自由意志"], grantTitles: ["T03"] }
           }},
           { id: "c119_peace", label: "溫柔放下十世沉重，歸於平靜前行", tone: "good", outcome: {
             text: "井水歸於無波，你輕裝上陣享受當下每一段奇遇。",
-            effects: { karma: 26, consciousness: 24, threat: -24, removeOneNegativeTag: true }
+            effects: { consciousness: 16, power: -6, karma: 21, threat: -12, removeOneNegativeTag: true }
           }}
         ]
       },
@@ -633,7 +633,7 @@ export const POOL_H = [
           }},
           { id: "c120_close", label: "輕輕合上書本，繼續享受下一段未知", tone: "good", outcome: {
             text: "「答案寫得太滿就唔好玩啦。」書寫者欣慰點頭，送你滿載祝福重返冒險。",
-            effects: { consciousness: 26, maxAgeDelta: 20, threat: -26, karma: 18 }
+            effects: { consciousness: 17, power: -6, karma: 14, threat: -13, maxAgeDelta: 20 }
           }}
         ]
       },
