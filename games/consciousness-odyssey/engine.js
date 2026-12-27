@@ -3,14 +3,16 @@
    ========================================================================== */
 
 import {
-  ORIGINS,
-  ORIGINS_BY_ID,
+  MORTAL_BLANK_ORIGIN,
+  DESTINIES,
+  DESTINIES_BY_ID,
+  DESTINY_TAG_IDS,
   NEGATIVE_TAGS,
   IMPRINTS_BY_ID,
   TITLES_BY_ID,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227c";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227c";
+} from "./data-meta.js?v=20261227d";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227d";
 
 // ---------- 三幕式節奏門檻常數（目標每世 12–20 段完整起承轉合） ----------
 const ACT1_FORBIDDEN_IMMORTAL = new Set([
@@ -27,6 +29,11 @@ const ACT1_EXPLORE_BOOST = new Set([
   "C012", "C013", "C014", "C015", "C024", "C026", "C056", "C064", "C066",
   "C072", "C073", "C075", "C084", "C088"
 ]);
+// 第 1–4 段啟蒙保底池（必含後天覺醒身份機會；不包含 C031/C032 等立即永生卡，改以 C030 翡翠港賭局兼顧賭徒線與其他 5 大線）
+const ENLIGHTENMENT_CARDS = new Set([
+  "C001", "C003", "C010", "C015", "C016", "C030", "C084"
+]);
+const CORRUPTION_RESIST_CARDS = new Set(["C091", "C095", "C103", "C111", "C112"]);
 const POOL_G_IDS = /^C(09[1-9]|10[0-5])$/;
 
 // ---------- 四位核心 NPC 同世反覆重逢記憶 ----------
@@ -121,7 +128,9 @@ const TRUMP_MAP = {
   spark_legacy: { type: "star", title: "星火先知・薪火呼應" },
   "#時間裂隙": { type: "time", title: "時間摺疊・改寫因果" },
   "#時間沙漏": { type: "time", title: "逆轉沙漏・竊取光陰" },
-  time_looped: { type: "time", title: "閉環回響・跨世並肩" }
+  time_looped: { type: "time", title: "閉環回響・跨世並肩" },
+  "#凡人本心": { type: "crown", title: "凡人本心・堅守自我" },
+  "#雙重宿命": { type: "star", title: "雙重宿命・萬象共鳴" }
 };
 
 export function randomInt(min, max, rng = Math.random) {
@@ -148,6 +157,8 @@ export function createDefaultMeta() {
     maxAgeReached: 0,
     unlockedTitles: [],
     unlockedEndings: [],
+    unlockedDestinies: [],
+    selectedDestinyId: "",
     lastRunCards: [],
     lastRunTags: [],
     lastEndingId: "",
@@ -179,6 +190,11 @@ export function normalizeMeta(raw) {
   const archive = toArray(raw.archive)
     .filter((entry) => entry && typeof entry === "object")
     .slice(0, 30);
+  const unlockedDestinies = [
+    ...new Set(toArray(raw.unlockedDestinies).map(String).filter((id) => Boolean(DESTINIES_BY_ID[id])))
+  ];
+  const rawSel = String(raw.selectedDestinyId || "");
+  const selectedDestinyId = rawSel && unlockedDestinies.includes(rawSel) ? rawSel : "";
 
   return {
     nickname: String(raw.nickname || d.nickname).trim().slice(0, 18) || d.nickname,
@@ -188,6 +204,8 @@ export function normalizeMeta(raw) {
     maxAgeReached: Math.max(0, Number(raw.maxAgeReached) || 0),
     unlockedTitles: [...new Set(toArray(raw.unlockedTitles).map(String))],
     unlockedEndings: [...new Set(toArray(raw.unlockedEndings).map(String))],
+    unlockedDestinies,
+    selectedDestinyId,
     lastRunCards: [...new Set(toArray(raw.lastRunCards).map(String))],
     lastRunTags: [...new Set(toArray(raw.lastRunTags).map(String))],
     lastEndingId: String(raw.lastEndingId || ""),
@@ -292,6 +310,7 @@ export function getCurrentAct(run) {
 
 export function isCardBlockedByAct(card, run, fromQueue = false) {
   if (!card || !run) return false;
+  if (card.pool === "SPECIAL") return false;
   const step = Number(run.step) || 1;
   const immSteps = Number(run.immortalSteps) || 0;
 
@@ -369,6 +388,13 @@ export function checkCondition(cond, run, meta) {
   if (typeof cond.maxRemainingYears === "number") {
     if (run.isImmortal) return false;
     if (run.maxAge - run.age > cond.maxRemainingYears) return false;
+  }
+  if (Array.isArray(cond.originIds) && !cond.originIds.includes(run.originId)) return false;
+  if (Array.isArray(cond.notOriginIds) && cond.notOriginIds.includes(run.originId)) return false;
+  if (typeof cond.minDestinyTags === "number" || typeof cond.maxDestinyTags === "number") {
+    const dCount = DESTINY_TAG_IDS.filter((t) => tags.includes(t)).length;
+    if (typeof cond.minDestinyTags === "number" && dCount < cond.minDestinyTags) return false;
+    if (typeof cond.maxDestinyTags === "number" && dCount > cond.maxDestinyTags) return false;
   }
   if (Array.isArray(cond.allTags) && !cond.allTags.every((t) => tags.includes(t))) return false;
   if (Array.isArray(cond.anyTags) && !cond.anyTags.some((t) => tags.includes(t))) return false;
@@ -599,11 +625,19 @@ export function resolveCardView(card, run, meta) {
 }
 
 export function startNewRun(originId, meta, cardsAll, cardsById, rng = Math.random) {
-  const chosenOrigin =
-    originId === "random" || !ORIGINS_BY_ID[originId]
-      ? ORIGINS[Math.floor(rng() * ORIGINS.length)]
-      : ORIGINS_BY_ID[originId];
+  let resolvedId = originId || "mortal_blank";
+  if (resolvedId === "selected") {
+    const sel = meta && meta.selectedDestinyId;
+    const unlocked = meta && Array.isArray(meta.unlockedDestinies) ? meta.unlockedDestinies : [];
+    resolvedId = sel && unlocked.includes(sel) && DESTINIES_BY_ID[sel] ? sel : "mortal_blank";
+  }
 
+  const chosenOrigin =
+    resolvedId !== "mortal_blank" && DESTINIES_BY_ID[resolvedId]
+      ? DESTINIES_BY_ID[resolvedId]
+      : MORTAL_BLANK_ORIGIN;
+
+  const isBlank = chosenOrigin.id === "mortal_blank";
   const run = createIdleRun();
   run.active = true;
   run.status = "playing";
@@ -617,11 +651,12 @@ export function startNewRun(originId, meta, cardsAll, cardsById, rng = Math.rand
   run.npcRelations = {};
   run.stats = { ...chosenOrigin.stats };
   run.tags = [...chosenOrigin.tags];
+  run.flags = chosenOrigin.flags ? { ...chosenOrigin.flags } : {};
   run.log = [
     {
       step: 0,
       age: run.age,
-      title: `意識覺醒：${chosenOrigin.name}`,
+      title: isBlank ? `迷霧甦醒：${chosenOrigin.name}` : `前世宿命轉生：${chosenOrigin.name}`,
       summary: chosenOrigin.summary
     }
   ];
@@ -660,78 +695,101 @@ export function drawNextCard(run, meta, cardsAll, cardsById, rng = Math.random) 
     picked = cardsById[chosenEntry.cardId];
     run.delayedQueue = run.delayedQueue.filter((q) => q.cardId !== chosenEntry.cardId);
   } else {
-    // 2. 從全卡池按三幕節奏、防重複權重與時期條件抽選
+    // 2. 從全卡池按三幕節奏、啟蒙保底、防重複權重與時期條件抽選
     const lastRunSet = new Set(meta.lastRunCards || []);
     const history = meta.cardHistory || {};
-    const candidates = [];
     const immSteps = Number(run.immortalSteps) || 0;
+    const seenEnlightenment = run.seenCards.filter((id) => ENLIGHTENMENT_CARDS.has(id)).length;
+    const destinyTagCount = DESTINY_TAG_IDS.filter((t) => run.tags.includes(t)).length;
 
-    cardsAll.forEach((card) => {
-      if (run.seenCards.includes(card.id)) return;
-      if ((card.weight ?? 1) <= 0) return;
-      if (card.era === "immortal" && !run.isImmortal) return;
-      if (card.era === "mortal" && run.isImmortal) return;
-      if (isCardBlockedByAct(card, run, false)) return;
-      if (!checkCondition(card.requires, run, meta)) return;
+    const requireEnlightenment =
+      !run.isImmortal &&
+      run.step <= 4 &&
+      ((run.step >= 2 && seenEnlightenment === 0) ||
+        (run.step === 4 && seenEnlightenment < 2 && destinyTagCount === 0));
 
-      let w = card.weight ?? 10;
+    const buildCandidates = (onlyEnlightenment) => {
+      const list = [];
+      cardsAll.forEach((card) => {
+        if (run.seenCards.includes(card.id)) return;
+        if (onlyEnlightenment && !ENLIGHTENMENT_CARDS.has(card.id)) return;
+        if ((card.weight ?? 1) <= 0) return;
+        if (card.era === "immortal" && !run.isImmortal) return;
+        if (card.era === "mortal" && run.isImmortal) return;
+        if (isCardBlockedByAct(card, run, false)) return;
+        if (!checkCondition(card.requires, run, meta)) return;
 
-      if (run.isImmortal) {
-        if (immSteps <= 4) {
-          // 永生熱身鋪墊：先見證百年興衰、茶敘與神格崇拜，再迎戰弒神者
-          if (IMMORTAL_WARMUP_BOOST.has(card.id)) w *= 4.6;
-          if (card.era === "immortal") w *= 3.8;
-          if (card.pool === "A") w *= 0.35;
-        } else {
-          // 永生終局決戰
-          if (card.id === "C106") w *= 5.2;
-          if (card.era === "immortal") w *= 4.6;
-          if (card.pool === "H") w *= 3.6;
-          if (card.pool === "A") w *= 0.25;
-        }
-      } else {
-        if (run.step <= 5) {
-          // 第一幕：探索發育期
-          if (ACT1_EXPLORE_BOOST.has(card.id)) w *= 1.85;
-          if (card.pool === "A") w *= 1.45;
-        } else if (run.step <= 12) {
-          // 第二幕：命運風暴期（開放契約、王權戰、永生試煉、因果連鎖）
-          if (card.isCausal) w *= 2.4;
-          if (ACT1_FORBIDDEN_IMMORTAL.has(card.id)) w *= 1.55;
-        } else {
-          // 第三幕：凡人終局收束
-          if (card.isCausal) w *= 2.2;
-          if (ACT3_CLIMAX_CARDS.has(card.id)) w *= 3.4;
-        }
-      }
+        let w = card.weight ?? 10;
 
-      // 動態加權
-      if (Array.isArray(card.boostWhen)) {
-        card.boostWhen.forEach((bw) => {
-          if (checkCondition(bw.when, run, meta)) {
-            w *= Number(bw.mult) || 1.8;
+        if (run.isImmortal) {
+          if (immSteps <= 4) {
+            if (IMMORTAL_WARMUP_BOOST.has(card.id)) w *= 4.6;
+            if (card.era === "immortal") w *= 3.8;
+            if (card.pool === "A") w *= 0.35;
+          } else {
+            if (card.id === "C106") w *= 5.2;
+            if (card.era === "immortal") w *= 4.6;
+            if (card.pool === "H") w *= 3.6;
+            if (card.pool === "A") w *= 0.25;
           }
-        });
-      }
+        } else {
+          if (run.step <= 5) {
+            if (ACT1_EXPLORE_BOOST.has(card.id)) w *= 1.85;
+            if (card.pool === "A") w *= 1.45;
+            if (run.step <= 4 && seenEnlightenment < 2 && ENLIGHTENMENT_CARDS.has(card.id)) {
+              w *= 2.2;
+            }
+          } else if (run.step <= 12) {
+            if (card.isCausal) w *= 2.4;
+            if (ACT1_FORBIDDEN_IMMORTAL.has(card.id)) w *= 1.55;
+          } else {
+            if (card.isCausal) w *= 2.2;
+            if (ACT3_CLIMAX_CARDS.has(card.id)) w *= 3.4;
+          }
+        }
 
-      // 跨局極低重複權重機制
-      if (lastRunSet.has(card.id)) {
-        w *= 0.15;
-      }
-      const seenTotal = Number(history[card.id]) || 0;
-      if (seenTotal === 0) {
-        w *= 1.35;
-      } else {
-        w *= 1 / (1 + seenTotal * 0.65);
-      }
+        // 前世宿命雙刃劍傾向加權
+        if (run.originId === "forbidden_apprentice" && ["C010", "C050", "C076", "C085", "C088", "C103"].includes(card.id)) {
+          w *= 1.75;
+        } else if (run.originId === "abyss_gambler" && ["C061", "C069", "C094"].includes(card.id)) {
+          w *= 1.65;
+        } else if (run.originId === "exiled_throne" && ["C016", "C024", "C029", "C092"].includes(card.id)) {
+          w *= 1.45;
+        }
 
-      if (w > 0.01) {
-        candidates.push({ card, w });
-      }
-    });
+        // 動態加權
+        if (Array.isArray(card.boostWhen)) {
+          card.boostWhen.forEach((bw) => {
+            if (checkCondition(bw.when, run, meta)) {
+              w *= Number(bw.mult) || 1.8;
+            }
+          });
+        }
+
+        // 跨局極低重複權重機制
+        if (lastRunSet.has(card.id)) {
+          w *= 0.15;
+        }
+        const seenTotal = Number(history[card.id]) || 0;
+        if (seenTotal === 0) {
+          w *= 1.35;
+        } else {
+          w *= 1 / (1 + seenTotal * 0.65);
+        }
+
+        if (w > 0.01) {
+          list.push({ card, w });
+        }
+      });
+      return list;
+    };
+
+    let candidates = requireEnlightenment ? buildCandidates(true) : [];
+    if (candidates.length === 0) {
+      candidates = buildCandidates(false);
+    }
 
     if (candidates.length === 0) {
-      // 安全後備：仍優先遵守三幕門檻
       const actFallback = cardsAll.filter(
         (c) =>
           !run.seenCards.includes(c.id) &&
@@ -787,6 +845,14 @@ export function computeCheckChance(check, run, meta) {
     const val = Number(run.stats[check.stat]) || 0;
     const scale = Number(check.scale ?? 0.004);
     chance += (val - 50) * scale;
+  }
+  // 第一幕前期溫和保護，避免白紙凡人因數值較低頻頻挫敗
+  if (!run.isImmortal && (Number(run.step) || 1) <= 5) {
+    chance += run.originId === "mortal_blank" ? 0.12 : 0.08;
+  }
+  if (Array.isArray(run.tags)) {
+    if (run.tags.includes("#凡人本心") && check.stat === "consciousness") chance += 0.15;
+    if (run.tags.includes("#雙重宿命")) chance += 0.10;
   }
   if (Array.isArray(check.bonuses)) {
     check.bonuses.forEach((b) => {
@@ -895,6 +961,42 @@ export function evaluateTitles(run, meta, ctx = {}) {
   return newlyUnlocked;
 }
 
+export function evaluateDestinies(run, meta, ctx = {}) {
+  if (!meta.unlockedDestinies || !Array.isArray(meta.unlockedDestinies)) {
+    meta.unlockedDestinies = [];
+  }
+  const newlyUnlocked = [];
+  const grant = (did) => {
+    if (!DESTINIES_BY_ID[did]) return;
+    if (!meta.unlockedDestinies.includes(did)) {
+      meta.unlockedDestinies.push(did);
+      newlyUnlocked.push(DESTINIES_BY_ID[did]);
+    }
+  };
+
+  const tags = run.tags || [];
+  const eid = ctx.endingId || run.endingId || "";
+  const titles = meta.unlockedTitles || [];
+  const imprints = meta.imprints || [];
+
+  if (tags.includes("#王權血脈") || ["E04", "E13"].includes(eid)) grant("exiled_throne");
+  if (
+    tags.includes("#自由意志") ||
+    (((Number(run.step) || 0) >= 12 || Boolean(eid)) &&
+      !["#影之盟友", "#王權血脈", "#星火先知", "#海盜盟約"].some((t) => tags.includes(t)))
+  ) {
+    grant("wasteland_wanderer");
+  }
+  if (tags.includes("#秘術感知")) grant("forbidden_apprentice");
+  if (tags.includes("#命運賭徒") || titles.includes("T15") || imprints.includes("cheated_demon")) {
+    grant("abyss_gambler");
+  }
+  if (tags.includes("#星辰火種")) grant("astral_phantom");
+  if (tags.includes("#夢境織網") || tags.includes("#預知之眼")) grant("dream_weaver");
+
+  return newlyUnlocked;
+}
+
 export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, opts = {}) {
   const fx = outcome && outcome.effects && typeof outcome.effects === "object" ? outcome.effects : {};
   const statDeltas = {};
@@ -903,14 +1005,22 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
   const addedImprints = [];
   const notes = [];
   const hadDemonContract = run.tags.includes("#惡魔契約");
+  const hasMortalHeart = run.tags.includes("#凡人本心");
+  const isMindThreatCard = Boolean(
+    cardView && (cardView.pool === "C" || cardView.pool === "F" || CORRUPTION_RESIST_CARDS.has(cardView.id))
+  );
   let clearedDemonContract = false;
   let becameImmortal = false;
   let sound = outcome.sound || "choice";
   let trumpTriggered = opts && opts.trumpTriggered ? { ...opts.trumpTriggered } : null;
 
-  // 1. 數值變化
+  // 1. 數值變化（#凡人本心 減半來自惡魔／古神嘅意識扣減）
   ["consciousness", "power", "karma", "threat"].forEach((k) => {
-    const delta = Number(fx[k]) || 0;
+    let delta = Number(fx[k]) || 0;
+    if (k === "consciousness" && delta < 0 && hasMortalHeart && isMindThreatCard) {
+      delta = Math.ceil(delta / 2);
+      notes.push("凡人本心護住心神，精神侵蝕大幅減輕");
+    }
     if (delta !== 0) {
       const min = k === "karma" ? -100 : 0;
       const before = run.stats[k];
@@ -966,9 +1076,13 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     notes.push("回歸凡人之軀，壽元重新流動");
   }
 
-  // 4. 標籤增刪
+  // 4. 標籤增刪（#凡人本心 擋走 #古神低語 與 #深淵詛咒）
   if (Array.isArray(fx.addTags)) {
     fx.addTags.forEach((t) => {
+      if (hasMortalHeart && (t === "#古神低語" || t === "#深淵詛咒")) {
+        notes.push(`凡人本心守住靈台，將 ${t} 拒諸門外！`);
+        return;
+      }
       if (!run.tags.includes(t)) {
         run.tags.push(t);
         addedTags.push(t);
@@ -1126,8 +1240,9 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
   });
   if (run.log.length > 40) run.log = run.log.slice(-40);
 
-  // 11. 若觸發結局，結算並寫入永久輪迴記憶
+  // 11. 若觸發結局，結算並寫入永久輪迴記憶與前世宿命解鎖
   let unlockedTitles = [];
+  let unlockedDestinies = [];
   if (endingId && ENDINGS_BY_ID[endingId]) {
     sound = ENDINGS_BY_ID[endingId].deathType === "epic" ? "immortal" : "death";
     const fin = finalizeRun(run, meta, endingId, {
@@ -1136,11 +1251,13 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       addedImprintsRef: addedImprints
     });
     unlockedTitles = fin.unlockedTitles;
+    unlockedDestinies = fin.unlockedDestinies;
   } else {
     unlockedTitles = evaluateTitles(run, meta, {
       explicitTitles: fx.grantTitles,
       clearedDemonContract
     });
+    unlockedDestinies = evaluateDestinies(run, meta);
     run.pendingOutcome = {
       text: summaryText,
       statDeltas,
@@ -1153,6 +1270,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       becameImmortal,
       trumpTriggered,
       unlockedTitles: unlockedTitles.map((t) => t.id),
+      unlockedDestinies: unlockedDestinies.map((d) => d.id),
       endingId: ""
     };
   }
@@ -1163,6 +1281,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     becameImmortal,
     trumpTriggered,
     unlockedTitles,
+    unlockedDestinies,
     addedImprints,
     sound
   };
@@ -1210,6 +1329,7 @@ export function finalizeRun(run, meta, endingId, opts = {}) {
     clearedDemonContract: opts.clearedDemonContract,
     endingId: ending.id
   });
+  const unlockedDestinies = evaluateDestinies(run, meta, { endingId: ending.id });
 
   meta.archive.unshift({
     runNumber: meta.totalRuns,
@@ -1228,7 +1348,7 @@ export function finalizeRun(run, meta, endingId, opts = {}) {
   });
   if (meta.archive.length > 30) meta.archive = meta.archive.slice(0, 30);
 
-  return { ending, unlockedTitles };
+  return { ending, unlockedTitles, unlockedDestinies };
 }
 
 export function advanceAfterOutcome(run, meta, cardsAll, cardsById, rng = Math.random) {

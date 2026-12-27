@@ -1,14 +1,16 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261227c：
-     - 預載首段場景（零開局閃圖）+ 18 大實體插槽（零幾何黑影）
-     - 三幕式節奏標籤 + 亮底牌逆轉（Trump Card）特效與音效
-     - 四位核心 NPC 同世反覆重逢對白與立場銘牌
-     - 統一暗金線性 SVG 圖示（零缺字方框）+ 非遮擋式稱號解鎖提示
+   v20261227d：
+     - 極簡首頁 × 白紙「無名凡人」一鍵出發 × 第 0 幕：迷霧甦醒開場過場
+     - 「前世檔案館」隱藏彩蛋分頁（6 大前世宿命雙刃劍解鎖與轉生切換）
+     - 前世宿命覺醒流金儀式動畫 + 雲端同步
+     - 保留三幕節奏、亮底牌逆轉特效、4 位核心 NPC 同世重逢記憶、統一暗金 SVG
    ========================================================================== */
 
 import {
-  ORIGINS,
+  MORTAL_BLANK_ORIGIN,
+  DESTINIES,
+  DESTINIES_BY_ID,
   TAG_META,
   IMPRINTS,
   IMPRINTS_BY_ID,
@@ -16,8 +18,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227c";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227c";
+} from "./data-meta.js?v=20261227d";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227d";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -31,17 +33,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261227c";
-import { audio } from "./audio.js?v=20261227c";
-import { ParticleField } from "./particles.js?v=20261227c";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227c";
+} from "./cloud.js?v=20261227d";
+import { audio } from "./audio.js?v=20261227d";
+import { ParticleField } from "./particles.js?v=20261227d";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227d";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261227c";
+} from "./icons.js?v=20261227d";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -53,12 +55,14 @@ import {
   normalizeRun,
   resolveCardView,
   startNewRun
-} from "./engine.js?v=20261227c";
+} from "./engine.js?v=20261227d";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
 const TRAVEL_MS = 1480;
 const TRUMP_FX_MS = 840;
+const AWAKENING_MS = 2000;
+const DESTINY_RITUAL_MS = 1280;
 
 const ICON_SOUND_ON = svgIcon("soundOn", 16);
 const ICON_SOUND_OFF = svgIcon("soundOff", 16);
@@ -68,6 +72,7 @@ const state = {
   meta: createDefaultMeta(),
   run: createIdleRun(),
   titleTab: "全部",
+  archiveTab: "destinies",
   lbSort: "endings",
   lbList: [],
   syncTimer: null,
@@ -75,12 +80,16 @@ const state = {
   nodeDepth: 1,
   lastAddedImprints: [],
   lastUnlockedTitles: [],
+  lastUnlockedDestinies: [],
   activePlate: "a",
   activeSceneId: "",
   activeEntityKey: "",
   traveling: false,
   travelTimer: null,
-  trumpTimer: null
+  trumpTimer: null,
+  destinyQueue: [],
+  destinyShowing: false,
+  launching: false
 };
 
 const particles = new ParticleField($("bg-particles"));
@@ -104,12 +113,12 @@ function hydrateStaticIcons() {
   document.querySelectorAll("[data-svg-icon]").forEach((el) => {
     const key = el.getAttribute("data-svg-icon");
     if (!key) return;
-    const size = el.closest("h3") ? 17 : el.closest(".menu-chip") ? 13 : 14;
-    el.innerHTML = svgIcon(key, size, el.closest(".menu-chip") ? "" : "icon-gold");
+    const size = el.closest("h3") ? 17 : el.closest(".btn-journey") ? 18 : el.closest(".menu-chip") ? 13 : 14;
+    el.innerHTML = svgIcon(key, size, el.closest(".menu-chip") || el.closest(".btn-journey") ? "" : "icon-gold");
   });
 }
 
-function preloadImage(src, timeoutMs = 750) {
+function preloadImage(src, timeoutMs = 850) {
   if (!src) return Promise.resolve();
   return new Promise((resolve) => {
     let settled = false;
@@ -207,6 +216,82 @@ function showTitleUnlockBanner(titleObj) {
 
   wrap.appendChild(el);
   setTimeout(() => dismissBanner(el), 2550);
+}
+
+// ---------- 前世宿命覺醒流金儀式 ----------
+function enqueueDestinyUnlockRitual(destinyObj) {
+  if (!destinyObj) return;
+  state.destinyQueue.push(destinyObj);
+  if (!state.destinyShowing) runNextDestinyRitual();
+}
+
+function runNextDestinyRitual() {
+  const overlay = $("destiny-unlock-overlay");
+  if (!overlay || state.destinyQueue.length === 0) {
+    state.destinyShowing = false;
+    return;
+  }
+  state.destinyShowing = true;
+  const d = state.destinyQueue.shift();
+  const iconEl = $("destiny-unlock-icon");
+  const nameEl = $("destiny-unlock-name");
+  if (iconEl) iconEl.innerHTML = getOriginIcon(d.id, 20);
+  if (nameEl) nameEl.textContent = d.name;
+
+  overlay.classList.add("hidden");
+  void overlay.offsetWidth;
+  overlay.classList.remove("hidden");
+  audio.playDestinyUnlock();
+
+  setTimeout(() => {
+    overlay.classList.add("hidden");
+    setTimeout(runNextDestinyRitual, 120);
+  }, DESTINY_RITUAL_MS);
+}
+
+// ---------- 第 0 幕：迷霧甦醒開場過場 ----------
+function playAwakeningCutscene(destinyId) {
+  const overlay = $("awakening-overlay");
+  const titleEl = $("awakening-title");
+  const textEl = $("awakening-text");
+  if (!overlay) return Promise.resolve();
+
+  const isBlank = !destinyId || destinyId === "mortal_blank";
+  const dObj = !isBlank ? DESTINIES_BY_ID[destinyId] : null;
+  if (titleEl) {
+    titleEl.textContent = isBlank ? "第 0 幕 · 迷霧甦醒" : `第 0 幕 · 宿命重燃（${dObj ? dObj.name : ""}）`;
+  }
+  if (textEl) {
+    textEl.textContent = isBlank
+      ? "你喺迷霧中醒來，唔記得自己叫咩名、從何而來，只得一段無比清醒嘅自我意識。腳下係一條伸向未知奇幻世界嘅石路……"
+      : `沉睡於輪迴深處嘅「${dObj ? dObj.name : "前世宿命"}」忽然甦醒。舊日嘅榮光同代價一齊湧入胸口——呢一世，你帶著記憶再踏上石路……`;
+  }
+
+  overlay.classList.remove("hidden", "is-leaving");
+  void overlay.offsetWidth;
+
+  return new Promise((resolve) => {
+    const startTs = Date.now();
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      overlay.removeEventListener("click", onClick);
+      clearTimeout(timer);
+      overlay.classList.add("is-leaving");
+      setTimeout(() => {
+        overlay.classList.add("hidden");
+        overlay.classList.remove("is-leaving");
+        resolve();
+      }, 360);
+    };
+    const onClick = () => {
+      if (Date.now() - startTs < 260) return;
+      finish();
+    };
+    overlay.addEventListener("click", onClick);
+    const timer = setTimeout(finish, AWAKENING_MS);
+  });
 }
 
 function formatSyncTime(ts) {
@@ -344,7 +429,6 @@ function renderEntityStage(entity, { playSound = false, reunion = null } = {}) {
     portrait.alt = entity.name || "";
     portrait.classList.remove("hidden");
   } else {
-    // 待補油畫立繪槽位：徹底移除幾何剪影，改以光暈氛圍＋半透明角色銘牌呈現
     stage.classList.add("is-presence-only");
     portrait.classList.add("hidden");
     portrait.removeAttribute("src");
@@ -499,7 +583,7 @@ function showView(viewName) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-// ---------- 渲染首頁 ----------
+// ---------- 渲染極簡首頁 ----------
 function renderHome() {
   const m = state.meta;
   const eqTitle =
@@ -513,6 +597,8 @@ function renderHome() {
   $("sum-runs").textContent = String(m.totalRuns || 0);
   $("sum-endings").textContent = `${m.unlockedEndings.length} / ${ENDINGS.length}`;
   $("sum-titles").textContent = `${m.unlockedTitles.length} / ${TITLES.length}`;
+  const destCountEl = $("sum-destinies");
+  if (destCountEl) destCountEl.textContent = `${(m.unlockedDestinies || []).length} / ${DESTINIES.length}`;
   $("sum-imprints").textContent = `${m.imprints.length} / ${IMPRINTS.length}`;
   $("sum-max-age").textContent = m.maxAgeReached > 0 ? `${m.maxAgeReached} 歲` : "—";
 
@@ -527,50 +613,48 @@ function renderHome() {
     resumeCard.classList.add("hidden");
   }
 
-  const grid = $("origins-grid");
-  grid.innerHTML = "";
-  ORIGINS.forEach((origin) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "origin-card";
-    btn.innerHTML = `
-      <div class="origin-head">
-        <span class="origin-icon">${getOriginIcon(origin.id, 20)}</span>
-        <div>
-          <div class="origin-name">${escapeHtml(origin.name)}</div>
-          <div class="origin-eng">${escapeHtml(origin.english)}</div>
-        </div>
-      </div>
-      <div class="origin-summary">${escapeHtml(origin.summary)}</div>
-      <div class="origin-flavor">${escapeHtml(origin.flavor)}</div>
-      <div class="origin-stats">
-        <span class="mini-pill">意識 ${origin.stats.consciousness}</span>
-        <span class="mini-pill">權能 ${origin.stats.power}</span>
-        <span class="mini-pill">業力 ${formatKarma(origin.stats.karma)}</span>
-        <span class="mini-pill">殺機 ${origin.stats.threat}</span>
-        ${origin.tags.map((t) => `<span class="mini-pill is-tag">${escapeHtml(t)}</span>`).join("")}
-      </div>
-    `;
-    btn.addEventListener("click", () => {
-      audio.unlock();
-      beginRun(origin.id);
-    });
-    grid.appendChild(btn);
-  });
+  // 若已喺前世檔案館攜帶已解鎖嘅前世宿命，主按鈕下方顯示一行低調金字
+  const ind = $("home-destiny-indicator");
+  if (ind) {
+    const sel = m.selectedDestinyId;
+    const valid = sel && (m.unlockedDestinies || []).includes(sel) && DESTINIES_BY_ID[sel];
+    if (valid) {
+      ind.classList.remove("hidden");
+      ind.textContent = `已攜帶前世宿命：${DESTINIES_BY_ID[sel].name}（點擊切換回普通人）`;
+    } else {
+      ind.classList.add("hidden");
+      ind.textContent = "";
+    }
+  }
 }
 
-async function beginRun(originId) {
+async function launchJourney() {
+  if (state.launching) return;
+  state.launching = true;
+  audio.unlock();
+
+  const sel = state.meta.selectedDestinyId;
+  const activeDestinyId =
+    sel && (state.meta.unlockedDestinies || []).includes(sel) && DESTINIES_BY_ID[sel]
+      ? sel
+      : "mortal_blank";
+
   state.lastAddedImprints = [];
   state.lastUnlockedTitles = [];
+  state.lastUnlockedDestinies = [];
   state.nodeDepth = 1;
-  state.run = startNewRun(originId, state.meta, CARDS_ALL, CARDS_BY_ID);
+  state.run = startNewRun(activeDestinyId, state.meta, CARDS_ALL, CARDS_BY_ID);
   persistAll(false);
 
   const rawCard = CARDS_BY_ID[state.run.currentCardId];
   const vis = resolveCardVisual(rawCard, state.run, state.meta);
 
-  // 先預載首段目標場景再切換畫面，消除開局短暫閃現荒原圖嘅跳躍感
-  await preloadImage(vis.scene.image, 750);
+  // 第 0 幕：迷霧甦醒獨白 與 首段目標場景預載 同時並行
+  await Promise.all([
+    playAwakeningCutscene(activeDestinyId),
+    preloadImage(vis.scene.image, 1200)
+  ]);
+
   setSceneBackdrop(vis.scene, {
     variant: vis.variant || "",
     weather: vis.weather || "",
@@ -579,6 +663,8 @@ async function beginRun(originId) {
 
   showView("play");
   renderHudAndLog();
+  state.launching = false;
+
   playTravelTransition(vis, () => {
     renderPlay({ playEntitySound: true });
   });
@@ -594,7 +680,7 @@ function renderHudAndLog() {
   const actInfo = getCurrentAct(r);
 
   $("hud-location-name").textContent = vis.location || vis.scene.name;
-  $("hud-origin-name").textContent = r.originName || "旅人";
+  $("hud-origin-name").textContent = r.originName || "無名凡人";
   $("hud-step").textContent = `第 ${r.step} 段`;
 
   const actPill = $("hud-act-pill");
@@ -663,7 +749,6 @@ function renderHudAndLog() {
     tagsBar.appendChild(chip);
   });
 
-  // 明確區分「起點」與「已完成段數」
   const allLogs = r.log || [];
   const eventLogs = allLogs.filter((l) => (Number(l.step) || 0) > 0);
   $("log-count").textContent = `起點 + ${eventLogs.length} 段`;
@@ -886,6 +971,12 @@ function handleChoice(choiceId) {
   if (Array.isArray(res.addedImprints) && res.addedImprints.length > 0) {
     state.lastAddedImprints.push(...res.addedImprints);
   }
+  if (Array.isArray(res.unlockedDestinies) && res.unlockedDestinies.length > 0) {
+    res.unlockedDestinies.forEach((d) => {
+      state.lastUnlockedDestinies.push(d);
+      enqueueDestinyUnlockRitual(d);
+    });
+  }
   if (Array.isArray(res.unlockedTitles) && res.unlockedTitles.length > 0) {
     res.unlockedTitles.forEach((t) => {
       state.lastUnlockedTitles.push(t);
@@ -939,6 +1030,9 @@ function renderEnding(endingId) {
   `;
 
   const unlockRows = [];
+  state.lastUnlockedDestinies.forEach((d) => {
+    unlockRows.push(`<div class="inline-svg-wrap">${getOriginIcon(d.id, 14, "icon-gold")}<span>收錄前世宿命：${escapeHtml(d.name)}</span></div>`);
+  });
   state.lastUnlockedTitles.forEach((t) => {
     unlockRows.push(`<div class="inline-svg-wrap">${getTitleIcon(t.id, 14, "icon-gold")}<span>解鎖稱號：${escapeHtml(t.name)}</span></div>`);
   });
@@ -1133,9 +1227,112 @@ function renderLeaderboardRows() {
 }
 
 function renderArchiveModal() {
-  $("archive-subtitle").textContent = `已覺醒前世印記 ${state.meta.imprints.length} / ${IMPRINTS.length}`;
+  const m = state.meta;
+  const unlockedDestinies = m.unlockedDestinies || [];
+  $("archive-subtitle").textContent = `前世宿命 ${unlockedDestinies.length} / ${DESTINIES.length} · 跨世印記 ${m.imprints.length} / ${IMPRINTS.length}`;
+
+  document.querySelectorAll("[data-archive-tab]").forEach((btn) => {
+    btn.classList.toggle("is-active", btn.getAttribute("data-archive-tab") === state.archiveTab);
+  });
+  $("destinies-pane").classList.toggle("hidden", state.archiveTab !== "destinies");
+  $("imprints-pane").classList.toggle("hidden", state.archiveTab !== "imprints");
+  $("history-pane").classList.toggle("hidden", state.archiveTab !== "history");
+
+  // 分頁一：前世宿命轉生
+  const dGrid = $("destinies-grid");
+  if (dGrid) {
+    dGrid.innerHTML = "";
+    const isBlankActive = !m.selectedDestinyId || !unlockedDestinies.includes(m.selectedDestinyId);
+
+    const blankCard = document.createElement("div");
+    blankCard.className = `destiny-card is-unlocked is-full-span ${isBlankActive ? "is-selected" : ""}`;
+    blankCard.innerHTML = `
+      <div class="destiny-head">
+        <span class="origin-icon">${svgIcon("spark", 18, "icon-gold")}</span>
+        <div>
+          <div class="destiny-name">${escapeHtml(MORTAL_BLANK_ORIGIN.name)}（預設白紙）</div>
+          <div class="dim-text">${escapeHtml(MORTAL_BLANK_ORIGIN.summary)}</div>
+        </div>
+      </div>
+      <div class="destiny-balance">
+        <span class="destiny-pro">優勢：${escapeHtml(MORTAL_BLANK_ORIGIN.proText)}</span>
+        <span class="origin-stats">
+          <span class="mini-pill">20 / 82 歲</span>
+          <span class="mini-pill">意識 75</span>
+          <span class="mini-pill">權能 42</span>
+          <span class="mini-pill">業力 0</span>
+          <span class="mini-pill">殺機 10</span>
+        </span>
+      </div>`;
+    const blankBtn = document.createElement("button");
+    blankBtn.type = "button";
+    blankBtn.className = `btn btn-sm ${isBlankActive ? "btn-astral" : "btn-secondary"}`;
+    blankBtn.textContent = isBlankActive ? "當前預設開局" : "切換回普通人（白紙）開局";
+    blankBtn.addEventListener("click", () => {
+      state.meta.selectedDestinyId = "";
+      persistAll(false);
+      renderHome();
+      renderArchiveModal();
+      showToast("已切換回普通人（白紙）開局");
+    });
+    blankCard.appendChild(blankBtn);
+    dGrid.appendChild(blankCard);
+
+    DESTINIES.forEach((d) => {
+      const unlocked = unlockedDestinies.includes(d.id);
+      const selected = unlocked && m.selectedDestinyId === d.id;
+      const card = document.createElement("div");
+      card.className = `destiny-card ${unlocked ? "is-unlocked" : "is-locked"} ${selected ? "is-selected" : ""}`;
+      if (unlocked) {
+        card.innerHTML = `
+          <div class="destiny-head">
+            <span class="origin-icon">${getOriginIcon(d.id, 18)}</span>
+            <div>
+              <div class="destiny-name">${escapeHtml(d.name)}</div>
+              <div class="origin-eng">${escapeHtml(d.english)}</div>
+            </div>
+          </div>
+          <div class="destiny-balance">
+            <span class="destiny-pro">＋ ${escapeHtml(d.proText)}</span>
+            <span class="destiny-con">－ ${escapeHtml(d.conText)}</span>
+          </div>
+          <div class="origin-stats">
+            <span class="mini-pill">意識 ${d.stats.consciousness}</span>
+            <span class="mini-pill">權能 ${d.stats.power}</span>
+            <span class="mini-pill">業力 ${formatKarma(d.stats.karma)}</span>
+            <span class="mini-pill">殺機 ${d.stats.threat}</span>
+            ${d.tags.map((t) => `<span class="mini-pill is-tag">${escapeHtml(t)}</span>`).join("")}
+          </div>`;
+        const eqBtn = document.createElement("button");
+        eqBtn.type = "button";
+        eqBtn.className = `btn btn-sm ${selected ? "btn-primary" : "btn-secondary"}`;
+        eqBtn.textContent = selected ? "已選用（點擊取消）" : "攜帶此宿命出發";
+        eqBtn.addEventListener("click", () => {
+          state.meta.selectedDestinyId = selected ? "" : d.id;
+          persistAll(false);
+          renderHome();
+          renderArchiveModal();
+          showToast(selected ? "已切換回普通人（白紙）開局" : `已選擇攜帶「${d.name}」轉生`);
+        });
+        card.appendChild(eqBtn);
+      } else {
+        card.innerHTML = `
+          <div class="destiny-head">
+            <span class="origin-icon">${svgIcon("lock", 16)}</span>
+            <div>
+              <div class="destiny-name">？？？</div>
+              <div class="origin-eng">SEALED DESTINY</div>
+            </div>
+          </div>
+          <div class="imprint-desc">低語：${escapeHtml(d.unlockHint)}</div>`;
+      }
+      dGrid.appendChild(card);
+    });
+  }
+
+  // 分頁二：12 跨世印記
   $("imprints-grid").innerHTML = IMPRINTS.map((imp) => {
-    const active = state.meta.imprints.includes(imp.id);
+    const active = m.imprints.includes(imp.id);
     return `
       <div class="imprint-tile ${active ? "is-active" : ""}">
         <div class="imprint-title inline-svg-wrap">${active ? getImprintIcon(imp.id, 14, "icon-gold") : svgIcon("lock", 13)}<span>${escapeHtml(imp.name)}</span></div>
@@ -1144,7 +1341,8 @@ function renderArchiveModal() {
     `;
   }).join("");
 
-  const arch = state.meta.archive || [];
+  // 分頁三：歷代輪迴紀錄
+  const arch = m.archive || [];
   if (arch.length === 0) {
     $("archive-list").innerHTML = `<div class="empty-state">尚未有完成嘅輪迴紀錄。</div>`;
   } else {
@@ -1160,7 +1358,7 @@ function renderArchiveModal() {
             <span class="inline-svg-wrap"><span>第 ${rec.runNumber} 世 ·</span>${endIco}<span>${escapeHtml(rec.endingTitle)}</span></span>
             <span class="dim-text">${ageTxt}</span>
           </div>
-          <div class="archive-card-sub">起點：${escapeHtml(rec.originName)} · ${rec.steps} 段路程 · 連鎖 ${rec.causalCount || 0}</div>
+          <div class="archive-card-sub">身分：${escapeHtml(rec.originName)} · ${rec.steps} 段路程 · 連鎖 ${rec.causalCount || 0}</div>
           ${Array.isArray(rec.tags) && rec.tags.length ? `<div class="tags-bar" style="margin-top:6px;">${rec.tags.map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join("")}</div>` : ""}
         </div>
       `;
@@ -1182,10 +1380,19 @@ function bindEvents() {
     audio.playChoice();
   });
 
-  $("btn-random-origin").addEventListener("click", () => {
-    audio.unlock();
-    beginRun("random");
+  $("btn-start-journey").addEventListener("click", () => {
+    launchJourney();
   });
+
+  const destInd = $("home-destiny-indicator");
+  if (destInd) {
+    destInd.addEventListener("click", () => {
+      state.meta.selectedDestinyId = "";
+      persistAll(false);
+      renderHome();
+      showToast("已切換回普通人（白紙）開局");
+    });
+  }
 
   $("btn-resume-run").addEventListener("click", () => {
     audio.unlock();
@@ -1214,6 +1421,13 @@ function bindEvents() {
   document.querySelectorAll(".modal-overlay").forEach((ov) => {
     ov.addEventListener("click", (e) => {
       if (e.target === ov) ov.classList.add("hidden");
+    });
+  });
+
+  document.querySelectorAll("[data-archive-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.archiveTab = btn.getAttribute("data-archive-tab") || "destinies";
+      renderArchiveModal();
     });
   });
 
@@ -1290,7 +1504,7 @@ function bindEvents() {
     closeModal("modal-settings");
     renderHome();
     showView("home");
-    showToast("已放棄今世進度，永久印記與稱號全部保留。");
+    showToast("已放棄今世進度，永久印記、前世宿命與稱號全部保留。");
   });
 
   document.querySelectorAll("[data-lb-sort]").forEach((btn) => {

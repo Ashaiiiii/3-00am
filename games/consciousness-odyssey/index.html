@@ -6,19 +6,19 @@
   <meta name="theme-color" content="#070612" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="《意識之途：無盡命運》第一人稱奇幻多分支冒險 × 寫實油畫場景 × 120 張神秘命運卡 × 跨世輪迴與雲端排行。" />
+  <meta name="description" content="《意識之途：無盡命運》白紙凡人一鍵啟程 × 前世宿命隱藏彩蛋 × 122 張神秘命運卡 × 跨世輪迴與雲端排行。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070612'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23d4af37' stroke-width='2.2'/%3E%3Cpath d='M12 32 Q32 16 52 32 Q32 48 12 32 Z' fill='%231e1b4b' stroke='%23e9d5ff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261227c" />
+  <link rel="stylesheet" href="./style.css?v=20261227d" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227c" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227c" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227d" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227d" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -28,6 +28,30 @@
 
   <!-- 動態天氣粒子與光影層 -->
   <canvas id="bg-particles" aria-hidden="true"></canvas>
+
+  <!-- 第 0 幕：迷霧甦醒第一人稱開場過場 -->
+  <div id="awakening-overlay" class="awakening-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="awakening-title">
+    <div class="awakening-mist" aria-hidden="true"></div>
+    <div class="awakening-inner">
+      <div id="awakening-title" class="awakening-eyebrow">第 0 幕 · 迷霧甦醒</div>
+      <div class="awakening-divider" aria-hidden="true"></div>
+      <p id="awakening-text" class="awakening-text">
+        你喺迷霧中醒來，唔記得自己叫咩名、從何而來，只得一段無比清醒嘅自我意識。腳下係一條伸向未知奇幻世界嘅石路……
+      </p>
+      <div class="awakening-hint">點擊任意處啟程</div>
+    </div>
+  </div>
+
+  <!-- 前世宿命解鎖流金儀式浮層 -->
+  <div id="destiny-unlock-overlay" class="destiny-unlock-overlay hidden" aria-live="polite">
+    <div class="destiny-unlock-card">
+      <span id="destiny-unlock-icon" class="destiny-unlock-icon"></span>
+      <div class="destiny-unlock-copy">
+        <div class="destiny-unlock-kicker">命運覺醒 · 已收錄至前世檔案館</div>
+        <div id="destiny-unlock-name" class="destiny-unlock-name">流亡王座宿命</div>
+      </div>
+    </div>
+  </div>
 
   <!-- 亮底牌逆轉（Trump Card）高光演出浮層 -->
   <div id="trump-fx-overlay" class="trump-fx-overlay hidden" data-trump-type="crown" aria-hidden="true">
@@ -76,13 +100,13 @@
     </header>
 
     <main class="main-stage">
-      <!-- ==================== 畫面一：意識起點選擇 ==================== -->
-      <section id="view-home" class="stage-view">
+      <!-- ==================== 畫面一：極簡電影感首頁（白紙普通人一鍵出發） ==================== -->
+      <section id="view-home" class="stage-view home-minimal-view">
         <div class="hero-card glass-panel">
           <div class="hero-eyebrow">CONSCIOUSNESS ODYSSEY · FIRST-PERSON FATE</div>
           <h1 class="hero-title">意識之途：無盡命運</h1>
           <p class="hero-subtitle">
-            今次你扮演嘅係「自己嘅意識」。踏入迷霧荒原、染血王座與紅月十字路口，直面未知嘅存在，憑直覺翻開屬於你嘅命運卡牌。
+            唔記得自己姓咩、從何而來，只得一段清醒嘅意識。<br />由一張白紙出發，喺迷霧與火光之間親手活出你今世嘅命運。
           </p>
 
           <div class="player-badge-row">
@@ -114,6 +138,10 @@
               <span class="meta-lbl">永久稱號</span>
             </div>
             <div class="meta-stat">
+              <span class="meta-val" id="sum-destinies">0 / 6</span>
+              <span class="meta-lbl">前世宿命</span>
+            </div>
+            <div class="meta-stat">
               <span class="meta-val" id="sum-imprints">0 / 12</span>
               <span class="meta-lbl">跨世印記</span>
             </div>
@@ -128,19 +156,23 @@
         <div id="resume-card" class="resume-card glass-panel hidden">
           <div class="resume-info">
             <div class="resume-kicker">偵測到未完成嘅輪迴</div>
-            <div id="resume-desc" class="resume-desc">第 1 段路程 · 荒原旅人</div>
+            <div id="resume-desc" class="resume-desc">無名凡人 · 第 1 段路程</div>
           </div>
           <div class="resume-actions">
-            <button type="button" id="btn-resume-run" class="btn btn-primary">繼續旅程 →</button>
+            <button type="button" id="btn-resume-run" class="btn btn-astral">繼續旅程 →</button>
           </div>
         </div>
 
-        <div class="section-head">
-          <h2 class="section-title">選擇意識起點</h2>
-          <button type="button" id="btn-random-origin" class="btn btn-astral btn-sm"><span data-svg-icon="dice"></span><span>隨機覺醒</span></button>
+        <!-- 核心單一出發入口 -->
+        <div class="home-launch-dock">
+          <button type="button" id="btn-start-journey" class="btn btn-primary btn-journey">
+            <span data-svg-icon="spark"></span>
+            <span>踏入意識之途</span>
+          </button>
+          <button type="button" id="home-destiny-indicator" class="home-destiny-indicator hidden" title="點擊切換回普通人（白紙）開局">
+            已攜帶前世宿命：—（點擊切換回普通人）
+          </button>
         </div>
-
-        <div id="origins-grid" class="origins-grid"></div>
       </section>
 
       <!-- ==================== 畫面二：第一人稱沉浸遊玩視角 ==================== -->
@@ -151,7 +183,7 @@
             <div class="hud-origin">
               <span id="hud-location-name" class="hud-location">迷霧荒原・隕石岔路</span>
               <span class="hud-sep">·</span>
-              <span id="hud-origin-name" class="hud-origin-text">荒原旅人</span>
+              <span id="hud-origin-name" class="hud-origin-text">無名凡人</span>
               <span class="hud-sep">·</span>
               <span id="hud-step">第 1 段</span>
             </div>
@@ -185,10 +217,10 @@
             <div class="stat-item">
               <div class="stat-top">
                 <span class="stat-name">權能</span>
-                <span class="stat-num" id="stat-power-text">45</span>
+                <span class="stat-num" id="stat-power-text">42</span>
               </div>
               <div class="stat-bar">
-                <div class="stat-fill fill-power" id="stat-power-fill" style="width: 45%;"></div>
+                <div class="stat-fill fill-power" id="stat-power-fill" style="width: 42%;"></div>
               </div>
             </div>
 
@@ -206,10 +238,10 @@
             <div class="stat-item" id="stat-threat-box">
               <div class="stat-top">
                 <span class="stat-name">殺機</span>
-                <span class="stat-num" id="stat-threat-text">15</span>
+                <span class="stat-num" id="stat-threat-text">10</span>
               </div>
               <div class="stat-bar">
-                <div class="stat-fill fill-threat" id="stat-threat-fill" style="width: 15%;"></div>
+                <div class="stat-fill fill-threat" id="stat-threat-fill" style="width: 10%;"></div>
               </div>
             </div>
           </div>
@@ -360,7 +392,7 @@
               <polyline points="1 4 1 10 7 10"></polyline>
               <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
             </svg>
-            <span>放棄今世重選起點</span>
+            <span>放棄今世回到首頁</span>
           </button>
         </div>
 
@@ -444,13 +476,13 @@
     </div>
   </div>
 
-  <!-- ==================== Modal 5：前世檔案館 ==================== -->
+  <!-- ==================== Modal 5：前世檔案館（前世宿命轉生 × 12 印記 × 歷代紀錄） ==================== -->
   <div id="modal-archive" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="title-archive">
     <div class="modal-card modal-wide glass-panel">
       <div class="modal-head">
         <div>
-          <h3 id="title-archive" class="inline-svg-wrap"><span data-svg-icon="compass"></span><span>前世檔案館與 12 種跨世印記</span></h3>
-          <span id="archive-subtitle" class="dim-text">已覺醒印記 0 / 12</span>
+          <h3 id="title-archive" class="inline-svg-wrap"><span data-svg-icon="compass"></span><span>前世檔案館</span></h3>
+          <span id="archive-subtitle" class="dim-text">前世宿命 0 / 6 · 跨世印記 0 / 12</span>
         </div>
         <button type="button" class="modal-close" data-close-modal="modal-archive" aria-label="關閉">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -459,15 +491,28 @@
           </svg>
         </button>
       </div>
+      <div id="archive-tabs" class="filter-tabs">
+        <button type="button" class="tab-chip is-active" data-archive-tab="destinies">前世宿命轉生</button>
+        <button type="button" class="tab-chip" data-archive-tab="imprints">跨世印記</button>
+        <button type="button" class="tab-chip" data-archive-tab="history">歷代輪迴</button>
+      </div>
       <div class="modal-body">
-        <h4 class="sub-heading">跨世輪迴印記（永久影響後世劇情與選項）</h4>
-        <div id="imprints-grid" class="imprints-grid"></div>
-        <h4 class="sub-heading" style="margin-top: 20px;">歷代輪迴紀錄</h4>
-        <div id="archive-list" class="archive-list"></div>
+        <div id="destinies-pane">
+          <p class="dim-text pane-intro">
+            預設一律以「無名凡人」白紙出發。當你於旅途後天覺醒特定命運或完成相關路線，便會永久收錄對應嘅「前世宿命」（每種宿命皆附加成與代價，供下一世轉生選用）。
+          </p>
+          <div id="destinies-grid" class="destinies-grid"></div>
+        </div>
+        <div id="imprints-pane" class="hidden">
+          <div id="imprints-grid" class="imprints-grid"></div>
+        </div>
+        <div id="history-pane" class="hidden">
+          <div id="archive-list" class="archive-list"></div>
+        </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261227c"></script>
+  <script type="module" src="./app.js?v=20261227d"></script>
 </body>
 </html>

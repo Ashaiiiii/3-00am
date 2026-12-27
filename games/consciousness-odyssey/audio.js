@@ -3,7 +3,7 @@
    支援選項點擊、嵌套分支展開、惡魔低鳴、永生和弦、稱號解鎖、死亡重音
    ========================================================================== */
 
-import { GAME_ID } from "./data-meta.js?v=20261227c";
+import { GAME_ID } from "./data-meta.js?v=20261227d";
 
 const LS_MUTE_KEY = `${GAME_ID}_audioMuted`;
 
@@ -214,6 +214,15 @@ class FantasyAudioEngine {
         this._tone(ctx, f, idx * 0.055, 0.52, "triangle", 0.038);
       });
     }
+  }
+
+  playDestinyUnlock() {
+    const ctx = this.unlock();
+    if (!ctx) return;
+    [329.63, 440, 523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+      this._tone(ctx, f, idx * 0.08, 0.65, "sine", 0.048);
+      this._tone(ctx, f * 1.5, idx * 0.08 + 0.03, 0.48, "triangle", 0.016);
+    });
   }
 }
 

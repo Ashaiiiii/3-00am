@@ -6,7 +6,7 @@
      - 已繪製油畫立繪無縫羽化融圖（crimson_demon, godslayer_hunters）；待補槽位零幾何剪影
    ========================================================================== */
 
-const V = "20261227c";
+const V = "20261227d";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -369,7 +369,11 @@ export const CARD_VISUALS = {
   C117: { scene: "astral_time_gate", location: "靜止時間街道" },
   C118: { scene: "astral_time_gate", location: "星界水晶議會" },
   C119: { scene: "astral_time_gate", location: "十世輪迴古井", entity: "mirror_self" },
-  C120: { scene: "astral_time_gate", location: "造物主素白書桌" }
+  C120: { scene: "astral_time_gate", location: "造物主素白書桌" },
+
+  // 隱藏彩蛋卡（C121–C122）
+  C121: { scene: "astral_time_gate", location: "意識深處・雙重命運裂隙", variant: "double_destiny", entity: "mirror_self" },
+  C122: { scene: "misty_star_crossroads", location: "荒原盡頭・無名石碑", variant: "monolith_glow", weatherOverride: "golden_leaves" }
 };
 
 export function resolveCardVisual(card, run, meta) {

@@ -114,6 +114,11 @@ export const POOL_C = [
     weight: 10,
     mutations: [
       {
+        when: { originIds: ["abyss_gambler"] },
+        badge: "前世宿命：深淵賭徒",
+        text: "地底硫磺燈下擺住一張黑曜石賭桌。你一推門，滿場戴住黃金面具嘅鬼客齊齊回頭，荷官惡魔吹咗聲口哨：「稀客呀！當年用半條命同我哋對賭贏住走嘅老賭徒，今日押壽元、押清醒度，抑或想揭發呢間賭坊？」"
+      },
+      {
         when: { allImprints: ["cheated_demon"] },
         badge: "賭桌黑名單",
         appendText: "荷官惡魔認出你之後即刻「啪」一聲換咗個防出千黑晶骰盒，皮笑肉不笑：「上次喺十字路口出千贏咗我哋兄弟，今日睇你仲有咩花招？」",
@@ -130,8 +135,8 @@ export const POOL_C = [
             stat: "consciousness",
             scale: 0.006,
             success: {
-              text: "連開三把大！莊家咬牙奉上古老時間線索同大量籌碼。",
-              effects: { consciousness: 10, power: 14, addTags: ["#時間裂隙"] }
+              text: "連開三把大！莊家咬牙奉上古老時間線索同大量籌碼，你亦喺心跳加速間覺醒咗賭徒直覺。",
+              effects: { consciousness: 10, power: 14, addTags: ["#時間裂隙", "#命運賭徒"] }
             },
             fail: {
               text: "一局輸光，腦海轟然震鳴，好在保住咗最後一絲清明。",
@@ -156,8 +161,8 @@ export const POOL_C = [
             stat: "power",
             scale: 0.004,
             success: {
-              text: "六六五！你贏返足足 20 年壽元上限加滿手金光！",
-              effects: { maxAgeDelta: 20, ageDelta: -10, power: 10 }
+              text: "六六五！你贏返足足 20 年壽元上限加滿手金光，從此敢同命運對賭！",
+              effects: { maxAgeDelta: 20, ageDelta: -10, power: 10, addTags: ["#命運賭徒"] }
             },
             fail: {
               text: "一二三通殺。荷官微笑抽走你嘅青春氣息。",

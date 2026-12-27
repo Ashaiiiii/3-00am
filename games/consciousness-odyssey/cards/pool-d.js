@@ -528,7 +528,7 @@ export const POOL_D = [
             text: "高強度能量融入關節與神經，力量猛升但亦多咗 古文明義體 隱憂。",
             effects: { power: 22, karma: -12, addTags: ["#機械義體"], queueCards: [{ cardId: "C101", delay: [3, 6], priority: 130 }] }
           }},
-          { id: "c57_tower", label: "通報白塔審判庭接管殘骸", tone: "neutral", outcome: {
+          { id: "c57_tower", label: "通報白塔審判庭接管殘骸", tone: "neutral", requires: { notFlag: "loneWolf" }, hiddenWhenLocked: true, outcome: {
             text: "審判庭滿意收走殘骸並解除你嘅部分監視。",
             effects: { threat: -14, karma: -4, removeTags: ["#白塔公敵"] }
           }}

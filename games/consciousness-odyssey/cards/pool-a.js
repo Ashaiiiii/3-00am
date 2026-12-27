@@ -11,12 +11,25 @@ export const POOL_A = [
     icon: "☄️",
     title: "墜落星輝的岔路",
     weight: 12,
+    mutations: [
+      {
+        when: { originIds: ["astral_phantom"] },
+        badge: "前世宿命：星界遺火",
+        text: "夜晚嘅荒原岔路無端端靜咗落嚟，一顆仲冒住幽藍煙霧嘅星石斜插喺泥地中央——佢表面嘅裂縫竟然同你胸口原本嗰簇星火同步跳動，似係喺度呼喚同源嘅異界殘影歸位。"
+      },
+      {
+        when: { originIds: ["forbidden_apprentice"] },
+        badge: "前世宿命：禁書學者",
+        nodeId: "n_arcana",
+        text: "禁書塔殘卷嘅星象符號即時喺你腦海浮現——你一眼就認出呢道解析陣圖，輕鬆讀出星石內裡古遠觀測者跌落凡間嘅信標座標。"
+      }
+    ],
     nodes: {
       start: {
         text: "夜晚嘅荒原岔路無端端靜咗落嚟，一顆仲冒住幽藍煙霧嘅星石斜插喺泥地中央。表面嘅細裂縫一呼一吸咁閃，好似有嘢喺入面搵緊你。",
         choices: [
           { id: "c1_touch", label: "伸手觸碰滾燙星石", tone: "astral", next: "n_touch" },
-          { id: "c1_arcana", label: "以秘術符紋隔空解析", tone: "arcane", next: "n_arcana" },
+          { id: "c1_arcana", label: "靜下心神，試著感應石面流動嘅古怪紋路", tone: "arcane", next: "n_arcana" },
           { id: "c1_pass", label: "唔好惹麻煩，繞路行", tone: "neutral", outcome: {
             text: "你兜咗個大圈避開隕石坑，身後隱約傳來一陣細碎星鳴。平安穩陣，但錯過咗場異界奇緣。",
             effects: { consciousness: 4, threat: -3 }
@@ -51,7 +64,7 @@ export const POOL_A = [
         ]
       },
       n_arcana: {
-        text: "你喺空中勾畫出解析陣圖，星石裡面嘅星界坐標緩緩浮現——原來佢係某個古遠觀測者跌落凡間嘅信標。",
+        text: "你凝神望住石面扭曲嘅光紋，腦海竟然本能咁勾勒出對應嘅星界脈絡——原本只係凡人嘅你，竟然喺呢一刻意外叩開咗秘術之門！原來呢顆星石係古遠觀測者跌落凡間嘅信標。",
         choices: [
           { id: "c1_a_copy", label: "記低星圖並抽走微弱感知波", tone: "arcane", outcome: {
             text: "你冇硬搶本源，只係完美抄低咗整條星界波長，連帶喚醒咗體內嘅 秘術直覺。",
@@ -136,6 +149,13 @@ export const POOL_A = [
     icon: "🎶",
     title: "營火旁的盲眼琴女",
     weight: 12,
+    mutations: [
+      {
+        when: { originIds: ["dream_weaver"] },
+        badge: "前世宿命：夢境織者",
+        text: "山道邊嘅營火微微跳動。雙眼蒙住白絲帶嘅盲眼琴女仲未等你行近，手指已經按停琴弦，微微仰頭一笑：「呢陣銀絲織夢嘅味道……你係嗰位喺睡夢夾縫入面行過千回嘅織夢人？難怪我摸唔到你條命線嘅邊界。」"
+      }
+    ],
     nodes: {
       start: {
         text: "細雨停咗之後，山道邊有堆孤零零嘅營火。一個雙眼蒙住白絲帶嘅琴女輕輕撥弦，你仲未行近佢就笑住開口：「你身上嘅味道好特別呀——唔似淨係活過一次嘅人。」",
@@ -447,9 +467,16 @@ export const POOL_A = [
     icon: "📖",
     title: "沉沒圖書館的禁書頁",
     weight: 10,
+    mutations: [
+      {
+        when: { originIds: ["forbidden_apprentice"] },
+        badge: "前世宿命：禁書學者",
+        text: "退潮嘅海岸石縫露出半座被海水浸住嘅圖書館。書架上飄住一張唔會濕嘅羊皮紙——你一眼就認出頁角嗰道禁書塔失傳嘅第七十七頁折痕，當年嚴令唔准翻開嘅殘篇竟然漂咗嚟呢度！"
+      }
+    ],
     nodes: {
       start: {
-        text: "退潮嘅海岸石縫露出半座被海水浸住嘅圖書館。書架上飄住一張唔會濕嘅羊皮紙，上面嘅文字好似有生命咁不停爬行。",
+        text: "退潮嘅海岸石縫露出半座被海水浸住嘅古圖書館。書架上飄住一張唔會濕嘅羊皮紙，上面嘅文字好似有生命咁不停爬行——奇怪嘅係，原本唔識古語嘅你，竟然覺得嗰啲字喺腦海低聲喚你。",
         choices: [
           { id: "c10_read", label: "強行翻譯呢段古語", tone: "arcane", next: "n_read" },
           { id: "c10_sell", label: "小心捲好，拎去高價出售", tone: "gold", outcome: {
@@ -637,9 +664,16 @@ export const POOL_A = [
     icon: "🪕",
     title: "流浪詩人的預言之歌",
     weight: 10,
+    mutations: [
+      {
+        when: { originIds: ["wasteland_wanderer"] },
+        badge: "前世宿命：荒原孤狼",
+        text: "市集石階上個醉醺醺嘅流浪詩人，一望見你沾滿風沙嘅舊披風就停低撥弦，笑住開口：「荒原上嗰匹唔肯入欄嘅孤狼，終於行到呢度喇？我幫你寫咗首預言歌，聽唔聽？」"
+      }
+    ],
     nodes: {
       start: {
-        text: "市集石階上個醉醺醺嘅流浪詩人，竟然喺度唱緊你嘅生平！而且唱到最後一句仲預告咗你今世將會點樣收場。",
+        text: "市集石階上個醉醺醺嘅流浪詩人，竟然喺度彈唱一首關於「無名凡人踏入亂世」嘅歌！唱到最後一句，佢忽然指向你，預告咗你今世將會點樣收場。",
         choices: [
           { id: "c15_pay", label: "掉袋銀幣，叫佢唱埋完整死法", tone: "neutral", next: "n_pay" },
           { id: "c15_rewrite", label: "奪過羽毛筆，喺空白處寫下自己嗰句", tone: "astral", outcome: {

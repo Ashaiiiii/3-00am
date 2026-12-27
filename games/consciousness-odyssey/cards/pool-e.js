@@ -11,6 +11,18 @@ export const POOL_E = [
     icon: "⛪",
     title: "白塔審判庭的傳喚",
     weight: 11,
+    mutations: [
+      {
+        when: { originIds: ["abyss_gambler"] },
+        badge: "深淵氣味・審判敵視",
+        appendText: "領隊聖騎士一聞到你身上濃烈嘅深淵賭坊硫磺味，面色瞬間陰沉，手已經按喺劍柄上：「深淵賭徒！審判庭正愁搵你唔到！」"
+      },
+      {
+        when: { requireFlag: "loneWolf" },
+        badge: "荒原孤狼",
+        removeChoiceIds: ["c61_authority"]
+      }
+    ],
     nodes: {
       start: {
         text: "十二名白甲聖騎士將客棧前後門鎖到密不透風，領隊宣讀羊皮傳票：「你身上散發出唔合常理嘅時間與異界氣息，即刻跟我們上白塔接受審查！」",
@@ -261,7 +273,7 @@ export const POOL_E = [
       start: {
         text: "金色長廊盡頭，年邁嘅教皇揮退左右侍衛，眼神異常清醒咁望住你：「世人信神，其實只係需要有人幫佢哋頂住黑夜。你肯受封聖徒、借禁書庫，定想拆穿我哋？」",
         choices: [
-          { id: "c67_saint", label: "接受秘密授勳為「無名聖徒」", tone: "gold", outcome: {
+          { id: "c67_saint", label: "接受秘密授勳為「無名聖徒」", tone: "gold", requires: { notFlag: "loneWolf" }, hiddenWhenLocked: true, outcome: {
             text: "白塔監視瞬間撤除，業力同威望同步上升。",
             effects: { karma: 18, threat: -22, power: 10, removeTags: ["#白塔公敵"] }
           }},
@@ -299,7 +311,7 @@ export const POOL_E = [
       start: {
         text: "號角吹徹雲霄，教會向東境異族發動遠征。徵兵官見你身手不凡即刻遞上銀盾：「立功封爵、向異族通風報信，定留喺後方發戰爭財？」",
         choices: [
-          { id: "c68_join", label: "披甲加入遠征軍立下戰功", tone: "gold", next: "n_join" },
+          { id: "c68_join", label: "披甲加入遠征軍立下戰功", tone: "gold", requires: { notFlag: "loneWolf" }, hiddenWhenLocked: true, next: "n_join" },
           { id: "c68_warn", label: "暗中向東境異族通風報信免卻屠殺", tone: "good", outcome: {
             text: "異族提前撤入山谷避過伏擊，族長贈予你古老祝福同延壽草藥。",
             effects: { karma: 22, maxAgeDelta: 10, threat: 10 }
@@ -333,6 +345,13 @@ export const POOL_E = [
     icon: "⚖️",
     title: "盲眼審判官的天平",
     weight: 9,
+    mutations: [
+      {
+        when: { originIds: ["abyss_gambler"] },
+        badge: "深淵氣味・審判敵視",
+        appendText: "盲眼審判官嗅到你指尖殘留嘅深淵骨骰氣息，天平未擺上去已經劇烈傾斜：「帶著深淵濁氣嘅賭徒，你嘅清白唔止值三句說話！」"
+      }
+    ],
     nodes: {
       start: {
         text: "高坐鐵椅上嘅盲眼審判官敲響銅尺：「唔好講廢話，呢座心靈天平只量真偽。你要老實接受測謊清通緝、強行干擾佢，定係直接斬斷佢？」",

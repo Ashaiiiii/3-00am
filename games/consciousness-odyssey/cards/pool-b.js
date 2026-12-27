@@ -13,6 +13,11 @@ export const POOL_B = [
     weight: 12,
     mutations: [
       {
+        when: { originIds: ["exiled_throne"] },
+        badge: "前世宿命：流亡王座",
+        text: "老國王駕崩未足三日，成座王城已經陷入暗湧。宮廷近衛隊長竟然一眼認出你眉宇間嘅舊王族血印，單膝跪喺門外低聲道：「殿下，流亡咁多年，終於等到你返嚟。貴族私下準備擁立你，同時地牢亦有人想趁亂推翻舊王朝。」"
+      },
+      {
         when: { allImprints: ["golden_king"] },
         badge: "前世賢王印記",
         title: "石像下的王室密室",
@@ -27,9 +32,9 @@ export const POOL_B = [
     ],
     nodes: {
       start: {
-        text: "老國王駕崩未足三日，成座王城已經陷入暗湧。貴族私下派信使嚟敲你門，同時地牢亦有人想趁亂推翻成個舊王朝。",
+        text: "老國王駕崩未足三日，成座王城陷入暗湧。你誤闖入半坍嘅舊王室祭壇，伸手扶起跌落塵埃嘅染血王冠一刻，舊王朝殘留嘅王權血脈竟與你嘅意識劇烈共鳴覺醒！驚愕嘅貴族紛紛望向金芒欲擁你上位，同時地牢亦有人想趁亂推翻舊王朝。",
         choices: [
-          { id: "c16_accept", label: "接受擁立，坐上搖搖欲墜嘅王座", tone: "gold", next: "n_throne" },
+          { id: "c16_accept", label: "順應胸口共鳴，接過王冠坐上搖搖欲墜嘅王座", tone: "gold", next: "n_throne" },
           { id: "c16_steal", label: "唔要王位，趁亂潛入寶庫撈好處", tone: "arcane", next: "n_vault" },
           { id: "c16_council", label: "轉身支持平民建立共和議會", tone: "good", outcome: {
             text: "你親自撕碎繼承書交予平民領袖，貴族氣到跳腳但全城百姓為你開路。王權線收起，善業大升。",
@@ -577,6 +582,13 @@ export const POOL_B = [
     icon: "🎭",
     title: "假國王與真血脈",
     weight: 9,
+    mutations: [
+      {
+        when: { originIds: ["exiled_throne"] },
+        badge: "前世宿命：流亡王座",
+        text: "你喺偏僻酒館撞見一個著住假王袍吹水呃飲呃食嘅青年，佢竟然同你生得九成九相似。門口老內侍一眼認出你手腕上嘅真正王族胎記，驚到差啲跌爛酒壺——仲引咗幾個殺手喺暗處偷望。"
+      }
+    ],
     nodes: {
       start: {
         text: "你喺偏僻酒館撞見一個同自己生得九成九相似嘅青年，佢正著住假王袍吹水呃飲呃食——仲要引咗幾個殺手喺門口偷望。",
@@ -630,8 +642,8 @@ export const POOL_B = [
             scale: 0.007,
             bonuses: [{ when: { anyTags: ["#命運賭徒", "#預知之眼"] }, add: 0.25 }],
             success: {
-              text: "骰盅掀開一刻海盜王拍爛張枱！佢豪爽交出旗艦鑰匙同 黑帆盟約，從此迷霧海域任你橫行。",
-              effects: { power: 14, consciousness: 6, addTags: ["#海盜盟約"] }
+              text: "骰盅掀開一刻海盜王拍爛張枱！佢豪爽交出旗艦鑰匙同 黑帆盟約，從此迷霧海域任你橫行，你亦覺醒咗賭桌膽色。",
+              effects: { power: 14, consciousness: 6, addTags: ["#海盜盟約", "#命運賭徒"] }
             },
             fail: {
               text: "輸咗一局被罰幫佢搬咗半日貨，不過酒肉管夠仲認識咗班鬼才水手。",
