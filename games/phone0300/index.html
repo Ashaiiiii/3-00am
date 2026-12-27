@@ -779,6 +779,13 @@
             </article>
 
             <div class="ending-report-wrap">
+              <div id="ending-observer-card" class="ending-observer-card hidden" role="note" aria-label="無名觀察者短評">
+                <div class="ending-observer-head">
+                  <span class="ending-observer-dot"></span>
+                  <span>無名觀察者・殘留短評</span>
+                </div>
+                <p id="ending-observer-text" class="ending-observer-text"></p>
+              </div>
               <button type="button" id="btn-toggle-ending-report" class="btn btn-ghost btn-full">
                 展開【時間線解密報告】（含本局真相）
               </button>
@@ -1086,6 +1093,14 @@
             <line x1="1" y1="1" x2="23" y2="23"></line>
           </svg>
           <span class="console-btn-label" id="label-revelation-state">裏視角：關</span>
+        </button>
+
+        <button type="button" id="btn-toggle-fast-pace" class="console-btn hidden" title="加快二周目以上日常打字節奏（遇到新異變劇情自動恢復原速）" aria-pressed="false">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 19 22 12 13 5 13 19"></polygon>
+            <polygon points="2 19 11 12 2 5 2 19"></polygon>
+          </svg>
+          <span class="console-btn-label" id="label-fast-pace">節奏：正常</span>
         </button>
 
         <button type="button" id="btn-open-archive" class="console-btn" title="檢視跨周目 1209 檔案庫與聯絡人圖鑑">

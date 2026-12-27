@@ -100,6 +100,7 @@
         lockB: Boolean(src.unlockedStoryLocks && src.unlockedStoryLocks.lockB)
       },
       revelationMode: Boolean(src.revelationMode),
+      fastDailyPace: Boolean(src.fastDailyPace),
       discoveredSins: (src.discoveredSins && typeof src.discoveredSins === "object") ? src.discoveredSins : {},
       flowchartNodes: (src.flowchartNodes && typeof src.flowchartNodes === "object") ? src.flowchartNodes : {},
       flowchartSnapshots: Array.isArray(src.flowchartSnapshots) ? src.flowchartSnapshots.slice(-20) : [],
@@ -109,6 +110,19 @@
     if (meta.originRouteCompleted) meta.originRouteReady = false;
     refreshOriginUnlockFlag(meta);
     return meta;
+  }
+
+  function getLoopTier(meta) {
+    const m = meta || metaState || {};
+    const base = (DATA.meta && DATA.meta.baseAttemptCount) || 19;
+    const attemptDelta = Math.max(0, (typeof m.attemptCount === "number" ? m.attemptCount : base) - base);
+    const completedLen = Array.isArray(m.completedEndings) ? m.completedEndings.filter(isOfficialEndingId).length : 0;
+    const unlockedLen = Array.isArray(m.unlockedEndings) ? m.unlockedEndings.length : 0;
+    const progress = Math.max(attemptDelta, completedLen, unlockedLen);
+    if (progress >= 3) return 4;
+    if (progress === 2) return 3;
+    if (progress === 1) return 2;
+    return 1;
   }
 
   function loadMeta() {
@@ -1555,8 +1569,12 @@
         arcObeyedDirective: null,
         temporalCodeAdvantage: false,
         temporalFullCodeUsed: false,
-        slCaughtSent: false
+        slCaughtSent: false,
+        ngIcebreakerUsed: false,
+        ngPastLifeProbeUsed: false,
+        day2NgProbeUsed: false
       },
+      loopTier: getLoopTier(metaState),
       npcs: npcStates,
       usedEvents: [],
       usedSubplots: [],
@@ -1830,6 +1848,10 @@
     if (typeof state.flags.temporalCodeAdvantage !== "boolean") state.flags.temporalCodeAdvantage = false;
     if (typeof state.flags.temporalFullCodeUsed !== "boolean") state.flags.temporalFullCodeUsed = false;
     if (typeof state.flags.slCaughtSent !== "boolean") state.flags.slCaughtSent = false;
+    if (typeof state.flags.ngIcebreakerUsed !== "boolean") state.flags.ngIcebreakerUsed = false;
+    if (typeof state.flags.ngPastLifeProbeUsed !== "boolean") state.flags.ngPastLifeProbeUsed = false;
+    if (typeof state.flags.day2NgProbeUsed !== "boolean") state.flags.day2NgProbeUsed = false;
+    if (typeof state.loopTier !== "number") state.loopTier = getLoopTier(metaState);
     if (!Array.isArray(state.usedSubplots)) state.usedSubplots = [];
     if (!Array.isArray(state.cinemaShownLog)) state.cinemaShownLog = [];
     if (Array.isArray(state.photos)) {
@@ -1865,6 +1887,9 @@
     if (!gameState || typeof delta !== "number" || Number.isNaN(delta)) return;
     gameState.anomalyLevel = clamp((gameState.anomalyLevel || 0) + delta, 0, 100);
     syncAnomalyPeak(gameState);
+    if (gameState.anomalyLevel >= 65) {
+      maybeSilentTamperNote();
+    }
   }
 
   function recordNpcEngagement(npcId, field) {
@@ -2589,7 +2614,9 @@
       read: msg.read !== undefined ? msg.read : true,
       recalled: Boolean(msg.recalled),
       altered: Boolean(msg.altered),
-      photoId: msg.photoId || null
+      photoId: msg.photoId || null,
+      ngPlusHighlight: Boolean(msg.ngPlusHighlight),
+      ngBadge: msg.ngBadge || ""
     });
     if (!skipUnread && msg.sender === "incoming" && currentChatId !== chatId) {
       chat.unread = (chat.unread || 0) + 1;
@@ -3026,10 +3053,20 @@
           }
           row.appendChild(spHead);
         }
-        const bubbleCls = "msg-bubble" + (m.recalled ? " msg-recalled" : "") + (m.altered ? " msg-altered" : "") + (m.flashSecret ? " flash-secret" : "") + (m.retracted ? " retracted-msg" : "");
+        const bubbleCls = "msg-bubble" + (m.recalled ? " msg-recalled" : "") + (m.altered ? " msg-altered" : "") + (m.flashSecret ? " flash-secret" : "") + (m.retracted ? " retracted-msg" : "") + (m.ngPlusHighlight ? " ng-plus-highlight" : "");
         const bubbleEl = document.createElement("div");
         bubbleEl.className = bubbleCls;
-        bubbleEl.textContent = m.text;
+        if (m.ngPlusHighlight && m.ngBadge) {
+          const badgeEl = document.createElement("span");
+          badgeEl.className = "msg-ng-badge";
+          badgeEl.textContent = m.ngBadge;
+          bubbleEl.appendChild(badgeEl);
+          const txtEl = document.createElement("div");
+          txtEl.textContent = m.text;
+          bubbleEl.appendChild(txtEl);
+        } else {
+          bubbleEl.textContent = m.text;
+        }
         row.appendChild(bubbleEl);
         if (m.revelationShadow) {
           const revEl = document.createElement("div");
@@ -3196,6 +3233,7 @@
         if (
           !opt.isFormal &&
           !opt.noHijack &&
+          !opt.ngPlusHighlight &&
           opt.kind !== "day6_confess" &&
           opt.kind !== "dr_gu_grounding" &&
           opt.kind !== "dr_gu_grounding_decline" &&
@@ -3252,10 +3290,12 @@
         return;
       }
 
-      btn.className = "reply-btn" + (opt.isFormal ? " reply-formal" : "") + (opt.kind === "dr_gu_grounding" ? " reply-grounding" : "");
-      const tagHtml = opt.isFormal
-        ? `<span class="reply-tag">正式提問</span>`
-        : (opt.kind === "dr_gu_grounding" ? `<span class="reply-tag reply-tag-grounding">安神休整</span>` : "");
+      btn.className = "reply-btn" + (opt.isFormal ? " reply-formal" : "") + (opt.kind === "dr_gu_grounding" ? " reply-grounding" : "") + (opt.ngPlusHighlight ? " ng-plus-highlight" : "");
+      const tagHtml = opt.ngPlusHighlight
+        ? `<span class="reply-tag reply-tag-ng">${opt.ngBadge || "異變"}</span>`
+        : (opt.isFormal
+          ? `<span class="reply-tag">正式提問</span>`
+          : (opt.kind === "dr_gu_grounding" ? `<span class="reply-tag reply-tag-grounding">安神休整</span>` : ""));
       btn.innerHTML = `<span>${fmt(opt.label)}</span>` + tagHtml;
       btn.addEventListener("click", () => handleChatOptionClick(chatId, opt));
       box.appendChild(btn);
@@ -3263,7 +3303,7 @@
     scrollChatToBottom();
   }
 
-  function sendDelayedIncoming(chatId, text, { suspense = false, glitch = false, senderType = "incoming", explicitTime = null } = {}, callback) {
+  function sendDelayedIncoming(chatId, text, { suspense = false, glitch = false, senderType = "incoming", explicitTime = null, ngPlusHighlight = false, ngBadge = "" } = {}, callback) {
     runSerialChatTask(chatId, (done) => {
       if (!gameState || !gameState.chats[chatId]) {
         done();
@@ -3285,7 +3325,7 @@
         }
         const nextTime = explicitTime || addMinutes(gameState.currentTime, 1);
         syncGameClock(nextTime);
-        pushMessage(chatId, { sender: senderType, text: fmt(text), time: gameState.currentTime });
+        pushMessage(chatId, { sender: senderType, text: fmt(text), time: gameState.currentTime, ngPlusHighlight: Boolean(ngPlusHighlight), ngBadge: ngBadge || "" });
         if (glitch) triggerGlitchBurst(false);
         else if (chatId === "unknown" || chatId === "collapse_room") SoundEngine.playMsgUnknown();
         else SoundEngine.playMsgNormal();
@@ -3298,8 +3338,11 @@
         done();
       };
 
+      // 自動煞車：開啟加快節奏時僅加速日常對話，遇到 NG+ 新異變段落（ngPlusHighlight）自動恢復原速
+      const isFast = Boolean(metaState && metaState.fastDailyPace && !ngPlusHighlight);
+
       if (currentChatId !== chatId) {
-        scheduleRunTimer(finish, 450);
+        scheduleRunTimer(finish, isFast ? 220 : 450);
         return;
       }
 
@@ -3310,11 +3353,11 @@
           scheduleRunTimer(() => {
             rt.typingVisible = true;
             syncTypingIndicatorForCurrentChat();
-            scheduleRunTimer(finish, 850);
-          }, 1050);
-        }, 2100);
+            scheduleRunTimer(finish, isFast ? 260 : 850);
+          }, isFast ? 220 : 1050);
+        }, isFast ? 420 : 2100);
       } else {
-        scheduleRunTimer(finish, 900);
+        scheduleRunTimer(finish, isFast ? 260 : 900);
       }
     });
   }
@@ -3404,6 +3447,12 @@
 
   function handleChatOptionClick(chatId, opt) {
     clearAllPhaseTimers({ keepRitual: true });
+    if (activeGhostDraftTimers.length > 0) {
+      activeGhostDraftTimers.forEach((t) => cancelRunTimer(t));
+      activeGhostDraftTimers = [];
+      const iph = $("chat-input-placeholder");
+      if (iph) iph.classList.remove("ghost-draft-active");
+    }
     SoundEngine.playTypingTick();
     const chat = gameState.chats[chatId];
 
@@ -3633,6 +3682,129 @@
       sendDelayedIncoming(chatId, opt.contactReply, { suspense: false }, () => {
         chat.pendingOptions = prevOptions.filter((o) => o.isFormal);
         renderChatOptions(chatId);
+      });
+      return;
+    }
+
+    if (opt.kind === "ng_day1_icebreaker") {
+      gameState.dailyQuestionLeft = 0;
+      gameState.flags.ngIcebreakerUsed = true;
+      const iceCfg = DATA.ngPlusSystem && DATA.ngPlusSystem.day1Icebreaker;
+      const idNow = gameState.truth.contactIdentity;
+      const reply = (iceCfg && iceCfg.responsesByIdentity && iceCfg.responsesByIdentity[idNow]) || "「……你怎麼會一開口就問到這一步？」";
+      const qBar = $("chat-question-bar");
+      if (qBar) {
+        qBar.classList.add("quota-used");
+        $("question-quota-count").textContent = "0 / 1";
+      }
+      if (iceCfg) addClue("clue_ng_icebreaker", iceCfg.clueTitle, iceCfg.clueText);
+      sendDelayedIncoming(chatId, reply, { suspense: true, glitch: true, ngPlusHighlight: true, ngBadge: "脫稿反應" }, () => {
+        const d1 = DATA.days[1].night0300;
+        sendDelayedIncoming(chatId, d1.farewellTemplate, { suspense: false }, () => {
+          pushMessage("unknown", { sender: "system", text: d1.disconnectNotice });
+          const predObj = DATA.predictions[gameState.truth.testPrediction];
+          gameState.predictionsLog.push({
+            id: predObj.id,
+            title: predObj.title,
+            text: fmt(predObj.day1Text),
+            status: "pending",
+            detail: "待明天（Day 2）查證新聞與好友動態。"
+          });
+          gameState.unreadBadges.notes += 1;
+          gameState.canAdvance = true;
+          gameState.advanceLabel = "03:00 訊號已斷開，可檢查相簿與備忘錄後進入白天";
+          gameState.objectiveText = "你用輪迴直覺逼出了對方的脫稿反應。檢查完相簿與備忘錄後即可迎接 Day 1 白天。";
+          if (currentChatId === "unknown") renderChatMessages("unknown");
+          renderHome();
+          saveGame();
+        });
+      });
+      return;
+    }
+
+    if (opt.kind === "ng_pastlife_probe") {
+      gameState.flags.ngPastLifeProbeUsed = true;
+      chat.pendingOptions = prevOptions.filter((o) => o.kind !== "ng_pastlife_probe");
+      applyEffects(opt.effects);
+      if (opt.clueId && opt.clueTitle && opt.clueText) {
+        addClue(opt.clueId, opt.clueTitle, opt.clueText);
+      }
+      sendDelayedIncoming(chatId, opt.npcReply, { suspense: true, ngPlusHighlight: true, ngBadge: "前世先手" }, () => {
+        if (gameState.day === 1 && gameState.phase === "day") {
+          gameState.canAdvance = true;
+          gameState.advanceLabel = "已完成今日日常互動，可推進至 Day 2";
+          renderHome();
+        }
+        renderChatOptions(chatId);
+        advanceChatOptionQueue(chatId);
+        saveGame();
+      });
+      return;
+    }
+
+    if (opt.kind === "ng_day2_surprise_probe") {
+      gameState.flags.day2NgProbeUsed = true;
+      // 一次性突擊試探窗口：選定一名目標後立即清除其他角色尚未點擊的突擊試探選項
+      ALL_NPC_IDS.forEach((nid) => {
+        const c = gameState.chats[nid];
+        if (!c) return;
+        c.pendingOptions = (c.pendingOptions || []).filter((o) => o.kind !== "ng_day2_surprise_probe");
+        if (Array.isArray(c.sceneQueue)) {
+          c.sceneQueue.forEach((sc) => {
+            if (Array.isArray(sc.options)) {
+              sc.options = sc.options.filter((o) => o.kind !== "ng_day2_surprise_probe");
+            }
+          });
+        }
+      });
+      applyEffects(opt.effects);
+      if (opt.clueId && opt.clueTitle && opt.clueText) {
+        addClue(opt.clueId, opt.clueTitle, opt.clueText);
+      }
+      sendDelayedIncoming(chatId, opt.npcReply, { suspense: true, ngPlusHighlight: true, ngBadge: "執棋試探" }, () => {
+        if (opt.rashomonCounter && opt.rashomonCounter.npcId && opt.rashomonCounter.text) {
+          enqueueChatScene(opt.rashomonCounter.npcId, {
+            messages: [{
+              sender: "incoming",
+              text: fmt(opt.rashomonCounter.text),
+              time: addMinutes(gameState.currentTime, 2),
+              ngPlusHighlight: true,
+              ngBadge: "羅生門互咬"
+            }],
+            options: [],
+            priority: "high"
+          });
+        }
+        const probesCfg = DATA.ngPlusSystem && DATA.ngPlusSystem.tier3Day2Probes;
+        if (probesCfg) {
+          const isFs = gameState.truth.contactIdentity === "future_self";
+          enqueueChatScene("unknown", {
+            messages: [{
+              sender: isFs ? "incoming" : "system",
+              text: fmt(isFs ? probesCfg.mirrorCalloutFutureSelf : probesCfg.mirrorCalloutObserver),
+              time: addMinutes(gameState.currentTime, 3),
+              ngPlusHighlight: true,
+              ngBadge: "鏡像回聲"
+            }],
+            options: [],
+            priority: "normal"
+          });
+        }
+        if (gameState.day === 2 && gameState.phase === "day") {
+          const arcD2Id = gameState.truth && gameState.truth.storyArc;
+          if (getArcBurstDay(arcD2Id) === 2 && !gameState.flags.day3ChoiceMade) {
+            gameState.canAdvance = false;
+            gameState.objectiveText = "許嘉言傳來了走廊深夜包裹急件，請先查看並決定處置方式。";
+          } else {
+            gameState.canAdvance = true;
+            gameState.advanceLabel = "預言查證與日常已處理，可進入 Day 2 深夜 02:59";
+          }
+          renderHome();
+        }
+        chat.pendingOptions = prevOptions.filter((o) => o.kind !== "ng_day2_surprise_probe");
+        renderChatOptions(chatId);
+        advanceChatOptionQueue(chatId);
+        saveGame();
       });
       return;
     }
@@ -6091,23 +6263,40 @@
     gameState.dailyQuestionLeft = 1;
     gameState.canAdvance = false;
     syncGameClock("03:00", { force: true });
+    const tier = gameState.loopTier || getLoopTier(metaState);
+    gameState.loopTier = tier;
     const d1Msgs = [];
+    const d1 = DATA.days[1].night0300;
+    const lockNotifs = d1.lockNotifications.slice();
+
+    // Tier 4（四周目起）：02:59 本機 1 秒未接來電
+    if (tier >= 4) {
+      lockNotifs.unshift({
+        app: "通話",
+        sender: "本機號碼（未接來電）",
+        text: "02:59 來電響鈴 1 秒後自動掛斷",
+        anomaly: true
+      });
+      const missedLine = "[未接來電紀錄] 02:59 來自：本機號碼（響鈴 1 秒）— 語音信箱殘留一聲極輕的呼吸。";
+      gameState.terminalLogs.push(missedLine);
+      d1Msgs.push({ sender: "system", text: missedLine, time: "02:59", ngPlusHighlight: true, ngBadge: "02:59 未接" });
+    }
+
     // 跨周目既視感：若 attemptCount >= 2 且有上一局結局紀錄，在開局 03:00 啟動日誌閃現殘留記錄
     if (metaState.attemptCount >= 2 && (metaState.lastEndingId || (metaState.unlockedEndings && metaState.unlockedEndings.length > 0))) {
       const djMap = DATA.metaDejaVuLogs || {};
       const djLine = fmt(djMap[metaState.lastEndingId] || djMap.default || "[殘留日誌] 偵測到上一輪 1209 殘影。");
       gameState.terminalLogs.push(djLine);
-      d1Msgs.push({ sender: "system", text: djLine, time: "03:00" });
+      d1Msgs.push({ sender: "system", text: djLine, time: "03:00", ngPlusHighlight: tier >= 2, ngBadge: tier >= 2 ? "殘留日誌" : "" });
     }
 
-    const d1 = DATA.days[1].night0300;
     const crisis = DATA.crises[gameState.truth.day7Crisis];
 
     d1.openingMessages.forEach((m) => d1Msgs.push({ id: m.id, sender: "incoming", text: fmt(m.text), time: "03:00" }));
 
     if (metaState.attemptCount > DATA.meta.baseAttemptCount) {
       const grudge = DATA.meta.lastEndingGrudgeLines[metaState.lastEnding] || DATA.meta.lastEndingGrudgeLines.defaultLoop;
-      d1Msgs.push({ id: "d1_grudge", sender: "incoming", text: fmt(grudge), time: "03:00" });
+      d1Msgs.push({ id: "d1_grudge", sender: "incoming", text: fmt(grudge), time: "03:00", ngPlusHighlight: true, ngBadge: `第 ${metaState.attemptCount} 輪` });
     }
 
     d1Msgs.push({
@@ -6133,17 +6322,32 @@
       gameState.unreadBadges.gallery += 1;
     }
 
+    const d1Opts = [];
+    if (tier >= 2 && DATA.ngPlusSystem && DATA.ngPlusSystem.day1Icebreaker) {
+      const ice = DATA.ngPlusSystem.day1Icebreaker;
+      d1Opts.push({
+        id: "ng_d1_icebreaker",
+        label: ice.label,
+        playerText: ice.playerText,
+        kind: "ng_day1_icebreaker",
+        isFormal: true,
+        ngPlusHighlight: true,
+        ngBadge: "輪迴直覺"
+      });
+    }
+    d1Opts.push(
+      ...d1.normalReplies.map((r) => ({ id: r.id, label: r.playerText, playerText: r.playerText, contactReply: r.contactReply, effects: r.effects, kind: "day_normal_reply", isFormal: false })),
+      ...d1.formalQuestions.map((q) => ({ id: q.id, label: q.label, answers: q.answers, effects: q.effects, kind: "formal_question", isFormal: true }))
+    );
+
     enqueueChatScene("unknown", {
       messages: d1Msgs,
-      options: [
-        ...d1.normalReplies.map((r) => ({ id: r.id, label: r.playerText, playerText: r.playerText, contactReply: r.contactReply, effects: r.effects, kind: "day_normal_reply", isFormal: false })),
-        ...d1.formalQuestions.map((q) => ({ id: q.id, label: q.label, answers: q.answers, effects: q.effects, kind: "formal_question", isFormal: true }))
-      ],
+      options: d1Opts,
       priority: "high"
     });
 
     saveGame();
-    startLockScreenSequence(d1.lockNotifications, "home");
+    startLockScreenSequence(lockNotifs, "home");
   }
 
   function startDay1Daytime() {
@@ -6153,6 +6357,8 @@
     syncGameClock("08:30", { force: true });
     try { sessionStorage.removeItem(SS_ACTIVE_0300_KEY); } catch (_) {}
 
+    const tier = gameState.loopTier || getLoopTier(metaState);
+    const ngSys = DATA.ngPlusSystem || {};
     const dt = DATA.days[1].daytime;
     gameState.objectiveText = dt.objective;
 
@@ -6174,7 +6380,43 @@
     } else {
       day1CoreSet.push("xu_jiayan");
     }
+
+    // Tier 2+：依上一局結局決定專屬「前世記憶先手動作」，確保目標 NPC 在 Day 1 登場
+    let pastLifeOpener = null;
+    if (tier >= 2 && ngSys.pastLifeOpeners) {
+      const lastEid = metaState.lastEndingId || metaState.lastEnding || "";
+      let key = "default";
+      if (lastEid === "ending_4_imposter") key = "ending_4_imposter";
+      else if (lastEid === "ending_scapegoat") key = "ending_scapegoat";
+      else if (lastEid === "ending_silenced_ally") key = "ending_silenced_ally";
+      else if (String(lastEid).startsWith("isolated_") || lastEid === "ending_7_bitter" || lastEid === "ending_6_next0300") key = "isolated_fallback";
+      pastLifeOpener = ngSys.pastLifeOpeners[key] || ngSys.pastLifeOpeners.default;
+      if (pastLifeOpener && pastLifeOpener.targetNpc && !day1CoreSet.includes(pastLifeOpener.targetNpc)) {
+        day1CoreSet.push(pastLifeOpener.targetNpc);
+      }
+    }
     gameState.flags.day1ActiveNpcs = day1CoreSet;
+
+    // Tier 3+：提前浮現 2023/12/09 舊事故殘片
+    if (tier >= 3 && ngSys.tier3EarlyFragment) {
+      const frag = ngSys.tier3EarlyFragment;
+      addClue(frag.clueId, frag.clueTitle, frag.clueText);
+      gameState.newsItems.unshift({
+        id: "news_ng_tier3_1209",
+        source: "歷史新聞緩存",
+        time: "Day 1 08:31",
+        headline: frag.newsHeadline,
+        summary: frag.newsSummary,
+        anomaly: true
+      });
+    }
+
+    // Tier 4：挑選 1 位 NPC 閃現跨周目既視感疑問
+    let dejaVuNpcId = null;
+    if (tier >= 4 && ngSys.tier4NpcDejaVu) {
+      const pool = day1CoreSet.filter((id) => !pastLifeOpener || id !== pastLifeOpener.targetNpc);
+      dejaVuNpcId = pool.length ? pickRandom(pool) : day1CoreSet[0];
+    }
 
     // 阿念順手傳來泛黃童年合照（先解鎖照片物件，再併入她當日原子場景封包）
     const childhoodPhoto = unlockExtraPhoto("childhood_photo");
@@ -6182,7 +6424,9 @@
     day1CoreSet.forEach((npcId) => {
       const selIdx = gameState.truth.npcDailySelection[npcId].day1 || 0;
       const poolItem = DATA.npcDailyPools[npcId].day1[selIdx];
-      const msgs = poolItem.messages.map((txt) => ({ sender: "incoming", text: fmt(txt), time: morningTimes[npcId] }));
+      // Tier 4：自動精簡提速重複寒暄
+      const rawMsgs = (tier >= 4 && poolItem.messages.length > 1) ? poolItem.messages.slice(0, 1) : poolItem.messages;
+      const msgs = rawMsgs.map((txt) => ({ sender: "incoming", text: fmt(txt), time: morningTimes[npcId] }));
       // 若本局 storyArc 的 Day 1 伏筆屬於此 NPC，順手接在日常對話後
       if (arc.day1Hook && arc.day1Hook.npcId === npcId) {
         msgs.push({ sender: "incoming", text: fmt(arc.day1Hook.inviteMessage), time: addMinutes(morningTimes[npcId], 1) });
@@ -6195,11 +6439,36 @@
           time: "08:49"
         });
       }
+      if (dejaVuNpcId === npcId && ngSys.tier4NpcDejaVu[npcId]) {
+        msgs.push({
+          sender: "incoming",
+          text: fmt(ngSys.tier4NpcDejaVu[npcId]),
+          time: addMinutes(morningTimes[npcId], 2),
+          ngPlusHighlight: true,
+          ngBadge: "既視感"
+        });
+      }
+      const opts = poolItem.replies.map((r) => ({
+        id: r.id, label: r.text, playerText: r.text, npcReply: r.npcReply, effects: r.effects, kind: "npc_daily"
+      }));
+      if (pastLifeOpener && pastLifeOpener.targetNpc === npcId && !gameState.flags.ngPastLifeProbeUsed) {
+        opts.unshift({
+          id: `ng_pastlife_${npcId}`,
+          label: pastLifeOpener.label,
+          playerText: pastLifeOpener.playerText,
+          npcReply: pastLifeOpener.npcReply,
+          clueId: pastLifeOpener.clueId,
+          clueTitle: pastLifeOpener.clueTitle,
+          clueText: pastLifeOpener.clueText,
+          effects: pastLifeOpener.effects,
+          kind: "ng_pastlife_probe",
+          ngPlusHighlight: true,
+          ngBadge: "前世先手"
+        });
+      }
       enqueueChatScene(npcId, {
         messages: msgs,
-        options: poolItem.replies.map((r) => ({
-          id: r.id, label: r.text, playerText: r.text, npcReply: r.npcReply, effects: r.effects, kind: "npc_daily"
-        })),
+        options: opts,
         priority: "high"
       });
     });
@@ -6215,7 +6484,18 @@
     gameState.unreadBadges.feed += 1;
 
     showScreen("screen-home");
-    showToast("早安", "天亮了，聯絡人們陸續傳來了日常訊息。", false);
+    if (tier >= 2 && ngSys.day1MorningMonologues) {
+      const mKey = tier >= 4 ? "tier4" : (tier === 3 ? "tier3" : "tier2");
+      const mono = fmt(ngSys.day1MorningMonologues[mKey] || ngSys.day1MorningMonologues.tier2);
+      gameState.timelineLog.push({ id: "tl_ng_wake_" + tier, label: `Day 1 [Tier ${tier}]`, text: mono.replace(/\n/g, " ") });
+      showSysModal({
+        title: `Day 1 清晨・輪迴幻痛（Tier ${tier}）`,
+        body: mono,
+        buttons: [{ label: "睜開眼睛" }]
+      });
+    } else {
+      showToast("早安", "天亮了，聯絡人們陸續傳來了日常訊息。", false);
+    }
     saveGame();
   }
 
@@ -6226,6 +6506,8 @@
     gameState.canAdvance = false;
     syncGameClock("09:00", { force: true });
 
+    const tier = gameState.loopTier || getLoopTier(metaState);
+    const ngSys = DATA.ngPlusSystem || {};
     const dt = DATA.days[2].daytime;
     gameState.objectiveText = dt.objective;
 
@@ -6249,16 +6531,41 @@
     const d1Npcs = (gameState.flags.day1ActiveNpcs && gameState.flags.day1ActiveNpcs.length) ? gameState.flags.day1ActiveNpcs : ["lin_zhixia", "sister_nian", "zhou_yuan", "xu_jiayan"];
     const deferredNpcs = ALL_NPC_IDS.filter((id) => !d1Npcs.includes(id));
     const day2ActiveNpcs = [...d1Npcs, ...(deferredNpcs.length ? [deferredNpcs[0]] : [])];
+    const enableTier3Probes = Boolean(tier >= 3 && !gameState.flags.day2NgProbeUsed && ngSys.tier3Day2Probes);
+    if (enableTier3Probes) {
+      ["lin_zhixia", "sister_nian", "xu_jiayan"].forEach((pid) => {
+        if (!day2ActiveNpcs.includes(pid)) day2ActiveNpcs.push(pid);
+      });
+    }
     gameState.flags.day2ActiveNpcs = day2ActiveNpcs;
 
     day2ActiveNpcs.forEach((npcId) => {
       const selIdx = gameState.truth.npcDailySelection[npcId].day2 || 0;
       const poolItem = DATA.npcDailyPools[npcId].day2[selIdx];
+      const rawMsgs = (tier >= 4 && poolItem.messages.length > 1) ? poolItem.messages.slice(0, 1) : poolItem.messages;
+      const opts = poolItem.replies.map((r) => ({
+        id: r.id, label: r.text, playerText: r.text, npcReply: r.npcReply, effects: r.effects, kind: "npc_daily"
+      }));
+      if (enableTier3Probes && ngSys.tier3Day2Probes[npcId]) {
+        const pr = ngSys.tier3Day2Probes[npcId];
+        opts.unshift({
+          id: pr.id,
+          label: pr.label,
+          playerText: pr.playerText,
+          npcReply: pr.npcReply,
+          rashomonCounter: pr.rashomonCounter || null,
+          clueId: pr.clueId,
+          clueTitle: pr.clueTitle,
+          clueText: pr.clueText,
+          effects: pr.effects,
+          kind: "ng_day2_surprise_probe",
+          ngPlusHighlight: true,
+          ngBadge: "執棋試探"
+        });
+      }
       enqueueChatScene(npcId, {
-        messages: poolItem.messages.map((txt) => ({ sender: "incoming", text: fmt(txt), time: d2MorningTimes[npcId] })),
-        options: poolItem.replies.map((r) => ({
-          id: r.id, label: r.text, playerText: r.text, npcReply: r.npcReply, effects: r.effects, kind: "npc_daily"
-        })),
+        messages: rawMsgs.map((txt) => ({ sender: "incoming", text: fmt(txt), time: d2MorningTimes[npcId] })),
+        options: opts,
         priority: "high"
       });
     });
@@ -8042,6 +8349,17 @@
       `已解鎖結局進度：${officialCount} / 14`
     ].join("\n");
 
+    const obsCard = $("ending-observer-card");
+    const obsText = $("ending-observer-text");
+    if (obsCard && obsText) {
+      if (observerNote) {
+        obsText.textContent = observerNote;
+        obsCard.classList.remove("hidden");
+      } else {
+        obsText.textContent = "";
+        obsCard.classList.add("hidden");
+      }
+    }
     $("ending-report").classList.add("hidden");
     $("btn-next-loop").textContent = `開啟第 ${metaState.attemptCount} 次聯繫（下一次輪迴）`;
 
@@ -8154,9 +8472,21 @@
     if (lbl) lbl.textContent = isOn ? "裏視角：開" : "裏視角：關";
   }
 
+  function syncFastPaceUI() {
+    const unlocked = getLoopTier(metaState) >= 2;
+    const isFast = Boolean(metaState && metaState.fastDailyPace && unlocked);
+    const btn = $("btn-toggle-fast-pace");
+    const lbl = $("label-fast-pace");
+    if (btn) {
+      btn.classList.toggle("hidden", !unlocked);
+      btn.setAttribute("aria-pressed", String(isFast));
+    }
+    if (lbl) lbl.textContent = isFast ? "節奏：加快" : "節奏：正常";
+  }
+
   function maybeSilentTamperNote() {
     if (!gameState || gameState.isOriginRoute || gameState.phase === "ending") return;
-    if (gameState.anomalyLevel < 45 || gameState.day < 3) return;
+    if (gameState.day < 4 && gameState.anomalyLevel < 65) return;
     if (!gameState.tamperedNotes) gameState.tamperedNotes = {};
     if (Object.keys(gameState.tamperedNotes).length >= 1) return;
     const candidates = (gameState.clues || []).filter((c) => !gameState.tamperedNotes[c.id] && c.day <= 3);
@@ -8172,7 +8502,6 @@
 
   function maybePlayGhostDraft(chatId) {
     if (!gameState || gameState.isOriginRoute || !gameState.flags || gameState.flags.ghostDraftShown) return;
-    if (gameState.anomalyLevel < 45) return;
     if (chatId !== "lin_zhixia" && chatId !== "xu_jiayan") return;
     const eligibleDay3Night = gameState.day === 3 && isNightPhase(gameState);
     const eligibleDay4Late = gameState.day === 4 && (isNightPhase(gameState) || gameState.flags.day4HangoutDone);
@@ -8238,6 +8567,12 @@
       key = "scapegoat_trap";
     } else if (ending.id === "ending_4_imposter") {
       key = "imposter_replaced";
+    } else if (ending.id === "ending_assimilation" || (gameState.flags && gameState.flags.assimilationTriggered)) {
+      key = "assimilation_overload";
+    } else if (ending.id === "ending_5_alt_lover") {
+      key = "trapped_alt_lover";
+    } else if (ending.id === "ending_8_reality" || ending.id === "ending_6_next0300") {
+      key = "reality_escape";
     } else if (gameState.arcDirectiveAuditLog && gameState.arcDirectiveAuditLog.some((x) => x.includes("反話心理陷阱") && x.includes("正中下懷"))) {
       key = "reverse_trap_hit";
     } else if (ending.id === "ending_7_bitter" && gameState.anomalyStatus === "ignored") {
@@ -9009,6 +9344,22 @@
       });
     }
 
+    const btnFastPace = $("btn-toggle-fast-pace");
+    if (btnFastPace) {
+      btnFastPace.addEventListener("click", () => {
+        SoundEngine.playTypingTick();
+        if (getLoopTier(metaState) < 2) return;
+        metaState.fastDailyPace = !metaState.fastDailyPace;
+        saveMeta(metaState);
+        syncFastPaceUI();
+        showToast(
+          "日常節奏已切換",
+          metaState.fastDailyPace ? "已開啟加快節奏（遇新異變劇情自動恢復原速）" : "已恢復正常閱讀節奏",
+          false
+        );
+      });
+    }
+
     const btnTermCode = $("btn-submit-term-code");
     const inpTermCode = $("input-term-code");
     if (btnTermCode) {
@@ -9695,6 +10046,12 @@
 
     const safeRun = sanitizeAndSyncState(JSON.parse(JSON.stringify(data.run)));
     gameState = safeRun;
+    if (gameState.truth && gameState.seedId && metaState.day6FailedSeeds && metaState.day6FailedSeeds[gameState.seedId]) {
+      if (!metaState.day6RetryMap || typeof metaState.day6RetryMap !== "object") metaState.day6RetryMap = {};
+      metaState.day6RetryMap[gameState.seedId] = (metaState.day6RetryMap[gameState.seedId] || 0) + 1;
+      metaState.day6RetryCount = metaState.day6RetryMap[gameState.seedId];
+      saveMeta(metaState);
+    }
     saveGame();
 
     currentChatId = null;
@@ -9703,6 +10060,7 @@
     const inp = $("input-cloud-code");
     if (inp) inp.value = "";
     syncRevelationUI();
+    syncFastPaceUI();
     syncGameClock(gameState.currentTime, { force: true });
     if (gameState.isOriginRoute && gameState.day === 7 && gameState.originRitual && gameState.phase !== "ending") {
       syncOriginRitualBar();
@@ -9869,6 +10227,7 @@
     $("console-attempt-text").textContent = `ATTEMPT #${metaState.attemptCount}`;
     $("input-player-gender").value = "male";
     syncRevelationUI();
+    syncFastPaceUI();
     const hasSave = Boolean(loadSavedGame());
     $("btn-continue-save").classList.toggle("hidden", !hasSave);
     showScreen("screen-init");
@@ -9881,6 +10240,7 @@
     syncAudioToggleUI(SoundEngine.enabled);
     initIntroWakeOverlay();
     syncRevelationUI();
+    syncFastPaceUI();
     $("init-attempt-badge").textContent = `CONNECTION ATTEMPT #${metaState.attemptCount}`;
     $("console-attempt-text").textContent = `ATTEMPT #${metaState.attemptCount}`;
 

@@ -5204,6 +5204,91 @@ body.tier-pollution::after {
 }
 
 /* ==========================================================================
+   階段一：NG+ 新異變微光煞車標記 ＋ 無名觀察者短評卡
+   ========================================================================== */
+.msg-bubble.ng-plus-highlight {
+  position: relative;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  background: linear-gradient(145deg, rgba(69, 10, 18, 0.46), rgba(14, 24, 34, 0.92));
+  box-shadow: 0 0 12px rgba(220, 38, 38, 0.16), inset 0 0 0 1px rgba(56, 189, 248, 0.12);
+}
+
+.msg-row.system .msg-bubble.ng-plus-highlight {
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  background: linear-gradient(145deg, rgba(8, 22, 32, 0.88), rgba(45, 10, 16, 0.56));
+  color: #e2e8f0;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.12);
+}
+
+.msg-ng-badge {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: #fecaca;
+  background: rgba(153, 27, 27, 0.38);
+  border: 1px solid rgba(248, 113, 113, 0.42);
+}
+
+.reply-btn.ng-plus-highlight {
+  border: 1px solid rgba(248, 113, 113, 0.52);
+  background: linear-gradient(135deg, rgba(76, 12, 22, 0.52), rgba(15, 23, 34, 0.92));
+  box-shadow: 0 0 12px rgba(220, 38, 38, 0.18), inset 0 0 0 1px rgba(56, 189, 248, 0.16);
+  color: #fff1f2;
+}
+
+.reply-btn.ng-plus-highlight:hover {
+  border-color: rgba(252, 165, 165, 0.72);
+  background: linear-gradient(135deg, rgba(105, 18, 30, 0.64), rgba(18, 32, 46, 0.95));
+}
+
+.reply-tag-ng {
+  background: rgba(153, 27, 27, 0.44);
+  border: 1px solid rgba(248, 113, 113, 0.46);
+  color: #fecaca;
+}
+
+.ending-observer-card {
+  margin-bottom: 10px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(20, 12, 18, 0.92), rgba(10, 12, 18, 0.96));
+  border: 1px solid rgba(248, 113, 113, 0.24);
+  border-left: 3px solid rgba(220, 38, 38, 0.68);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42);
+}
+
+.ending-observer-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: #fca5a5;
+}
+
+.ending-observer-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.72);
+}
+
+.ending-observer-text {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+}
+
+/* ==========================================================================
    統一返回遊戲大廳按鈕（Game Hub）
    ========================================================================== */
 .hub-back-btn {
