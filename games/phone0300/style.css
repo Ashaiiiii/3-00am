@@ -617,6 +617,7 @@ body.theme-corrupted .island-pulse {
 .ending-scroll,
 .archive-modal-body,
 .cloud-modal-body,
+.sys-modal-card,
 .sys-modal-actions.actions-vertical,
 .term-log-output {
   overflow-y: auto;
@@ -634,6 +635,7 @@ body.theme-corrupted .island-pulse {
 .ending-scroll::-webkit-scrollbar,
 .archive-modal-body::-webkit-scrollbar,
 .cloud-modal-body::-webkit-scrollbar,
+.sys-modal-card::-webkit-scrollbar,
 .sys-modal-actions.actions-vertical::-webkit-scrollbar,
 .term-log-output::-webkit-scrollbar {
   width: 4px;
@@ -647,6 +649,7 @@ body.theme-corrupted .island-pulse {
 .ending-scroll::-webkit-scrollbar-track,
 .archive-modal-body::-webkit-scrollbar-track,
 .cloud-modal-body::-webkit-scrollbar-track,
+.sys-modal-card::-webkit-scrollbar-track,
 .sys-modal-actions.actions-vertical::-webkit-scrollbar-track,
 .term-log-output::-webkit-scrollbar-track {
   background: transparent;
@@ -659,6 +662,7 @@ body.theme-corrupted .island-pulse {
 .ending-scroll::-webkit-scrollbar-thumb,
 .archive-modal-body::-webkit-scrollbar-thumb,
 .cloud-modal-body::-webkit-scrollbar-thumb,
+.sys-modal-card::-webkit-scrollbar-thumb,
 .sys-modal-actions.actions-vertical::-webkit-scrollbar-thumb,
 .term-log-output::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.18);
@@ -2542,10 +2546,20 @@ body.theme-day .screen-home {
 
 .ending-scroll {
   flex: 1;
-  padding: 20px 16px 30px;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  padding: 20px 16px 52px;
   display: flex;
   flex-direction: column;
   gap: 13px;
+}
+
+.ending-scroll > * {
+  flex-shrink: 0;
 }
 
 .dossier-card {
@@ -2561,13 +2575,15 @@ body.theme-day .screen-home {
   display: flex;
   flex-direction: column;
   gap: 11px;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .dossier-card::before {
   content: "";
   position: absolute;
   inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
   background-image:
     linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
     linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
@@ -2771,6 +2787,8 @@ body.theme-day .screen-home {
   line-height: 1.72;
   color: #dbe2ee;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .dossier-card.tier-finale .ending-epilogue {
@@ -2803,11 +2821,14 @@ body.theme-day .screen-home {
   line-height: 1.65;
   color: #cbd5e1;
   white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 .ending-actions {
-  margin-top: auto;
+  margin-top: 4px;
   padding-top: 4px;
+  padding-bottom: 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2927,18 +2948,25 @@ body.theme-day .screen-home {
   -webkit-backdrop-filter: blur(8px);
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: 16px;
   animation: fadeScreenIn 0.18s ease;
 }
 
 .sys-modal-card {
   width: 100%;
-  max-width: 292px;
+  max-width: 312px;
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
   border-radius: 18px;
   background: rgba(22, 24, 31, 0.96);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78);
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
   text-align: center;
 }
 
@@ -2948,6 +2976,7 @@ body.theme-day .screen-home {
 }
 
 .sys-modal-title {
+  flex-shrink: 0;
   padding: 18px 18px 6px;
   font-size: 15px;
   font-weight: 700;
@@ -2959,6 +2988,7 @@ body.theme-day .screen-home {
 }
 
 .sys-modal-body {
+  flex-shrink: 0;
   padding: 4px 18px 18px;
   font-size: 12.5px;
   line-height: 1.55;
@@ -2967,6 +2997,7 @@ body.theme-day .screen-home {
 }
 
 .sys-modal-actions {
+  flex-shrink: 0;
   display: flex;
   border-top: 1px solid rgba(255, 255, 255, 0.1);
 }
@@ -2991,6 +3022,17 @@ body.theme-day .screen-home {
 
 .sys-modal-btn.danger {
   color: #f87171;
+}
+
+.sys-modal-btn.subtle {
+  color: #94a3b8;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sys-modal-btn.subtle:hover {
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* 頂部即時通知橫幅 */
@@ -3220,7 +3262,7 @@ body.theme-day .screen-home {
   }
 
   .ending-scroll {
-    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+    padding-bottom: calc(56px + env(safe-area-inset-bottom));
   }
 
   .lightbox-header {
@@ -3881,13 +3923,11 @@ body.theme-day .screen-home {
   100% { opacity: 0; }
 }
 
-/* 垂直堆疊系統彈窗按鈕（用於夜間單一行動配額與 6 位 NPC 盲選安撫清單） */
+/* 垂直堆疊系統彈窗按鈕（統一由外層 .sys-modal-card 以 85dvh 單層捲動，避免截斷第 6 個與底部按鈕） */
 .sys-modal-actions.actions-vertical {
   flex-direction: column;
-  max-height: 290px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
+  max-height: none;
+  overflow-y: visible;
 }
 
 .sys-modal-actions.actions-vertical .sys-modal-btn {
@@ -4536,6 +4576,58 @@ body.lightbox-active .sys-drawer-toggle {
   background: rgba(20, 8, 12, 0.94);
   border: 1px solid rgba(248, 113, 113, 0.48);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.55);
+}
+
+.pending-quota-banner {
+  position: relative;
+  z-index: 47;
+  flex-shrink: 0;
+  margin: 4px 12px 2px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, rgba(69, 36, 10, 0.94), rgba(28, 16, 10, 0.94));
+  border: 1px solid rgba(251, 191, 36, 0.48);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #fde68a;
+  font-size: 11.5px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.pending-quota-banner:hover {
+  border-color: rgba(252, 211, 77, 0.78);
+}
+
+.pending-quota-banner:active {
+  transform: scale(0.98);
+}
+
+.pending-quota-banner.hidden {
+  display: none;
+}
+
+.pending-quota-text {
+  min-width: 0;
+  flex: 1;
+  font-weight: 600;
+}
+
+.pending-quota-cta {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-family: var(--font-mono);
+  color: #fef3c7;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(251, 191, 36, 0.18);
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  white-space: nowrap;
 }
 
 .ritual-bar-top {

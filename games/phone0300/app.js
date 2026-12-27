@@ -1307,6 +1307,8 @@
     $("sys-modal-title").textContent = title || "系統提示";
     $("sys-modal-body").textContent = body || "";
     card.classList.toggle("modal-danger", Boolean(danger));
+    const quotaBanner = $("pending-quota-banner");
+    if (quotaBanner) quotaBanner.classList.add("hidden");
 
     const actionsEl = $("sys-modal-actions");
     actionsEl.innerHTML = "";
@@ -1314,16 +1316,20 @@
     buttons.forEach((btn) => {
       const el = document.createElement("button");
       el.type = "button";
-      el.className = "sys-modal-btn" + (btn.danger ? " danger" : "");
+      el.className = "sys-modal-btn" + (btn.danger ? " danger" : "") + (btn.subtle ? " subtle" : "");
       el.textContent = btn.label;
       el.addEventListener("click", () => {
         SoundEngine.playTypingTick();
         overlay.classList.add("hidden");
         if (typeof btn.onClick === "function") btn.onClick();
+        if (overlay.classList.contains("hidden") && typeof syncPendingQuotaBanner === "function") {
+          syncPendingQuotaBanner();
+        }
       });
       actionsEl.appendChild(el);
     });
 
+    card.scrollTop = 0;
     overlay.classList.remove("hidden");
   }
 
@@ -1529,7 +1535,11 @@
       revelationShownKeys: {},
       storyLockTriggered: {},
       activeStoryLock: null,
+      pendingQuotaAction: null,
+      childhoodSecretUnlocked: false,
+      day6RevealedNpcId: null,
       flags: {
+        childhoodSecretUnlocked: false,
         day1NormalReplied: false,
         day1PhotoAdded: false,
         predictionVerified: false,
@@ -1956,6 +1966,42 @@
     if (!s.storyLockTriggered || typeof s.storyLockTriggered !== "object") s.storyLockTriggered = {};
     if (typeof s.revelationMode !== "boolean") s.revelationMode = false;
 
+    if (!s.flags || typeof s.flags !== "object") s.flags = {};
+    const secretUnlocked = Boolean(s.childhoodSecretUnlocked || s.flags.childhoodSecretUnlocked);
+    s.childhoodSecretUnlocked = secretUnlocked;
+    s.flags.childhoodSecretUnlocked = secretUnlocked;
+
+    if (typeof s.day6RevealedNpcId === "undefined") {
+      s.day6RevealedNpcId = (Array.isArray(s.confessionResults) && s.confessionResults.length > 0 && s.confessionResults[0].npcId)
+        ? s.confessionResults[0].npcId
+        : null;
+    }
+    if (s.day6RevealedNpcId && s.chats) {
+      ALL_NPC_IDS.forEach((id) => {
+        const c = s.chats[id];
+        if (!c) return;
+        c.pendingOptions = (c.pendingOptions || []).filter((o) => o.kind !== "day6_confess");
+        if (Array.isArray(c.sceneQueue)) {
+          c.sceneQueue = c.sceneQueue
+            .map((sc) => ({
+              ...sc,
+              options: (sc.options || []).filter((o) => o.kind !== "day6_confess")
+            }))
+            .filter((sc) => (sc.messages && sc.messages.length > 0) || (sc.options && sc.options.length > 0));
+        }
+      });
+    }
+
+    if (typeof s.pendingQuotaAction === "undefined") {
+      s.pendingQuotaAction = null;
+    } else if (s.pendingQuotaAction) {
+      const pq = s.pendingQuotaAction;
+      const doneKey = pq.day === 5 ? "day5NightActionDone" : (pq.day === 4 ? "day4NightActionDone" : "day3NightActionDone");
+      if (s.phase !== "day" || s.isOriginRoute || s.flags[doneKey]) {
+        s.pendingQuotaAction = null;
+      }
+    }
+
     if (s.isOriginRoute && s.day === 6 && s.phase === "night" && (!s.chats || !s.chats.collapse_room)) {
       if (!s.chats) s.chats = {};
       s.chats.collapse_room = {
@@ -2125,6 +2171,7 @@
       }
     }
     syncOriginRitualBar();
+    if (typeof syncPendingQuotaBanner === "function") syncPendingQuotaBanner();
   }
 
   function openApp(appName) {
@@ -2176,7 +2223,14 @@
     $("home-next-0300").textContent = getCountdownTo0300Text();
 
     const banner = $("home-action-banner");
-    if (gameState.canAdvance) {
+    if (gameState.pendingQuotaAction) {
+      banner.classList.remove("hidden");
+      const qLabel = gameState.pendingQuotaAction.type === "day5_dusk"
+        ? "尚未完成 Day\u00A05 黃昏深談，請先做出選擇"
+        : `尚未完成 Day\u00A0${gameState.pendingQuotaAction.day} 今晚行動配額，請先做出選擇`;
+      $("home-action-label").textContent = qLabel;
+      $("btn-advance-time").textContent = "返回選擇行動";
+    } else if (gameState.canAdvance) {
       banner.classList.remove("hidden");
       const rawAdvanceLabel = fmt(gameState.advanceLabel || "已完成當前階段調查");
       $("home-action-label").textContent = rawAdvanceLabel.replace(/Day\s+(\d+)/g, "Day\u00A0$1");
@@ -2187,6 +2241,7 @@
 
     renderHomeBadges();
     updateThemeAndStatus();
+    if (typeof syncPendingQuotaBanner === "function") syncPendingQuotaBanner();
   }
 
   function renderHomeBadges() {
@@ -3213,7 +3268,13 @@
 
     $("chat-input-placeholder").textContent = "請點擊上方回覆或提問…";
     const visibleOpts = opts.filter((opt) => {
-      if (opt.requiresFlag && !gameState.flags[opt.requiresFlag]) return false;
+      if (opt.requiresFlag) {
+        const flagVal = opt.requiresFlag === "childhoodSecretUnlocked"
+          ? Boolean(gameState.childhoodSecretUnlocked || (gameState.flags && gameState.flags.childhoodSecretUnlocked))
+          : Boolean(gameState.flags && gameState.flags[opt.requiresFlag]);
+        if (!flagVal) return false;
+      }
+      if (opt.kind === "day6_confess" && gameState.day6RevealedNpcId) return false;
       if (opt.isFormal && gameState.dailyQuestionLeft <= 0) return false;
       return true;
     });
@@ -4303,6 +4364,7 @@
 
     if (opt.kind === "day4_hangout") {
       gameState.flags.day4HangoutDone = true;
+      if (chatId === "sister_nian") unlockChildhoodSecret();
       recordNpcEngagement(chatId, "hangouts");
       recordNpcEngagement(chatId, "positiveReplies");
       ALL_NPC_IDS.forEach((id) => {
@@ -4405,26 +4467,15 @@
     }
 
     if (opt.kind === "day6_confess") {
-      gameState.flags.day6Confessed = true;
-      gameState.flags.day6ConfessCount = (gameState.flags.day6ConfessCount || 0) + 1;
-      // 移除目前角色的攤牌選項；最多允許重點聯絡 2 位對象，達上限後清除其餘角色攤牌選項（含 sceneQueue）
-      gameState.chats[chatId].pendingOptions = gameState.chats[chatId].pendingOptions.filter((o) => o.kind !== "day6_confess");
-      if (gameState.flags.day6ConfessCount >= 2) {
-        ALL_NPC_IDS.forEach((id) => {
-          const c = gameState.chats[id];
-          if (!c) return;
-          c.pendingOptions = (c.pendingOptions || []).filter((o) => o.kind !== "day6_confess");
-          if (Array.isArray(c.sceneQueue)) {
-            c.sceneQueue = c.sceneQueue
-              .map((sc) => ({
-                ...sc,
-                options: (sc.options || []).filter((o) => o.kind !== "day6_confess")
-              }))
-              .filter((sc) => (sc.messages && sc.messages.length > 0) || (sc.options && sc.options.length > 0));
-          }
-          flushChatSceneQueue(id);
-        });
+      if (gameState.day6RevealedNpcId) {
+        renderChatOptions(chatId);
+        return;
       }
+      gameState.day6RevealedNpcId = chatId;
+      gameState.flags.day6Confessed = true;
+      gameState.flags.day6ConfessCount = 1;
+      // 嚴格限制 Day 6 僅能向 1 位 NPC 攤牌：立即移除全部角色聊天室與佇列中的攤牌選項
+      lockRemainingDay6Confessions();
 
       const legacyCfg = DATA.days[6].daytime.confessionOptions[chatId];
       const tierCfg = DATA.day6ConfessionTiers && DATA.day6ConfessionTiers.npcs[chatId];
@@ -4555,9 +4606,7 @@
       gameState.confessionResults.push(resultRecord);
       sendDelayedIncoming(chatId, replyText, {}, () => {
         gameState.canAdvance = true;
-        gameState.advanceLabel = gameState.flags.day6ConfessCount < 2
-          ? "已攤牌（可再聯絡 1 位對象，或進入 Day 6 凌晨 02:59 對質）"
-          : "白天調查完畢，進入 Day 6 凌晨 02:59 最終對質";
+        gameState.advanceLabel = `已向 ${DATA.npcs[chatId].name} 攤牌，可繼續日常對話或進入 Day 6 凌晨 02:59 最終對質`;
         renderHome();
         saveGame();
       });
@@ -4809,7 +4858,9 @@
     enqueueChatScene("sister_nian", {
       messages: [{
         sender: "incoming",
-        text: "「哥……我剛才翻相簿，我們小時候在舊家陽台那張合照怎麼突然糊掉了一半？而且你確定我們以前埋的是藍色彈珠嗎……我突然有點想不起來了。」",
+        text: gameState.childhoodSecretUnlocked
+          ? "「哥……我剛才翻相簿，我們小時候在舊家陽台那張合照怎麼突然糊掉了一半？而且你確定我們以前埋的是藍色彈珠嗎……我突然有點想不起來了。」"
+          : "「哥……我剛才翻相簿，我們小時候在舊家陽台那張合照怎麼突然糊掉了一半？我突然有點想不起來那天我們在笑什麼了。」",
         time: addMinutes(gameState.currentTime, 1)
       }],
       options: [],
@@ -4824,6 +4875,89 @@
     renderHomeBadges();
   }
 
+  function unlockChildhoodSecret() {
+    if (!gameState) return;
+    if (!gameState.flags || typeof gameState.flags !== "object") gameState.flags = {};
+    const already = Boolean(gameState.childhoodSecretUnlocked || gameState.flags.childhoodSecretUnlocked);
+    gameState.childhoodSecretUnlocked = true;
+    gameState.flags.childhoodSecretUnlocked = true;
+    if (!already) {
+      addClue(
+        "clue_childhood_tinbox",
+        "童年私密回憶：舊家陽台鐵盒與手腕舊疤",
+        "陪阿念聊起童年往事時確認：小時候你們在舊家陽台花盆底埋了一個生鏽的鐵皮糖果盒，裡面裝著一顆缺角的藍色彈珠，那天為了藏盒子還摔破左手腕留了道疤，連爸媽都不知道。可用來驗證自稱了解你的人。"
+      );
+    }
+  }
+
+  function lockRemainingDay6Confessions() {
+    if (!gameState || !gameState.chats) return;
+    ALL_NPC_IDS.forEach((id) => {
+      const c = gameState.chats[id];
+      if (!c) return;
+      c.pendingOptions = (c.pendingOptions || []).filter((o) => o.kind !== "day6_confess");
+      if (Array.isArray(c.sceneQueue)) {
+        c.sceneQueue = c.sceneQueue
+          .map((sc) => ({
+            ...sc,
+            options: (sc.options || []).filter((o) => o.kind !== "day6_confess")
+          }))
+          .filter((sc) => (sc.messages && sc.messages.length > 0) || (sc.options && sc.options.length > 0));
+      }
+      flushChatSceneQueue(id);
+    });
+  }
+
+  function syncPendingQuotaBanner() {
+    const el = $("pending-quota-banner");
+    const txt = $("pending-quota-text");
+    if (!el) return;
+    const overlay = $("sys-modal-overlay");
+    const modalOpen = Boolean(overlay && !overlay.classList.contains("hidden"));
+    const onActiveGameScreen = Boolean(
+      ($("screen-home") && $("screen-home").classList.contains("active")) ||
+      ($("app-container") && $("app-container").classList.contains("active"))
+    );
+    if (
+      gameState &&
+      gameState.pendingQuotaAction &&
+      gameState.phase === "day" &&
+      !gameState.isOriginRoute &&
+      onActiveGameScreen &&
+      !modalOpen
+    ) {
+      const pq = gameState.pendingQuotaAction;
+      if (txt) {
+        txt.textContent = pq.type === "day5_dusk"
+          ? "📌 尚未完成 Day 5 黃昏深談：點擊返回選擇"
+          : `📌 尚未完成 Day ${pq.day} 今晚行動：點擊返回選擇`;
+      }
+      el.classList.remove("hidden");
+    } else {
+      el.classList.add("hidden");
+    }
+  }
+
+  function deferQuotaModal(type, dayNum) {
+    if (!gameState) return;
+    gameState.pendingQuotaAction = { type, day: dayNum };
+    saveGame();
+    syncPendingQuotaBanner();
+    renderHome();
+    showToast("已暫時收起行動選單", "你可以先翻查訊息、相簿與備忘錄，準備好再點頂部提示條返回選擇。", false);
+  }
+
+  function reopenPendingQuotaModal() {
+    if (!gameState || !gameState.pendingQuotaAction) return;
+    const pq = gameState.pendingQuotaAction;
+    if (pq.type === "day5_dusk") {
+      openDay5DuskSprintQuota(() => startNight0300ForDay(5));
+    } else {
+      const d = pq.day === 4 ? 4 : 3;
+      openNightActionQuota(d, () => startNight0300ForDay(d));
+    }
+  }
+
   /**
    * Day 3 晚 / Day 4 晚：夜間單一行動配額（3 選 1 Opportunity Cost）
    */
@@ -4835,7 +4969,9 @@
     }
 
     const markDoneAndProceed = () => {
+      gameState.pendingQuotaAction = null;
       gameState.flags[`day${dayNum}NightActionDone`] = true;
+      syncPendingQuotaBanner();
       saveGame();
       if (typeof onFinished === "function") onFinished();
     };
@@ -4847,7 +4983,12 @@
       buttons: [
         {
           label: quotaCfg.optionA.label,
-          onClick: () => openBlindAnchorPicker(dayNum, markDoneAndProceed)
+          onClick: () => openBlindAnchorPicker(
+            dayNum,
+            markDoneAndProceed,
+            () => openNightActionQuota(dayNum, onFinished),
+            () => deferQuotaModal("night", dayNum)
+          )
         },
         {
           label: quotaCfg.optionB.label,
@@ -4876,6 +5017,7 @@
           onClick: () => {
             const optC = quotaCfg.optionC;
             recordNpcEngagement(optC.npcId, "nightActions");
+            if (optC.npcId === "sister_nian") unlockChildhoodSecret();
             applyEffects(optC.effects);
             if (optC.effects && optC.effects.realityAnchorShield) {
               gameState.realityAnchorShield += optC.effects.realityAnchorShield;
@@ -4892,6 +5034,11 @@
               buttons: [{ label: "進入深夜 02:59", onClick: markDoneAndProceed }]
             });
           }
+        },
+        {
+          label: "暫時收起，先查看訊息與備忘錄",
+          subtle: true,
+          onClick: () => deferQuotaModal("night", dayNum)
         }
       ]
     });
@@ -4904,7 +5051,9 @@
       return;
     }
     const markDone = () => {
+      gameState.pendingQuotaAction = null;
       gameState.flags.day5NightActionDone = true;
+      syncPendingQuotaBanner();
       saveGame();
       if (typeof onFinished === "function") onFinished();
     };
@@ -4914,6 +5063,7 @@
         label: ch.label,
         onClick: () => {
           recordNpcEngagement(npcId, "nightActions");
+          if (npcId === "sister_nian") unlockChildhoodSecret();
           applyEffects(ch.effects);
           if (ch.effects && ch.effects.realityAnchorShield) {
             gameState.realityAnchorShield += ch.effects.realityAnchorShield;
@@ -4925,14 +5075,19 @@
             priority: "normal"
           });
           const groundTag = (ch.effects && ch.effects.anomalyLevel < 0) ? ` / 異常值 ${ch.effects.anomalyLevel}` : "";
-          gameState.nightActionHistory.push(`Day 5 黃昏（最後一搏）：重點拉攏 ${DATA.npcs[npcId].name}（信任 +22${groundTag}）。`);
+          gameState.nightActionHistory.push(`Day 5 黃昏：深入會面 ${DATA.npcs[npcId].name}（信任 +22${groundTag}）。`);
           showSysModal({
-            title: "黃昏衝刺完成",
+            title: "黃昏深談完成",
             body: fmt(ch.summary),
             buttons: [{ label: "進入 Day 5 深夜 02:59", onClick: markDone }]
           });
         }
       };
+    });
+    buttons.push({
+      label: "暫時收起，先查看訊息與備忘錄",
+      subtle: true,
+      onClick: () => deferQuotaModal("day5_dusk", 5)
     });
     showSysModal({
       title: d5Cfg.title,
@@ -4942,77 +5097,93 @@
     });
   }
 
-  function openBlindAnchorPicker(dayNum, onDone) {
+  function openBlindAnchorPicker(dayNum, onDone, onBack, onDefer) {
     const outcomes = DATA.nightActionQuota.anchorAttemptOutcomes;
+    const buttons = ALL_NPC_IDS.map((npcId) => ({
+      label: `${DATA.npcs[npcId].name}（${DATA.npcs[npcId].role}）`,
+      onClick: () => {
+        const isTrueAnchor = npcId === gameState.truth.anomalyNPC;
+        syncGameClock("22:30");
+
+        if (isTrueAnchor) {
+          gameState.anomalyStatus = "anchored";
+          recordNpcEngagement(npcId, "nightActions");
+          if (npcId === "sister_nian") unlockChildhoodSecret();
+          if (gameState.chats[npcId]) {
+            gameState.chats[npcId].pendingOptions = (gameState.chats[npcId].pendingOptions || []).filter((o) => o.kind !== "subtle_anchor_anomaly");
+            if (Array.isArray(gameState.chats[npcId].sceneQueue)) {
+              gameState.chats[npcId].sceneQueue = gameState.chats[npcId].sceneQueue.filter(
+                (sc) => sc.tag !== "subtle_anchor_anomaly" && !(sc.options || []).some((o) => o.kind === "subtle_anchor_anomaly")
+              );
+            }
+            flushChatSceneQueue(npcId);
+          }
+          gameState.timelineStability = clamp(gameState.timelineStability + 15, 0, 100);
+          gameState.npcs[npcId].trust = clamp(gameState.npcs[npcId].trust + 15, 0, 100);
+          // 裂縫反噬一：主角自身異常度 +20 + 劇烈幻覺 Glitch
+          adjustAnomalyLevel(20);
+          triggerGlitchBurst(true);
+
+          // 裂縫反噬二：敵方裂縫竊聽雙面刃（imposter / desperate_shifter / alt_lover 竊聽你說出的私密細節）
+          const hostileEavesdroppers = ["imposter", "desperate_shifter", "alt_lover"];
+          const isHostile = hostileEavesdroppers.includes(gameState.truth.contactIdentity);
+          if (isHostile) {
+            gameState.riftEavesdropped = true;
+            gameState.trapDepth += 1;
+            gameState.causalFalloutLog.push(`Day ${dayNum} 晚深度安撫異常點時，敵對聯絡人透過未閉合裂縫竊聽了你吐露的私密細節（trapDepth +1）。`);
+          }
+
+          const txt = fmt(outcomes.hitSuccessByNpc[npcId]);
+          enqueueChatScene(npcId, {
+            messages: [{ sender: "incoming", text: txt, time: "22:32" }],
+            options: [],
+            priority: "normal"
+          });
+          addClue(`clue_night_anchor_ok_${dayNum}`, `${DATA.npcs[npcId].name} 現實定錨成功（伴隨強烈反噬）`, `你消耗夜間配額穩住了 ${DATA.npcs[npcId].name}（穩定度 +15），但自身異常度劇增（+20），且口袋裡的手機在談話期間曾異常發燙，彷彿有誰隔著裂縫聽見了你們的對話。`);
+          gameState.nightActionHistory.push(`Day ${dayNum} 晚：盲選安撫 ${DATA.npcs[npcId].name} → ✔ 命中真異常點定錨（穩定度 +15 / 異常度 +20${isHostile ? " / ⚠ 遭敵方裂縫竊聽" : ""}）。`);
+          showSysModal({
+            title: `與 ${DATA.npcs[npcId].name} 核對現實完成`,
+            body: `${txt}\n\n（離開時，你感到劇烈耳鳴與視線閃爍；摸向口袋時，手機背蓋正異常發燙，麥克風指示燈似乎剛熄滅。）`,
+            buttons: [{ label: "進入深夜 02:59", onClick: onDone }]
+          });
+        } else {
+          gameState.npcs[npcId].trust = clamp(gameState.npcs[npcId].trust - 15, 0, 100);
+          gameState.npcs[npcId].suspicion = clamp(gameState.npcs[npcId].suspicion + 12, 0, 100);
+          const txt = fmt(outcomes.missBacklashByNpc[npcId]);
+          enqueueChatScene(npcId, {
+            messages: [{ sender: "incoming", text: txt, time: "22:32" }],
+            options: [],
+            priority: "normal"
+          });
+          gameState.nightActionHistory.push(`Day ${dayNum} 晚：盲選安撫 ${DATA.npcs[npcId].name} → ✘ 誤判正常人，浪費配額且對方信任下降。`);
+          showSysModal({
+            title: `${DATA.npcs[npcId].name} 似乎覺得你疑神疑鬼`,
+            body: txt,
+            danger: true,
+            buttons: [{ label: "進入深夜 02:59", onClick: onDone }]
+          });
+        }
+      }
+    }));
+    buttons.push({
+      label: "← 返回上一步",
+      subtle: true,
+      onClick: () => {
+        if (typeof onBack === "function") onBack();
+      }
+    });
+    buttons.push({
+      label: "暫時收起，先查看訊息與備忘錄",
+      subtle: true,
+      onClick: () => {
+        if (typeof onDefer === "function") onDefer();
+      }
+    });
     showSysModal({
       title: "選擇你要親自出面安撫的對象",
       body: "系統不會提示誰出現了真正的記憶異常。請根據這幾天的對話與跨 App 細節自行判斷：",
       vertical: true,
-      buttons: ALL_NPC_IDS.map((npcId) => ({
-        label: `${DATA.npcs[npcId].name}（${DATA.npcs[npcId].role}）`,
-        onClick: () => {
-          const isTrueAnchor = npcId === gameState.truth.anomalyNPC;
-          syncGameClock("22:30");
-
-          if (isTrueAnchor) {
-            gameState.anomalyStatus = "anchored";
-            recordNpcEngagement(npcId, "nightActions");
-            if (gameState.chats[npcId]) {
-              gameState.chats[npcId].pendingOptions = (gameState.chats[npcId].pendingOptions || []).filter((o) => o.kind !== "subtle_anchor_anomaly");
-              if (Array.isArray(gameState.chats[npcId].sceneQueue)) {
-                gameState.chats[npcId].sceneQueue = gameState.chats[npcId].sceneQueue.filter(
-                  (sc) => sc.tag !== "subtle_anchor_anomaly" && !(sc.options || []).some((o) => o.kind === "subtle_anchor_anomaly")
-                );
-              }
-              flushChatSceneQueue(npcId);
-            }
-            gameState.timelineStability = clamp(gameState.timelineStability + 15, 0, 100);
-            gameState.npcs[npcId].trust = clamp(gameState.npcs[npcId].trust + 15, 0, 100);
-            // 裂縫反噬一：主角自身異常度 +20 + 劇烈幻覺 Glitch
-            adjustAnomalyLevel(20);
-            triggerGlitchBurst(true);
-
-            // 裂縫反噬二：敵方裂縫竊聽雙面刃（imposter / desperate_shifter / alt_lover 竊聽你說出的私密細節）
-            const hostileEavesdroppers = ["imposter", "desperate_shifter", "alt_lover"];
-            const isHostile = hostileEavesdroppers.includes(gameState.truth.contactIdentity);
-            if (isHostile) {
-              gameState.riftEavesdropped = true;
-              gameState.trapDepth += 1;
-              gameState.causalFalloutLog.push(`Day ${dayNum} 晚深度安撫異常點時，敵對聯絡人透過未閉合裂縫竊聽了你吐露的私密細節（trapDepth +1）。`);
-            }
-
-            const txt = fmt(outcomes.hitSuccessByNpc[npcId]);
-            enqueueChatScene(npcId, {
-              messages: [{ sender: "incoming", text: txt, time: "22:32" }],
-              options: [],
-              priority: "normal"
-            });
-            addClue(`clue_night_anchor_ok_${dayNum}`, `${DATA.npcs[npcId].name} 現實定錨成功（伴隨強烈反噬）`, `你消耗夜間配額穩住了 ${DATA.npcs[npcId].name}（穩定度 +15），但自身異常度劇增（+20），且口袋裡的手機在談話期間曾異常發燙，彷彿有誰隔著裂縫聽見了你們的對話。`);
-            gameState.nightActionHistory.push(`Day ${dayNum} 晚：盲選安撫 ${DATA.npcs[npcId].name} → ✔ 命中真異常點定錨（穩定度 +15 / 異常度 +20${isHostile ? " / ⚠ 遭敵方裂縫竊聽" : ""}）。`);
-            showSysModal({
-              title: `與 ${DATA.npcs[npcId].name} 核對現實完成`,
-              body: `${txt}\n\n（離開時，你感到劇烈耳鳴與視線閃爍；摸向口袋時，手機背蓋正異常發燙，麥克風指示燈似乎剛熄滅。）`,
-              buttons: [{ label: "進入深夜 02:59", onClick: onDone }]
-            });
-          } else {
-            gameState.npcs[npcId].trust = clamp(gameState.npcs[npcId].trust - 15, 0, 100);
-            gameState.npcs[npcId].suspicion = clamp(gameState.npcs[npcId].suspicion + 12, 0, 100);
-            const txt = fmt(outcomes.missBacklashByNpc[npcId]);
-            enqueueChatScene(npcId, {
-              messages: [{ sender: "incoming", text: txt, time: "22:32" }],
-              options: [],
-              priority: "normal"
-            });
-            gameState.nightActionHistory.push(`Day ${dayNum} 晚：盲選安撫 ${DATA.npcs[npcId].name} → ✘ 誤判正常人，浪費配額且對方信任下降。`);
-            showSysModal({
-              title: `${DATA.npcs[npcId].name} 似乎覺得你疑神疑鬼`,
-              body: txt,
-              danger: true,
-              buttons: [{ label: "進入深夜 02:59", onClick: onDone }]
-            });
-          }
-        }
-      }))
+      buttons
     });
   }
 
@@ -6898,14 +7069,21 @@
       }
       enqueueChatScene("unknown", {
         messages: msgs,
-        options: conf.stage1Probes.map((p) => ({
-          id: p.id,
-          label: p.label,
-          playerText: p.label,
-          probe: p,
-          kind: "day6_stage1_probe",
-          isFormal: true
-        })),
+        options: conf.stage1Probes
+          .filter((p) => !p.requiresFlag || Boolean(
+            p.requiresFlag === "childhoodSecretUnlocked"
+              ? (gameState.childhoodSecretUnlocked || (gameState.flags && gameState.flags.childhoodSecretUnlocked))
+              : (gameState.flags && gameState.flags[p.requiresFlag])
+          ))
+          .map((p) => ({
+            id: p.id,
+            label: p.label,
+            playerText: p.label,
+            probe: p,
+            kind: "day6_stage1_probe",
+            requiresFlag: p.requiresFlag || null,
+            isFormal: true
+          })),
         priority: "high"
       });
       recordFlowchartSnapshot("d6_night", "Day 6 深夜雙軸對質");
@@ -7585,7 +7763,13 @@
   }
 
   function advanceToNextStage() {
-    if (!gameState || !gameState.canAdvance) return;
+    if (!gameState) return;
+    if (gameState.pendingQuotaAction) {
+      SoundEngine.playTypingTick();
+      reopenPendingQuotaModal();
+      return;
+    }
+    if (!gameState.canAdvance) return;
     SoundEngine.playTypingTick();
 
     const d = gameState.day;
@@ -9466,6 +9650,13 @@
     });
 
     $("btn-advance-time").addEventListener("click", advanceToNextStage);
+    const pendingQuotaBanner = $("pending-quota-banner");
+    if (pendingQuotaBanner) {
+      pendingQuotaBanner.addEventListener("click", () => {
+        SoundEngine.playTypingTick();
+        reopenPendingQuotaModal();
+      });
+    }
 
     // 相簿分頁與燈箱
     document.querySelectorAll("[data-gallery-filter]").forEach((tab) => {
@@ -10008,7 +10199,7 @@
 
   /* iPhone / iPad 手勢縮放與橡皮筋拖動鎖定（僅放行內部捲動容器） */
   function initMobileViewportLock() {
-    const SCROLLABLE_SEL = ".app-scroll, .chat-messages, .reply-options, .init-scroll, .ending-scroll, .archive-modal-body, .cloud-modal-body, .sys-modal-actions.actions-vertical, .term-log-output, .side-console";
+    const SCROLLABLE_SEL = ".app-scroll, .chat-messages, .reply-options, .init-scroll, .ending-scroll, .archive-modal-body, .cloud-modal-body, .sys-modal-card, .sys-modal-actions.actions-vertical, .term-log-output, .side-console";
     const INTERACTIVE_SEL = "input, textarea, select, label, button, a, summary, [role='button'], [role='tab']";
     let touchStartY = 0;
     let lastTouchEndTime = 0;

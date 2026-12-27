@@ -260,7 +260,7 @@ window.STORY_DATA = {
       surfaceTrait: "古靈精怪、愛撒嬌但其實很細心，常跟哥哥要宵夜或報備近況",
       deepTrait: "與主角共享外人絕不知情的童年私密記憶（舊家陽台鐵盒裡的玻璃彈珠與手腕疤痕），是驗證對方身份的核心試金石",
       speechStyle: "輕快自然、偶爾帶點吐槽哥哥的語氣，焦急時會連發短句",
-      profileBio: "在市區念大學兼職的親妹妹，平常嘴上愛吐槽我其實最愛操心。小時候我跟她在舊家陽台花盆底埋過生鏽的鐵皮糖果盒，裡面放著一顆缺角的藍色彈珠，連爸媽都不知道。",
+      profileBio: "在市區念大學兼職的親妹妹，住在舊家附近，平常嘴上愛吐槽我，其實最愛操心我有沒有按時吃飯。",
       initialStats: { affection: 78, trust: 52, possessiveness: 30, suspicion: 5, anomalyAwareness: 5 },
       anchorOverrides: {
         day5: {
@@ -1330,34 +1330,34 @@ window.STORY_DATA = {
     sister_nian: {
       day1: [
         {
-          id: "nian_d1_box",
+          id: "nian_d1_balcony",
           messages: [
-            "「哥！我剛回舊家幫媽整理陽台，差點把我們小時候埋在花盆底下的那個生鏽糖果鐵盒挖出來哈哈哈！」",
-            "「裡面那顆缺角的藍色彈珠居然還在耶。你這週末有空回來吃飯嗎？」"
+            "「哥！我剛回舊家幫媽整理陽台，在書架底層翻到一本以前的舊相簿，陽光把那張照片邊邊曬得超黃哈哈哈！」",
+            "「你這週末有空回來吃飯嗎？我想順便拿給你看。」"
           ],
           replies: [
-            { id: "nian_d1_b_r1", text: "「別亂動那個盒子啊！週末我盡量排時間回去，順便帶你愛吃的泡芙。」", npcReply: "「耶！就知道哥最好了，我先幫你把鐵盒藏回原位！」", effects: { npc: "sister_nian", affection: 10, trust: 8, anomalyLevel: -5 } },
+            { id: "nian_d1_b_r1", text: "「別亂塞回去弄丟了！週末我盡量排時間回去，順便帶你愛吃的泡芙。」", npcReply: "「耶！就知道哥最好了，我幫你把相簿收好放回原位！」", effects: { npc: "sister_nian", affection: 10, trust: 8, anomalyLevel: -5 } },
             { id: "nian_d1_b_r2", text: "「居然還留著……這週有點忙，下週再回去吧。」", npcReply: "「好吧，你自己在外頭記得按時吃飯喔。」", effects: { npc: "sister_nian", affection: 4, trust: 4 } }
           ]
         },
         {
           id: "nian_d1_scar",
           messages: [
-            "「哥，我剛在學校切水果差點劃到手，突然想起小時候你為了幫我撿滾進排水溝的彈珠，結果自己摔破左手腕留了一道疤……」",
-            "「那件事連媽都不知道，你現在手腕吹冷風還會不會不舒服啊？」"
+            "「哥，我剛在學校切水果差點劃到手，嚇了我一大跳……還好沒事。」",
+            "「你最近工作那麼忙，在外面一定要注意安全、別再老是熬夜喔！」"
           ],
           replies: [
-            { id: "nian_d1_s_r1", text: "「早就不痛了，倒是你自己切水果專心點，別毛手毛腳的。」", npcReply: "「知道啦老哥～你最近別老是熬夜喔！」", effects: { npc: "sister_nian", affection: 10, trust: 8, anomalyLevel: -5 } },
-            { id: "nian_d1_s_r2", text: "「沒事，小傷而已。你在學校自己小心。」", npcReply: "「好喔，週末見！」", effects: { npc: "sister_nian", affection: 6, trust: 5 } }
+            { id: "nian_d1_s_r1", text: "「切水果專心點，別毛手毛腳的。我這邊沒事，放心。」", npcReply: "「知道啦老哥～你最近別老是熬夜喔！」", effects: { npc: "sister_nian", affection: 10, trust: 8, anomalyLevel: -5 } },
+            { id: "nian_d1_s_r2", text: "「沒事就好，你在學校自己小心。」", npcReply: "「好喔，週末見！」", effects: { npc: "sister_nian", affection: 6, trust: 5 } }
           ]
         },
         {
           id: "nian_d1_soup",
           messages: [
-            "「哥！媽燉了蘿蔔排骨湯讓我問你今晚回不回來喝？順便提醒你，舊家陽台那個生鏽鐵盒我沒跟媽說喔，保密到底！」"
+            "「哥！媽燉了蘿蔔排骨湯讓我問你今晚回不回來喝？她說你最近好像都沒好好回家吃飯。」"
           ],
           replies: [
-            { id: "nian_d1_su_r1", text: "「算你講義氣。今晚加班先不回去了，幫我跟媽說週末回去喝。」", npcReply: "「好滴，我幫你轉達！別太晚睡喔哥。」", effects: { npc: "sister_nian", affection: 8, trust: 8 } },
+            { id: "nian_d1_su_r1", text: "「今晚加班先不回去了，幫我跟媽說週末一定回去喝。」", npcReply: "「好滴，我幫你轉達！別太晚睡喔哥。」", effects: { npc: "sister_nian", affection: 8, trust: 8 } },
             { id: "nian_d1_su_r2", text: "「收到，最近事比較多，晚點再聯絡。」", npcReply: "「嗯嗯，哥你聲音聽起來好累，早點休息。」", effects: { npc: "sister_nian", affection: 4, trust: 4 } }
           ]
         }
@@ -1389,31 +1389,31 @@ window.STORY_DATA = {
       day4: [
         {
           id: "nian_d4_home",
-          label: "約妹妹阿念在車站旁吃熱甜湯（確認童年記憶）",
-          summary: "阿念捧著熱紅豆湯跟你聊起舊家陽台與小時候的糗事，平實的親情讓你暫時喘了口氣。",
+          label: "約妹妹阿念在車站旁吃熱甜湯（聊聊舊家往事）",
+          summary: "阿念捧著熱紅豆湯跟你聊起舊家陽台與小時候的秘密，平實的親情讓你暫時喘了口氣。",
           npcMessages: [
-            "「哥，你手腕上那道疤還在，舊家陽台的生鏽鐵盒和缺角藍彈珠也還在——不管外面怎麼怪，我們家的人都在這。」",
-            "「如果有人假裝很了解你，你就拿陽台鐵盒去考他，外人絕對不可能知道的！」"
+            "「哥，你還記得嗎？我們小時候在舊家陽台花盆底埋過一個生鏽的鐵皮糖果盒，裡面放著一顆缺角的藍色彈珠，連爸媽都不知道。」",
+            "「那天為了藏盒子你還摔破了左手腕留了一道疤——如果有人假裝很了解你，你就拿陽台鐵盒去考他，外人絕對不可能知道的！」"
           ],
           effects: { npc: "sister_nian", affection: 18, trust: 18 }
         },
         {
           id: "nian_d4_campus",
-          label: "去大學門口接阿念順便散步聊天",
-          summary: "校園外路燈柔和，阿念把剛買的熱烤地瓜塞進你手裡。",
+          label: "去大學門口接阿念順便散步翻舊物",
+          summary: "校園外路燈柔和，阿念把剛買的熱烤地瓜塞進你手裡，兩人聊起了誰也沒告訴過的童年往事。",
           npcMessages: [
             "「哥，你這幾天眉頭皺得超緊，到底遇到什麼事了？」",
-            "「反正不管怎樣，我永遠站你這邊。記住我們小時候的暗號喔。」"
+            "「你放心，我們小時候在舊家陽台花盆底藏的那個生鏽鐵皮糖果盒，裡面那顆缺角的藍色彈珠我一直沒動過——連那天你摔破左手腕留下的疤，我都記得清清楚楚。」"
           ],
           effects: { npc: "sister_nian", affection: 16, trust: 20 }
         },
         {
           id: "nian_d4_cafe",
-          label: "帶阿念去吃她最愛的泡芙店",
-          summary: "甜品店裡暖氣很足，阿念一邊吃泡芙一邊認真盯著你看。",
+          label: "帶阿念去吃泡芙、聊聊舊家回憶",
+          summary: "甜品店裡暖氣很足，阿念一邊吃泡芙一邊認真盯著你看，說起只有兄妹倆知道的舊秘密。",
           npcMessages: [
-            "「好久沒跟你這樣安靜坐著吃東西了。」",
-            "「哥，如果你這兩天真的覺得不對勁，就回家住幾天好不好？」"
+            "「好久沒跟你這樣安靜坐著吃東西了。我上週整理舊家陽台時，花盆底那個生鏽鐵皮糖果盒還在喔，裡面那顆缺角的藍色彈珠也沒不見。」",
+            "「想起小時候為了藏它摔破左手腕留了道疤還不敢告訴媽……哥，你如果覺得最近哪裡怪怪的，就拿這件事去試試那些人吧。」"
           ],
           effects: { npc: "sister_nian", affection: 20, trust: 16 }
         }
@@ -1825,9 +1825,9 @@ window.STORY_DATA = {
       category: "normal",
       scene: "childhood_photo",
       dateStamp: "舊家陽台回憶",
-      caption: "泛黃的童年合照。你和妹妹阿念站在舊家陽台花盆旁笑得很開心。照片背面留著小時候用鉛筆寫的歪斜字跡：『陽台花盆底生鏽鐵皮糖果盒＝缺角藍色彈珠＋秘密基地』——那天為了藏盒子還摔破左手腕留了道疤，一直沒敢告訴媽。（相簿翻頁處，2022 與 2024 年之間留著一道整齊的美工刀割痕，但前後紙頁都乾爽無發霉。）",
-      unstableCaption: "泛黃的童年合照——照片邊緣浮現微弱雜訊，站在阿念身旁的你的輪廓比昨天更模糊了一些；背面寫著『陽台花盆底鐵皮糖果盒＝缺角藍色彈珠』與摔破左手腕那道疤的鉛筆字也淡得快看不清了。",
-      inspectClue: "花盆底下正是你和阿念小時候藏著生鏽糖果鐵盒與缺角藍色彈珠的位置。"
+      caption: "泛黃的童年合照。你和妹妹阿念站在舊家陽台花盆旁笑得很開心，陽光把兩個人的影子拉得很長。（相簿翻頁處，2022 與 2024 年之間留著一道整齊的美工刀割痕，但前後紙頁都乾爽無發霉。）",
+      unstableCaption: "泛黃的童年合照——照片邊緣浮現微弱雜訊，站在阿念身旁的你的輪廓比昨天更模糊了一些，相簿翻頁間那道整齊的割痕在螢幕反光下顯得格外刺眼。",
+      inspectClue: "照片裡的舊家陽台陽光刺眼，相簿 2022 與 2024 年之間留有一道整齊的美工刀割痕，像是有人刻意撕走了中間那一年的頁面。"
     }
   },
 
@@ -2148,6 +2148,7 @@ window.STORY_DATA = {
           },
           {
             id: "d4_q4",
+            requiresFlag: "childhoodSecretUnlocked",
             label: "「你既然這麼了解我——那我跟妹妹阿念小時候在舊家陽台埋了什麼？」",
             answers: {
               future_self: "「生鏽的鐵皮糖果盒，裡面裝著一顆缺角的藍色彈珠。我連那天你摔破左手腕沒敢告訴媽都記得清清楚楚。現在你肯信我了嗎？」",
@@ -3021,7 +3022,7 @@ window.STORY_DATA = {
       id: "sub_nian_balcony_box",
       meta: "晚間 22:20 ・ 舊家陽台",
       character: "阿念",
-      text: "阿念蹲在花盆旁撥開浮土，確認那個生鏽的鐵皮糖果盒還好好躺在那裡，裡面缺角的藍色玻璃彈珠在月光下泛著微光。她輕輕把土蓋回去，小聲嘀咕：「奇怪，今天為什麼突然一直想確認這個盒子還在不在？」"
+      text: "阿念蹲在舊家陽台花盆旁，指尖輕輕撥平鬆動的泥土，確認底下藏著的舊東西還安穩待在原位。她起身拍拍灰塵，小聲嘀咕：「奇怪，今天為什麼突然一直想確認那東西還在不在？」"
     },
     {
       id: "sub_gu_ward_round",
@@ -3057,6 +3058,7 @@ window.STORY_DATA = {
     stage1Probes: [
       {
         id: "probe_nian_box",
+        requiresFlag: "childhoodSecretUnlocked",
         label: "「你連我跟妹妹阿念在舊家陽台埋過什麼都答不出來，你根本不是最親近我的人。」",
         hitsIdentities: ["desperate_shifter", "imposter"],
         hitResponses: {
@@ -3269,50 +3271,50 @@ window.STORY_DATA = {
     /* 選項 A：親自指定安撫對象的命中與誤判對話（6 位 NPC 全覆蓋） */
     
     day5: {
-      title: "Day 5 黃昏・最後一搏衝刺配額（限擇一人）",
-      prompt: "明天就是最後攤牌日。天黑前你只剩最後一次親自出面深談的機會——選對關鍵夥伴並將信任推過門檻，就能在 Day 7 握住保命籌碼：",
+      title: "Day 5 黃昏・最後的深談（限擇一人）",
+      prompt: "明天就是十二月九日。天黑前你只剩最後一次親自出面深談的機會，你決定去找誰：",
       choices: {
         reporter_song: {
           npcId: "reporter_song",
-          label: "找宋清霧核對 1209 獨家證據（媒體輿論線）",
+          label: "找宋清霧核對 1209 獨家證據",
           effects: { npc: "reporter_song", trust: 22, affection: 6 },
           npcReply: "「你今天願意親自把原件帶過來跟我逐條核對，這份誠意我收下了。明天只要你開口攤牌，我的獨立媒體鏡像通道隨時為你待命。」",
           summary: "你趕在黃昏前與宋清霧完成關鍵證據交叉比對，雙方信任大幅躍升。"
         },
         xu_jiayan: {
           npcId: "xu_jiayan",
-          label: "找許嘉言做終端日誌深度掃描（技術反制線）",
+          label: "找許嘉言做終端日誌深度掃描",
           effects: { npc: "xu_jiayan", trust: 22, affection: 6 },
           npcReply: "「好，這些原始時間戳終於拼起來了。我今晚回去就幫你寫好本地攔截憑證，明天攤牌時別再藏著掖著。」",
           summary: "許嘉言徹底相信你並非胡言亂語，開始為你準備底層技術反制腳本。"
         },
         dr_gu: {
           npcId: "dr_gu",
-          label: "去聖安醫院找顧沉核對急診密檔（醫療掩護線）",
+          label: "去聖安醫院找顧沉核對急診密檔",
           effects: { npc: "dr_gu", trust: 22, affection: 6 },
           npcReply: "「謝謝你沒有隱瞞實情。我會把三年前 1209 的封存座標先整理出來，明天你若真的需要庇護，直接來找我。」",
           summary: "顧沉放下醫師戒心，承諾成為你在醫療與物理掩護上的後盾。"
         },
         zhou_yuan: {
           npcId: "zhou_yuan",
-          label: "找周予安把車加滿油並約好凌晨暗號（萬用物理外援）",
+          label: "找周予安把車加滿油並約好凌晨暗號",
           effects: { npc: "zhou_yuan", trust: 22, affection: 8 },
           npcReply: "「行啊死黨，這才像話！我現在就去把油加滿、後備箱塞好工具。不管哪條路出事，明天凌晨我都挺你到底！」",
           summary: "周予安拍胸脯答應無條件當你的凌晨物理外援，隨時準備開車接應或物理破局。"
         },
         lin_zhixia: {
           npcId: "lin_zhixia",
-          label: "陪林知夏走完黃昏河堤並約定現世暗號（貼身守夜線）",
+          label: "陪林知夏走完黃昏河堤並約定現世暗號",
           effects: { npc: "lin_zhixia", trust: 22, affection: 12, timelineStability: 6, anomalyLevel: -20, realityAnchorShield: 1 },
           npcReply: "「這幾天你雖然很累，但你最後還是選擇來到我身邊……明天不管有多可怕，我都會牽著你不放。」",
           summary: "你在黃昏河堤牢牢穩住了與林知夏的羈絆。微涼晚風與她平穩的呼吸聲一點點蓋過腦海裡紛亂的雜訊，讓你的神智重新沉澱下來。"
         },
         sister_nian: {
           npcId: "sister_nian",
-          label: "回家陪阿念翻看舊相簿與手抄記憶（血緣防遺忘線）",
+          label: "回家陪阿念翻看舊相簿與手抄記憶",
           effects: { npc: "sister_nian", trust: 22, affection: 12, timelineStability: 8, anomalyLevel: -20, realityAnchorShield: 1 },
-          npcReply: "「哥，太好了，你真的都還記得！我把所有細節都記在筆記本裡了，明天絕不讓任何東西把你從這個世界抹掉！」",
-          summary: "你與阿念逐一核對童年記憶。指尖撫過泛黃的紙本筆記，耳底尖銳的電流干擾聲竟隨之消散大半，現實的邊界再次變得清晰。"
+          npcReply: "「哥，太好了，舊家陽台花盆底那個生鏽鐵皮糖果盒跟缺角藍彈珠你都還記得！連那天摔破左手腕留疤的事我也抄進筆記本了，明天絕不讓任何東西把你抹掉！」",
+          summary: "你與阿念逐一核對童年記憶，再次確認了舊家陽台花盆底的鐵皮糖果盒、缺角藍色彈珠與左手腕舊疤。指尖撫過泛黃的紙本筆記，耳底尖銳的電流干擾聲隨之消散大半，現實的邊界再次變得清晰。"
         }
       }
     },
