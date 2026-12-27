@@ -4516,9 +4516,18 @@ body.lightbox-active .sys-drawer-toggle {
 .msg-speaker-head.tone-ally { color: #93c5fd; }
 .msg-speaker-head.tone-ally .msg-speaker-tag { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
 
+.term-shards-hint {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: rgba(251, 191, 36, 0.85);
+  letter-spacing: 0.08em;
+  margin-top: 2px;
+}
+
 .origin-ritual-bar {
   position: relative;
   z-index: 48;
+  flex-shrink: 0;
   margin: 4px 12px 2px;
   padding: 8px 10px;
   border-radius: 12px;
@@ -4585,22 +4594,41 @@ body.lightbox-active .sys-drawer-toggle {
 .lightbox-photo-frame.ritual-clear .lightbox-img {
   filter: none !important;
   opacity: 1 !important;
+  transition: filter 0.6s ease, opacity 0.6s ease;
 }
 
 .lightbox-photo-frame.ritual-clear .photo-fx-glitch {
   opacity: 0 !important;
   animation: none !important;
+  transition: opacity 0.45s ease;
 }
 
 @keyframes iconDissolveLight {
   0% { opacity: 1; transform: scale(1); filter: brightness(1); }
-  45% { opacity: 1; transform: scale(1.18) rotate(3deg); filter: brightness(2.4) drop-shadow(0 0 18px #ffffff); }
-  100% { opacity: 0; transform: scale(0.35) translateY(-14px); filter: blur(6px) brightness(3); }
+  40% { opacity: 1; transform: scale(1.22) rotate(3deg); filter: brightness(2.6) drop-shadow(0 0 22px #fff7d6); }
+  100% { opacity: 0; transform: scale(0.28) translateY(-18px); filter: blur(8px) brightness(3.2); }
+}
+
+@keyframes iconParticleBurst {
+  0% { opacity: 0; transform: scale(0.5); }
+  40% { opacity: 0.95; transform: scale(1.2); }
+  100% { opacity: 0; transform: scale(2.1) translateY(-16px); }
 }
 
 .app-icon-btn.icon-dissolving {
-  animation: iconDissolveLight 1.35s ease forwards;
+  position: relative;
+  animation: iconDissolveLight 1.5s ease forwards;
   pointer-events: none;
+}
+
+.app-icon-btn.icon-dissolving::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 22px;
+  background: radial-gradient(circle, rgba(255, 251, 235, 0.95) 0%, rgba(253, 224, 71, 0.35) 38%, rgba(255, 255, 255, 0) 72%);
+  pointer-events: none;
+  animation: iconParticleBurst 1.4s ease-out forwards;
 }
 
 .status-time.dawn-shift {
