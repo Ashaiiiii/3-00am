@@ -75,5 +75,22 @@ window.GAMES = [
     accent: "#f97316",
     badge: "2.5D",
     createdAt: "2026-12"
+  },
+  {
+    id: "consciousness-odyssey",
+    order: 4,
+    title: "意識之途：無盡命運",
+    subtitle: "CONSCIOUSNESS ODYSSEY · 120 FATE CARDS",
+    description:
+      "120 張奇幻多層嵌套事件卡 × 凡人／永生雙紀元 × 12 種跨世輪迴印記。扮演純粹意識踏入無盡命運，解鎖 30 個永久稱號、20 種結局與雲端輪迴排行榜。",
+    tags: ["文字冒險", "奇幻多結局", "輪迴養成", "雲端存檔"],
+    players: "單人輪迴 · 雲端排行",
+    path: "./games/consciousness-odyssey/",
+    storagePrefix: "consciousness-odyssey_",
+    cover: "",
+    artTheme: "consciousness",
+    accent: "#7c3aed",
+    badge: "120卡",
+    createdAt: "2026-12"
   }
 ];

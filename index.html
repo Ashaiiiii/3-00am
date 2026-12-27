@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#090a0d" />
-  <meta name="description" content="獨立網頁小遊戲合集平台，收錄《凌晨三點的手機》、《拳擊手大對決》、《街頭爆破：炸彈人》等原創作品，點擊即玩，持續擴充中。" />
+  <meta name="description" content="獨立網頁小遊戲合集平台，收錄《凌晨三點的手機》、《拳擊手大對決》、《街頭爆破：炸彈人》、《意識之途：無盡命運》等原創作品，點擊即玩，持續擴充中。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090a0d'/%3E%3Crect x='14' y='14' width='15' height='15' rx='3' fill='%23e8eaed'/%3E%3Crect x='35' y='14' width='15' height='15' rx='3' fill='%23dc2626'/%3E%3Crect x='14' y='35' width='15' height='15' rx='3' fill='%23d97706'/%3E%3Crect x='35' y='35' width='15' height='15' rx='3' fill='%23e8eaed' opacity='0.35'/%3E%3C/svg%3E" />
   <title>遊戲合集 — Game Hub</title>
   <link rel="stylesheet" href="./hub.css" />
@@ -338,6 +338,120 @@
         return svg;
       }
 
+      function buildConsciousnessPoster() {
+        const svg = svgEl("svg", {
+          viewBox: "0 0 640 360",
+          class: "card-poster-svg",
+          role: "img",
+          "aria-label": "意識之途：無盡命運星界海報"
+        });
+
+        const defs = svgEl("defs");
+
+        const bgGrad = svgEl("linearGradient", { id: "co-bg", x1: "0", y1: "0", x2: "1", y2: "1" });
+        bgGrad.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#070614" }),
+          svgEl("stop", { offset: "50%", "stop-color": "#110d29" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#1a0d22" })
+        );
+
+        const coreGlow = svgEl("radialGradient", { id: "co-core", cx: "50%", cy: "50%", r: "52%" });
+        coreGlow.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#c4b5fd", "stop-opacity": "0.55" }),
+          svgEl("stop", { offset: "26%", "stop-color": "#7c3aed", "stop-opacity": "0.32" }),
+          svgEl("stop", { offset: "58%", "stop-color": "#38bdf8", "stop-opacity": "0.1" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#070614", "stop-opacity": "0" })
+        );
+
+        const crimsonNeb = svgEl("radialGradient", { id: "co-crimson", cx: "16%", cy: "82%", r: "45%" });
+        crimsonNeb.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#e11d48", "stop-opacity": "0.28" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#070614", "stop-opacity": "0" })
+        );
+
+        const starNeb = svgEl("radialGradient", { id: "co-star", cx: "84%", cy: "22%", r: "45%" });
+        starNeb.append(
+          svgEl("stop", { offset: "0%", "stop-color": "#38bdf8", "stop-opacity": "0.26" }),
+          svgEl("stop", { offset: "100%", "stop-color": "#070614", "stop-opacity": "0" })
+        );
+
+        const cardGrad = svgEl("linearGradient", { id: "co-card", x1: "0", y1: "0", x2: "1", y2: "1" });
+        cardGrad.append(
+          svgEl("stop", { offset: "0%", "stop-color": "rgba(167,139,250,0.28)" }),
+          svgEl("stop", { offset: "100%", "stop-color": "rgba(30,27,75,0.68)" })
+        );
+
+        defs.append(bgGrad, coreGlow, crimsonNeb, starNeb, cardGrad);
+        svg.append(defs);
+
+        // Backdrop & dual-era nebulae
+        svg.append(
+          svgEl("rect", { width: "640", height: "360", fill: "url(#co-bg)" }),
+          svgEl("rect", { width: "640", height: "360", fill: "url(#co-crimson)" }),
+          svgEl("rect", { width: "640", height: "360", fill: "url(#co-star)" }),
+          svgEl("rect", { width: "640", height: "360", fill: "url(#co-core)" })
+        );
+
+        // Distant stars
+        const stars = [
+          [56, 48, 1.5], [122, 92, 1.1], [174, 34, 1.8], [248, 66, 1.0],
+          [392, 42, 1.3], [468, 86, 1.7], [534, 52, 1.2], [590, 108, 1.6],
+          [86, 188, 1.2], [148, 286, 1.5], [224, 314, 1.1], [428, 306, 1.4],
+          [512, 268, 1.8], [576, 312, 1.2], [68, 318, 1.4], [552, 194, 1.1]
+        ];
+        stars.forEach(([cx, cy, r], i) => {
+          svg.append(svgEl("circle", {
+            cx, cy, r,
+            fill: i % 3 === 0 ? "#bae6fd" : i % 3 === 1 ? "#fde68a" : "#e9d5ff",
+            opacity: String(0.45 + (i % 4) * 0.14)
+          }));
+        });
+
+        // Floating fate cards flanking the astrolabe
+        const leftCard = svgEl("g", { transform: "translate(148 182) rotate(-16)" });
+        leftCard.append(
+          svgEl("rect", { x: "-38", y: "-58", width: "76", height: "116", rx: "8", fill: "url(#co-card)", stroke: "rgba(251,113,133,0.55)", "stroke-width": "1.6" }),
+          svgEl("rect", { x: "-30", y: "-50", width: "60", height: "100", rx: "5", fill: "none", stroke: "rgba(251,191,36,0.35)", "stroke-width": "1" }),
+          svgEl("path", { d: "M0,-22 L12,0 L0,22 L-12,0 Z", fill: "none", stroke: "#fda4af", "stroke-width": "1.6" }),
+          svgEl("circle", { cx: "0", cy: "0", r: "3.5", fill: "#fb7185" })
+        );
+        const rightCard = svgEl("g", { transform: "translate(492 182) rotate(16)" });
+        rightCard.append(
+          svgEl("rect", { x: "-38", y: "-58", width: "76", height: "116", rx: "8", fill: "url(#co-card)", stroke: "rgba(56,189,248,0.6)", "stroke-width": "1.6" }),
+          svgEl("rect", { x: "-30", y: "-50", width: "60", height: "100", rx: "5", fill: "none", stroke: "rgba(186,230,253,0.35)", "stroke-width": "1" }),
+          svgEl("circle", { cx: "0", cy: "0", r: "14", fill: "none", stroke: "#7dd3fc", "stroke-width": "1.6" }),
+          svgEl("circle", { cx: "0", cy: "0", r: "3.5", fill: "#e0f2fe" })
+        );
+        svg.append(leftCard, rightCard);
+
+        // Celestial astrolabe rings
+        const astro = svgEl("g", { transform: "translate(320 180)" });
+        astro.append(
+          svgEl("circle", { r: "132", fill: "none", stroke: "rgba(196,181,253,0.28)", "stroke-width": "1.5" }),
+          svgEl("circle", { r: "116", fill: "none", stroke: "rgba(251,191,36,0.35)", "stroke-width": "1", "stroke-dasharray": "4 7" }),
+          svgEl("ellipse", { rx: "126", ry: "46", fill: "none", stroke: "rgba(125,211,252,0.42)", "stroke-width": "1.4", transform: "rotate(-22)" }),
+          svgEl("ellipse", { rx: "126", ry: "46", fill: "none", stroke: "rgba(251,113,133,0.32)", "stroke-width": "1.2", transform: "rotate(24)" }),
+          svgEl("circle", { r: "74", fill: "rgba(15,12,38,0.72)", stroke: "rgba(196,181,253,0.58)", "stroke-width": "2" }),
+          svgEl("path", { d: "M-58,0 Q0,-44 58,0 Q0,44 -58,0 Z", fill: "rgba(76,29,149,0.5)", stroke: "#e9d5ff", "stroke-width": "2.2" }),
+          svgEl("circle", { r: "18", fill: "#38bdf8", opacity: "0.28" }),
+          svgEl("circle", { r: "13", fill: "#1e1b4b", stroke: "#bae6fd", "stroke-width": "2" }),
+          svgEl("path", { d: "M0,-30 L4,-4 L30,0 L4,4 L0,30 L-4,4 L-30,0 L-4,-4 Z", fill: "#fef3c7", opacity: "0.86" }),
+          svgEl("circle", { r: "4.5", fill: "#ffffff" }),
+          svgEl("text", {
+            x: "0",
+            y: "100",
+            "text-anchor": "middle",
+            fill: "rgba(233,213,255,0.82)",
+            "font-family": "SFMono-Regular, Menlo, Consolas, monospace",
+            "font-size": "13",
+            "letter-spacing": "6"
+          }, "∞ · FATE · ∞")
+        );
+        svg.append(astro);
+
+        return svg;
+      }
+
       function buildMonogramPoster(game) {
         const accent = game.accent || "#9aa2b1";
         const svg = svgEl("svg", {
@@ -397,6 +511,8 @@
           media.appendChild(buildBoxingPoster());
         } else if (game.artTheme === "bomberman") {
           media.appendChild(buildBombermanPoster());
+        } else if (game.artTheme === "consciousness") {
+          media.appendChild(buildConsciousnessPoster());
         } else {
           media.appendChild(buildMonogramPoster(game));
         }
