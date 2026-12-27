@@ -6334,6 +6334,9 @@
     gameState.dailyQuestionLeft = 1;
     gameState.canAdvance = false;
     syncGameClock("03:00", { force: true });
+    recordFlowchartNode("d1");
+    recordFlowchartNode("tl_" + gameState.timeline);
+    if (gameState.truth && gameState.truth.storyArc) recordFlowchartNode("arc_" + gameState.truth.storyArc);
     const tier = gameState.loopTier || getLoopTier(metaState);
     gameState.loopTier = tier;
     const d1Msgs = [];
@@ -6809,25 +6812,49 @@
         d5RawPacketByIdentity[identityId] || "[DEEP] [LOG] 封包校驗碼異常 // UNKNOWN_NODE"
       );
 
-      // 第三階段：跨時間線紅色故事鎖觸發（Lock A：吹哨線內部封存庫 / Lock B：轉嫁者或大停電線 402 病歷）
+      // 第三階段：跨時間線紅色故事鎖觸發（Lock A：吹哨線內部封存庫 / Lock B：聖安醫院、轉嫁者或大停電線 402 病歷）
       if (!metaState.unlockedStoryLocks) metaState.unlockedStoryLocks = { lockA: false, lockB: false };
       if (!gameState.storyLockTriggered) gameState.storyLockTriggered = {};
-      if (identityId === "guilty_insider" && !metaState.unlockedStoryLocks.lockA && DATA.storyLocks && DATA.storyLocks.lockA) {
-        gameState.activeStoryLock = "lockA";
-        gameState.storyLockTriggered.lockA = "locked";
-        msgs.push({
-          sender: "system",
-          text: `[STORY LOCK A] ${DATA.storyLocks.lockA.title} — ${DATA.storyLocks.lockA.requirementText}（請前往『03:00』終端機輸入金鑰解鎖）`
-        });
-        gameState.terminalLogs.push("[LOCK_A] ENCRYPTED_ARCHIVE // AUTH_REQUIRED: 2_DIGIT_KEY");
-      } else if ((identityId === "desperate_shifter" || arc.id === "arc_blackout_2h") && !metaState.unlockedStoryLocks.lockB && DATA.storyLocks && DATA.storyLocks.lockB) {
-        gameState.activeStoryLock = "lockB";
-        gameState.storyLockTriggered.lockB = "locked";
-        msgs.push({
-          sender: "system",
-          text: `[STORY LOCK B] ${DATA.storyLocks.lockB.title} — ${DATA.storyLocks.lockB.requirementText}（請前往『03:00』終端機輸入金鑰解鎖）`
-        });
-        gameState.terminalLogs.push("[LOCK_B] ST_ANN_402_ENCRYPTED // AUTH_REQUIRED: GATE+FILE");
+      if (identityId === "guilty_insider" && DATA.storyLocks && DATA.storyLocks.lockA) {
+        if (!metaState.unlockedStoryLocks.lockA) {
+          gameState.activeStoryLock = "lockA";
+          gameState.storyLockTriggered.lockA = "locked";
+          msgs.push({
+            sender: "system",
+            text: `[STORY LOCK A] ${DATA.storyLocks.lockA.title} — ${DATA.storyLocks.lockA.requirementText}（請前往『03:00』終端機輸入金鑰解鎖）`
+          });
+          gameState.terminalLogs.push("[LOCK_A] ENCRYPTED_ARCHIVE // AUTH_REQUIRED: 2_DIGIT_KEY");
+        } else if (!gameState.storyLockTriggered.lockA) {
+          gameState.storyLockTriggered.lockA = "unlocked";
+          gameState.fieldEvidence = true;
+          addClue("clue_storylock_lockA", DATA.storyLocks.lockA.unlockClueTitle, DATA.storyLocks.lockA.unlockClueText);
+          msgs.push({
+            sender: "system",
+            text: `[STORY LOCK A 已於歷史輪迴破除 — 密令自動解封] ${DATA.storyLocks.lockA.unlockClueTitle}`
+          });
+          gameState.terminalLogs.push("[LOCK_A] ECHO_UNLOCKED // 1209 BOOT ORDER MOUNTED");
+        }
+      } else if ((identityId === "desperate_shifter" || arc.id === "arc_blackout_2h" || gameState.truth.day7Crisis === "hospital_er") && DATA.storyLocks && DATA.storyLocks.lockB) {
+        if (!metaState.unlockedStoryLocks.lockB) {
+          gameState.activeStoryLock = "lockB";
+          gameState.storyLockTriggered.lockB = "locked";
+          msgs.push({
+            sender: "system",
+            text: `[STORY LOCK B] ${DATA.storyLocks.lockB.title} — ${DATA.storyLocks.lockB.requirementText}（請前往『03:00』終端機輸入金鑰解鎖）`
+          });
+          gameState.terminalLogs.push("[LOCK_B] ST_ANN_402_ENCRYPTED // AUTH_REQUIRED: GATE+FILE");
+        } else if (!gameState.storyLockTriggered.lockB) {
+          gameState.storyLockTriggered.lockB = "unlocked";
+          if (gameState.npcs && gameState.npcs.dr_gu) {
+            gameState.npcs.dr_gu.trust = clamp(gameState.npcs.dr_gu.trust + 10, 0, 100);
+          }
+          addClue("clue_storylock_lockB", DATA.storyLocks.lockB.unlockClueTitle, DATA.storyLocks.lockB.unlockClueText);
+          msgs.push({
+            sender: "system",
+            text: `[STORY LOCK B 已於歷史輪迴破除 — 病歷自動解封] ${DATA.storyLocks.lockB.unlockClueTitle}`
+          });
+          gameState.terminalLogs.push("[LOCK_B] ECHO_UNLOCKED // ST_ANN_402 RECORD MOUNTED");
+        }
       }
 
       enqueueChatScene("unknown", {
@@ -8130,7 +8157,7 @@
     }
 
     // 10. 執念結局・跨越時間線
-    if (id === "alt_lover" && gameState.trustContact >= 75 && decisionId === "accept_override") {
+    if (id === "alt_lover" && (gameState.trustContact >= 75 || gameState.trapDepth >= 2) && decisionId === "accept_override") {
       return byId("ending_5_alt_lover");
     }
 
@@ -8918,6 +8945,27 @@
     }
   }
 
+  function compressStateForSnapshot(state) {
+    const clone = JSON.parse(JSON.stringify(state));
+    if (clone && clone.chats && typeof clone.chats === "object") {
+      Object.values(clone.chats).forEach((c) => {
+        if (!c || typeof c !== "object") return;
+        if (Array.isArray(c.sceneQueue)) {
+          c.sceneQueue.forEach((sq) => {
+            if (sq && typeof sq === "object") delete sq._unreadCounted;
+          });
+        }
+        if (Array.isArray(c.messages) && c.messages.length > 48) {
+          c.messages = c.messages.slice(-48);
+        }
+      });
+    }
+    if (clone && Array.isArray(clone.terminalLogs) && clone.terminalLogs.length > 40) {
+      clone.terminalLogs = clone.terminalLogs.slice(-40);
+    }
+    return clone;
+  }
+
   function recordFlowchartSnapshot(nodeKey, label) {
     recordFlowchartNode(nodeKey);
     if (!gameState || gameState.phase === "ending") return;
@@ -8935,7 +8983,7 @@
         arcTitle: arcObj ? arcObj.title : gameState.truth.storyArc,
         isOriginRoute: Boolean(gameState.isOriginRoute),
         savedAt: Date.now(),
-        state: JSON.parse(JSON.stringify(gameState))
+        state: compressStateForSnapshot(gameState)
       };
       const existingIdx = metaState.flowchartSnapshots.findIndex((s) => s.id === snap.id);
       if (existingIdx >= 0) {
@@ -8955,6 +9003,9 @@
     if (!snap || !snap.state) return;
 
     clearAllRunTimers();
+    SoundEngine.stopHeartbeat();
+    SoundEngine.stopRingtone();
+    SoundEngine.stopCallStatic();
     currentChatId = null;
     gameState = sanitizeAndSyncState(JSON.parse(JSON.stringify(snap.state)));
     // 若在 Day 6 對質之前或重進 Day 6 節點，計入 SL 防追蹤（保留已紀錄失敗次數）
@@ -8965,13 +9016,25 @@
     }
     saveGame();
     syncRevelationUI();
+    syncFastPaceUI();
     document.body.classList.remove("archive-modal-active");
     const overlay = $("archive-modal-overlay");
     if (overlay) overlay.classList.add("hidden");
     syncGameClock(gameState.currentTime, { force: true });
+    updateThemeAndStatus();
+    syncFourthWallTitle();
+    if (isNightPhase(gameState) || gameState.phase === "0300") {
+      SoundEngine.setAmbient("night0300", gameState.anomalyLevel);
+    } else if (gameState.truth && gameState.truth.storyArc === "arc_ferry" && gameState.day === 3) {
+      SoundEngine.setAmbient("rain");
+    } else {
+      SoundEngine.setAmbient("off");
+    }
     if (gameState.isOriginRoute && gameState.day === 7 && gameState.originRitual) {
       syncOriginRitualBar();
       startOriginRitualTimer();
+    } else {
+      syncOriginRitualBar();
     }
     showScreen("screen-home");
     renderHome();
@@ -8997,6 +9060,13 @@
 
     if (!metaState.unlockedStoryLocks) metaState.unlockedStoryLocks = { lockA: false, lockB: false };
     metaState.unlockedStoryLocks[lockId] = true;
+    if (!metaState.discoveredSins || typeof metaState.discoveredSins !== "object") metaState.discoveredSins = {};
+    if (lockId === "lockA") {
+      metaState.discoveredSins.xu_jiayan = true;
+      metaState.discoveredSins.reporter_song = true;
+    } else if (lockId === "lockB") {
+      metaState.discoveredSins.dr_gu = true;
+    }
     saveMeta(metaState);
 
     if (!gameState.storyLockTriggered) gameState.storyLockTriggered = {};
@@ -9023,7 +9093,7 @@
       if (archOv && !archOv.classList.contains("hidden") && activeArchiveTab === "flowchart") {
         openArchiveModal("flowchart");
       }
-    }, 450);
+    }, 480);
     return true;
   }
 
@@ -9034,32 +9104,120 @@
     const officialSeen = Array.isArray(metaState.completedEndings) ? metaState.completedEndings.filter(isOfficialEndingId) : [];
     const curDay = gameState ? gameState.day : null;
     const curTl = gameState ? gameState.timeline : null;
+    const curOrigin = Boolean(gameState && gameState.isOriginRoute);
 
-    const spineHtml = [
-      { key: "d1", label: "Day 1 甦醒" },
-      { key: "d2", label: "Day 2 預言核對" },
-      { key: "d3_pre", label: "Day 3 蝴蝶抉擇" },
-      { key: "d4", label: "Day 4 03:00 侵入" },
-      { key: "d5_night", label: "Day 5 封包劫持" },
-      { key: "d6_night", label: "Day 6 雙軸對質" },
-      { key: "origin_00", label: "ATTEMPT #00" }
-    ].map((n) => {
-      const visited = Boolean(nodes[n.key]);
-      const isCur = Boolean(
-        (curDay === 1 && n.key === "d1") ||
-        (curDay === 2 && n.key === "d2") ||
-        (curDay === 3 && n.key === "d3_pre") ||
-        (curDay === 4 && n.key === "d4") ||
-        (curDay === 5 && n.key === "d5_night") ||
-        (curDay === 6 && n.key === "d6_night")
-      );
-      return `<span class="fc-node ${visited ? "visited" : ""} ${isCur ? "current" : ""}">${visited ? "●" : "○"} ${n.label}</span>`;
-    }).join('<span style="color:#475569;">→</span>');
+    const latestSnapByKey = {};
+    (metaState.flowchartSnapshots || []).forEach((s) => {
+      if (s && s.nodeKey && s.id) latestSnapByKey[s.nodeKey] = s.id;
+    });
 
-    const tlHtml = ["T0", "T1", "T2"].map((tl) => {
-      const visited = Boolean(nodes[`tl_${tl}`]);
-      return `<span class="fc-node ${visited ? "visited" : ""} ${curTl === tl ? "current" : ""}">${tl} 分歧軌道</span>`;
-    }).join("");
+    const nodeCls = (key, isCur) => {
+      const visited = Boolean(nodes[key]);
+      return `fc-svg-node${visited ? " lit" : ""}${isCur ? " current" : ""}${latestSnapByKey[key] ? " clickable" : ""}`;
+    };
+    const snapAttr = (key) => latestSnapByKey[key] ? ` data-jump-snap="${latestSnapByKey[key]}"` : "";
+
+    const t0Lit = Boolean(nodes.tl_T0);
+    const t1Lit = Boolean(nodes.tl_T1);
+    const t2Lit = Boolean(nodes.tl_T2);
+    const d1Lit = Boolean(nodes.d1);
+    const d2Lit = Boolean(nodes.d2);
+    const d3Lit = Boolean(nodes.d3_pre);
+    const d4Lit = Boolean(nodes.d4);
+    const d5Lit = Boolean(nodes.d5_night);
+    const d6Lit = Boolean(nodes.d6_night);
+    const origLit = Boolean(nodes.origin_00 || metaState.originRouteCompleted);
+    const endLit = officialSeen.length > 0;
+    const lockAEdge = locks.lockA ? "fc-edge lit-green" : "fc-edge lit-red";
+    const lockBEdge = locks.lockB ? "fc-edge lit-green" : "fc-edge lit-red";
+
+    const neuralSvg = `
+      <div class="fc-neural-canvas">
+        <svg class="fc-svg" viewBox="0 0 360 192" role="img" aria-label="時間軸神經網絡分歧圖">
+          <!-- 主幹連線 -->
+          <path class="fc-edge${d1Lit && d2Lit ? " lit" : ""}" d="M 38 42 L 96 42" />
+          <path class="fc-edge${d2Lit && d3Lit ? " lit" : ""}" d="M 116 42 L 166 42" />
+          <!-- 三向 T0/T1/T2 分歧 -->
+          <path class="fc-edge${d3Lit && t0Lit ? " lit" : ""}" d="M 184 42 C 204 42, 206 18, 232 18" />
+          <path class="fc-edge${d3Lit && t1Lit ? " lit" : ""}" d="M 184 42 L 232 42" />
+          <path class="fc-edge${d3Lit && t2Lit ? " lit" : ""}" d="M 184 42 C 204 42, 206 66, 232 66" />
+          <!-- 匯流至 D4 -> D5 -> D6 -> 14 結局 -->
+          <path class="fc-edge${t0Lit && d4Lit ? " lit" : ""}" d="M 262 18 C 282 18, 282 42, 302 42" />
+          <path class="fc-edge${t1Lit && d4Lit ? " lit" : ""}" d="M 262 42 L 302 42" />
+          <path class="fc-edge${t2Lit && d4Lit ? " lit" : ""}" d="M 262 66 C 282 66, 282 42, 302 42" />
+          <path class="fc-edge${d4Lit && d5Lit ? " lit" : ""}" d="M 318 48 L 318 106 L 106 106" />
+          <path class="fc-edge${d5Lit && d6Lit ? " lit" : ""}" d="M 106 106 L 198 106" />
+          <path class="fc-edge${d6Lit && endLit ? " lit" : ""}" d="M 216 106 L 306 106" />
+          <!-- 紅色故事鎖支線 -->
+          <path class="${lockAEdge}" d="M 96 114 L 72 146" />
+          <path class="${lockBEdge}" d="M 116 114 L 154 146" />
+          <!-- 終極線 ATTEMPT #00 -->
+          <path class="fc-edge${origLit ? " lit-gold" : " dashed"}" d="M 198 114 C 198 148, 238 158, 268 158" />
+          <path class="fc-edge${officialSeen.includes("ending_dawn_0301") || officialSeen.includes("ending_new_keeper") ? " lit-gold" : " dashed"}" d="M 294 158 C 316 158, 322 140, 322 118" />
+
+          <!-- 節點 -->
+          <g class="${nodeCls("d1", curDay === 1 && !curOrigin)}"${snapAttr("d1")}>
+            <circle cx="28" cy="42" r="10" /><text x="28" y="45" text-anchor="middle">D1</text>
+            <text class="fc-svg-sub" x="28" y="64" text-anchor="middle">甦醒</text>
+          </g>
+          <g class="${nodeCls("d2", curDay === 2 && !curOrigin)}"${snapAttr("d2")}>
+            <circle cx="106" cy="42" r="10" /><text x="106" y="45" text-anchor="middle">D2</text>
+            <text class="fc-svg-sub" x="106" y="64" text-anchor="middle">預言</text>
+          </g>
+          <g class="${nodeCls("d3_pre", curDay === 3 && !curOrigin)}"${snapAttr("d3_pre")}>
+            <circle cx="176" cy="42" r="10" /><text x="176" y="45" text-anchor="middle">D3</text>
+            <text class="fc-svg-sub" x="176" y="64" text-anchor="middle">蝴蝶</text>
+          </g>
+
+          <g class="fc-svg-node${t0Lit ? " lit" : ""}${curTl === "T0" ? " current" : ""}">
+            <rect x="232" y="10" width="30" height="16" rx="5" /><text x="247" y="21" text-anchor="middle">T0</text>
+          </g>
+          <g class="fc-svg-node${t1Lit ? " lit" : ""}${curTl === "T1" ? " current" : ""}">
+            <rect x="232" y="34" width="30" height="16" rx="5" /><text x="247" y="45" text-anchor="middle">T1</text>
+          </g>
+          <g class="fc-svg-node${t2Lit ? " lit" : ""}${curTl === "T2" ? " current" : ""}">
+            <rect x="232" y="58" width="30" height="16" rx="5" /><text x="247" y="69" text-anchor="middle">T2</text>
+          </g>
+
+          <g class="${nodeCls("d4", curDay === 4 && !curOrigin)}"${snapAttr("d4")}>
+            <circle cx="316" cy="42" r="11" /><text x="316" y="45" text-anchor="middle">D4</text>
+            <text class="fc-svg-sub" x="316" y="64" text-anchor="middle">03:00</text>
+          </g>
+
+          <g class="${nodeCls("d5_night", curDay === 5 && !curOrigin)}"${snapAttr("d5_night")}>
+            <circle cx="106" cy="106" r="11" /><text x="106" y="109" text-anchor="middle">D5</text>
+            <text class="fc-svg-sub" x="106" y="90" text-anchor="middle">劫持</text>
+          </g>
+          <g class="${nodeCls("d6_night", curDay === 6 && !curOrigin)}"${snapAttr("d6_night")}>
+            <circle cx="206" cy="106" r="11" /><text x="206" y="109" text-anchor="middle">D6</text>
+            <text class="fc-svg-sub" x="206" y="90" text-anchor="middle">對質</text>
+          </g>
+          <g class="fc-svg-node${endLit ? " lit-gold-node" : ""}">
+            <rect x="296" y="93" width="52" height="26" rx="7" /><text x="322" y="105" text-anchor="middle">${officialSeen.length}/14</text>
+            <text class="fc-svg-sub" x="322" y="115" text-anchor="middle">END</text>
+          </g>
+
+          <g class="fc-svg-node ${locks.lockA ? "broken" : "locked"}">
+            <rect x="28" y="146" width="84" height="26" rx="6" />
+            <text x="70" y="162" text-anchor="middle">${locks.lockA ? "🔓 鎖A:47" : "🔒 鎖A [47]"}</text>
+          </g>
+          <g class="fc-svg-node ${locks.lockB ? "broken" : "locked"}">
+            <rect x="118" y="146" width="90" height="26" rx="6" />
+            <text x="163" y="162" text-anchor="middle">${locks.lockB ? "🔓 鎖B:09+18" : "🔒 鎖B [09+18]"}</text>
+          </g>
+          <g class="fc-svg-node${origLit ? " lit-gold-node" : ""}${curOrigin ? " current" : ""}${latestSnapByKey.origin_d6 ? " clickable" : ""}"${snapAttr("origin_d6")}>
+            <rect x="220" y="146" width="76" height="26" rx="6" />
+            <text x="258" y="162" text-anchor="middle">#00 沈序</text>
+          </g>
+        </svg>
+        <div class="fc-legend">
+          <span>● 青：已訪</span>
+          <span>● 金：當前 / 零點</span>
+          <span>● 紅：未解故事鎖</span>
+          <span>● 綠：已碎鎖</span>
+        </div>
+      </div>
+    `;
 
     const lockAHtml = `<span class="fc-node ${locks.lockA ? "lock-broken" : "has-lock"}">${locks.lockA ? "🔓 紅鎖 A：已碎鎖（47）" : "🔒 紅鎖 A：內部封存庫 [需 47]"}</span>`;
     const lockBHtml = `<span class="fc-node ${locks.lockB ? "lock-broken" : "has-lock"}">${locks.lockB ? "🔓 紅鎖 B：已碎鎖（09+18）" : "🔒 紅鎖 B：402 病歷 [需 09+18]"}</span>`;
@@ -9089,9 +9247,8 @@
     return `
       <div class="flowchart-wrap">
         <div class="flowchart-track">
-          <div class="fc-row-title">TIMELINE SPINE // 七日時間線主幹</div>
-          <div class="fc-chain">${spineHtml}</div>
-          <div class="fc-chain" style="margin-top:4px;">${tlHtml}</div>
+          <div class="fc-row-title">NEURAL TOPOLOGY // 點擊已訪節點可直接回溯</div>
+          ${neuralSvg}
         </div>
         <div class="flowchart-track">
           <div class="fc-row-title">STORY LOCKS // 跨線紅色故事鎖</div>
@@ -9106,7 +9263,7 @@
           <div class="fc-ending-grid">${endingsGrid}</div>
         </div>
         <div class="flowchart-track">
-          <div class="fc-row-title">JUMP NODES // 點擊已訪節點空降重玩分歧（保留最近 20 筆）</div>
+          <div class="fc-row-title">JUMP NODES // 已訪分歧快照（上限保留 20 筆）</div>
           <div>${snapsHtml}</div>
         </div>
       </div>
@@ -9129,9 +9286,22 @@
     saveMeta(metaState);
     saveGame();
 
-    const draftText = pool[(gameState.day + (metaState.attemptCount || 0)) % pool.length];
+    const tierIdx = gameState.day <= 2 ? 0 : (gameState.day <= 4 ? 1 : 2);
+    const draftText = pool[Math.min(tierIdx, pool.length - 1)];
+    const persistShadow = () => {
+      const incomingMsgs = (chat.messages || []).filter((m) => m.sender === "incoming");
+      const lastIn = incomingMsgs[incomingMsgs.length - 1] || chat.messages[chat.messages.length - 1];
+      if (lastIn && !lastIn.revelationShadow) {
+        lastIn.revelationShadow = draftText;
+        saveGame();
+      }
+    };
+
     const box = $("chat-messages");
-    if (!box) return;
+    if (!box) {
+      persistShadow();
+      return;
+    }
 
     const row = document.createElement("div");
     row.className = "msg-row revelation-draft-row";
@@ -9143,16 +9313,14 @@
     box.scrollTop = box.scrollHeight;
 
     const t1 = scheduleRunTimer(() => {
-      if (currentChatId !== chatId) return;
+      if (currentChatId !== chatId) {
+        persistShadow();
+        return;
+      }
       bubble.classList.add("retracting");
       const t2 = scheduleRunTimer(() => {
         if (row.parentNode) row.remove();
-        const incomingMsgs = (chat.messages || []).filter((m) => m.sender === "incoming");
-        const lastIn = incomingMsgs[incomingMsgs.length - 1] || chat.messages[chat.messages.length - 1];
-        if (lastIn && !lastIn.revelationShadow) {
-          lastIn.revelationShadow = draftText;
-          saveGame();
-        }
+        persistShadow();
         if (currentChatId === chatId) renderChatMessages(chatId);
       }, 380);
       activeRevelationTimers.push(t2);
@@ -10053,8 +10221,12 @@
   function buildCurrentCloudPayload(code, nowTs) {
     const currentRun = gameState ? sanitizeAndSyncState(JSON.parse(JSON.stringify(gameState))) : loadSavedGame();
     if (!currentRun) return null;
+    const metaClone = JSON.parse(JSON.stringify(metaState));
+    if (Array.isArray(metaClone.flowchartSnapshots) && metaClone.flowchartSnapshots.length > 6) {
+      metaClone.flowchartSnapshots = metaClone.flowchartSnapshots.slice(-6);
+    }
     const currentMeta = normalizeMetaObject({
-      ...JSON.parse(JSON.stringify(metaState)),
+      ...metaClone,
       cloudSaveCode: code,
       cloudLastSyncedAt: nowTs
     });
