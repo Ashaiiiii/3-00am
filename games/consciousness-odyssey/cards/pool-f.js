@@ -129,7 +129,7 @@ export const POOL_F = [
         addChoices: [
           { id: "c78_sub_accept", label: "接受倒影臣服，設為意識哨兵！", tone: "astral", isHiddenUnlock: true, outcome: {
             text: "鏡中倒影化作銀盾駐守你意識海，殺機大降、清明暴升，直接解鎖《鏡城破壁者》！",
-            effects: { consciousness: 13, power: -6, threat: -16, addTags: ["#預知之眼"], grantTitles: ["T29"] }
+            effects: { consciousness: 14, power: 6, karma: -4, threat: -14, addTags: ["#預知之眼"], grantTitles: ["T29"] }
           }}
         ]
       }

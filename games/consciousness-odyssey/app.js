@@ -1,6 +1,6 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261227e：
+   v20261227f：
      - 修復前世宿命即時覺醒流金儀式、隊列雲端同步防丟失、後天覺醒身份動態更新
      - 強化第 0 幕迷霧甦醒保護 + 修正 C015 暮色石階市集與 C056 地底蘑菇城場景
      - 去無敵化數值取捨平衡 + 「樹大招風」高權能反噬 + 極端業力針對
@@ -18,8 +18,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227e";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227e";
+} from "./data-meta.js?v=20261227f";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227f";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -33,17 +33,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261227e";
-import { audio } from "./audio.js?v=20261227e";
-import { ParticleField } from "./particles.js?v=20261227e";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227e";
+} from "./cloud.js?v=20261227f";
+import { audio } from "./audio.js?v=20261227f";
+import { ParticleField } from "./particles.js?v=20261227f";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227f";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261227e";
+} from "./icons.js?v=20261227f";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -62,7 +62,7 @@ import {
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261227e";
+} from "./engine.js?v=20261227f";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];

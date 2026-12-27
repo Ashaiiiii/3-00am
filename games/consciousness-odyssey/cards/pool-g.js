@@ -408,7 +408,7 @@ export const POOL_G = [
           { id: "c99_team", label: "並肩聯手清光所有追兵！", tone: "gold", next: "n_team" },
           { id: "c99_learn", label: "請佢將絕學心法傳授俾你", tone: "astral", outcome: {
             text: "佢將壓箱底嘅保命身法與劍意傾囊相授，戰力飆升！",
-            effects: { consciousness: 7, power: -6, threat: -10 }
+            effects: { consciousness: -6, power: 16, threat: -8 }
           }},
           { id: "c99_people", label: "叫佢唔使守住你，去守護附近遭殃嘅百姓", tone: "good", outcome: {
             text: "劍士深深抱拳：「果然冇救錯人。」你嘅善業同口碑瞬間飆高。",
@@ -672,7 +672,7 @@ export const POOL_G = [
         choices: [
           { id: "c105_c_win", label: "棄車保帥，強攻死神中門", tone: "gold", outcome: {
             text: "死神瞪大空洞眼窩拍枱大笑：「靚棋！」揮手為你撥開殺機兼延長壽元！",
-            effects: { consciousness: 10, power: -6, threat: -14, maxAgeDelta: 16 }
+            effects: { consciousness: 10, karma: -4, threat: -14, maxAgeDelta: 14 }
           }},
           { id: "c105_c_draw", label: "主動提和，留返個體面收場", tone: "good", outcome: {
             text: "和棋收局！死神免費贈你多一陣喘息時間。",

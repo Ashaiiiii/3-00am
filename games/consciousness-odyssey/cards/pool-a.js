@@ -41,7 +41,7 @@ export const POOL_A = [
         choices: [
           { id: "c1_absorb", label: "屏息迎向掌心嗰縷溫熱星光", tone: "astral", outcome: {
             text: "眼前驟然炸開滿天銀屑，再睜眼時你感覺到意識比以前清醒得多，胸口亦多咗一點溫熱嘅 微溫星光。",
-            effects: { consciousness: 9, power: -4, karma: 4, addTags: ["#星辰火種"] }
+            effects: { consciousness: 9, karma: 4, threat: 4, addTags: ["#星辰火種"] }
           }},
           { id: "c1_sell", label: "用黑布包好，賣去下一個黑市", tone: "gold", outcome: {
             text: "黑市買家雙眼發光咁拍低一袋金幣，你轉身走人。袋重咗、勢力厚咗，但星光同時引來幾道唔懷好意嘅目光。",
@@ -191,7 +191,7 @@ export const POOL_A = [
           }},
           { id: "c3_death", label: "算一算今世嘅死劫", tone: "arcane", outcome: {
             text: "「刀嚟喺暗巷，火嚟自高塔，債嚟自紅字。」聽完佢嘅低語，你眼眸一凝，往後察覺殺機敏銳咗幾倍！",
-            effects: { consciousness: 4, power: -6, threat: -10, addTags: ["#預知之眼"] }
+            effects: { consciousness: 6, karma: -4, threat: -12, addTags: ["#預知之眼"] }
           }}
         ]
       }
@@ -286,7 +286,7 @@ export const POOL_A = [
           { id: "c5_enter", label: "冒險入城搵瘟疫源頭", tone: "good", next: "n_enter" },
           { id: "c5_spell", label: "留喺城外，以秘術遠距擊碎鎮魂碑", tone: "arcane", outcome: {
             text: "符光劃開灰霧擊裂邪碑，霧氣散去一半，城民保住半條命，你亦冇直接沾染毒氣。",
-            effects: { consciousness: 4, power: -4, karma: 7, threat: -4 }
+            effects: { consciousness: -4, power: 5, karma: 8, threat: -4 }
           }},
           { id: "c5_leave", label: "以濕布掩實口鼻，繞遠路離開", tone: "neutral", outcome: {
             text: "身後嘅哭喊聲好快俾灰霧吞沒。你活得穩陣，但心裡總覺得壓住嚿石頭。",

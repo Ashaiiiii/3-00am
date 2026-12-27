@@ -120,7 +120,7 @@ export const POOL_SPECIAL = [
         choices: [
           { id: "c122_sh_walk", label: "唔回頭，拍拍衣塵繼續獨行", outcome: {
             text: "風聲喺背後大笑三聲，似係為你呢份徹底唔受拘束嘅傲氣喝采。",
-            effects: { consciousness: 9, power: -6, threat: -10, addTags: ["#自由意志"] }
+            effects: { consciousness: 8, power: 12, karma: -4, threat: -8, addTags: ["#自由意志"] }
           }},
           { id: "c122_sh_shard", label: "收起嗰塊溫熱石芯留作念想", outcome: {
             text: "石芯唔會俾你任何頭銜，只係靜靜護住你唔易迷失於荒唐亂世。",

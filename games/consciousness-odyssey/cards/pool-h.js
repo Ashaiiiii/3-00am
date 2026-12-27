@@ -21,7 +21,7 @@ export const POOL_H = [
         addChoices: [
           { id: "c106_counter", label: "直擊白銀長矛破綻，絕地反殺獵團！", tone: "gold", isHiddenUnlock: true, outcome: {
             text: "「叮！」白銀長矛應聲碎作滿地星屑！弒神者領隊驚恐撤退，從此唔再敢輕易搵你麻煩！",
-            effects: { consciousness: 9, power: -6, karma: 4, threat: -19 }
+            effects: { consciousness: -6, power: 16, threat: -18 }
           }}
         ]
       }
@@ -497,7 +497,7 @@ export const POOL_H = [
           { id: "c117_fight", label: "反殺特工，搶奪佢哋嘅時空梭！", tone: "gold", next: "n_fight" },
           { id: "c117_convince", label: "冷靜開口，指出抹殺你只會引來更大崩塌", tone: "astral", outcome: {
             text: "特工查完數萬條模擬未來竟然真係收隊敬禮：「抱歉打擾，請繼續維持宇宙平衡。」",
-            effects: { consciousness: 10, power: -6, threat: -19, addTags: ["#高維視角"] }
+            effects: { consciousness: 10, power: 4, karma: -4, threat: -16, addTags: ["#高維視角"] }
           }}
         ]
       },
@@ -586,7 +586,7 @@ export const POOL_H = [
           { id: "c119_summon", label: "召喚過去九世嘅自己並肩匯聚！", tone: "gold", next: "n_summon" },
           { id: "c119_merge", label: "令十世記憶徹底合一，喚醒極致本源", tone: "astral", outcome: {
             text: "龐大經驗與智慧融為一體！你嘅狀態幾乎全線飛升，正式邁向真結局門檻。",
-            effects: { consciousness: 20, power: -6, threat: -14, inheritLastRunTag: true, addTags: ["#高維視角", "#自由意志"], grantTitles: ["T03"] }
+            effects: { consciousness: 20, power: 16, threat: -12, ageDelta: 4, inheritLastRunTag: true, addTags: ["#高維視角", "#自由意志"], grantTitles: ["T03"] }
           }},
           { id: "c119_peace", label: "溫柔放下十世沉重，歸於平靜前行", tone: "good", outcome: {
             text: "井水歸於無波，你輕裝上陣享受當下每一段奇遇。",

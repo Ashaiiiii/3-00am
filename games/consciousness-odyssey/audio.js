@@ -3,7 +3,7 @@
    支援選項點擊、嵌套分支展開、惡魔低鳴、永生和弦、稱號解鎖、死亡重音
    ========================================================================== */
 
-import { GAME_ID } from "./data-meta.js?v=20261227e";
+import { GAME_ID } from "./data-meta.js?v=20261227f";
 
 const LS_MUTE_KEY = `${GAME_ID}_audioMuted`;
 

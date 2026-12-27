@@ -406,7 +406,7 @@ export const POOL_B = [
           }},
           { id: "c24_f_spare", label: "放走佢並托話叫僱主縮手", tone: "neutral", outcome: {
             text: "震懾力滿分，連懸賞令背後嗰個貴族都靜咗幾個月。",
-            effects: { power: -6, karma: 4, threat: -7 }
+            effects: { power: 10, karma: -4, threat: -8 }
           }}
         ]
       }

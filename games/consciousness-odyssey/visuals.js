@@ -3,10 +3,10 @@
    支援：
      - 室內宮廷／戶外懸崖／雲端茶亭／燭火晚宴精準區分（sceneVariant 光影與取景差異）
      - 依前世印記／節點即時切換登場生物（如紅髮女惡魔繼任者、被囚天使等）
-     - 已繪製油畫立繪無縫羽化融圖（crimson_demon, godslayer_hunters）；待補槽位零幾何剪影
+     - 已繪製 15 / 18 油畫立繪無縫羽化融圖；其餘 3 個待補槽位零幾何剪影
    ========================================================================== */
 
-const V = "20261227e";
+const V = "20261227f";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -111,7 +111,7 @@ export const ENTITIES = {
     name: "無頭騎士",
     subtitle: "HOLLOW RIDER",
     image: `./images/entities/headless_knight.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "cyan"
   },
   silver_dragon: {
@@ -119,7 +119,7 @@ export const ENTITIES = {
     name: "古銀龍",
     subtitle: "ANCIENT SILVERWYRM",
     image: `./images/entities/silver_dragon.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "silver"
   },
   baby_dragon: {
@@ -127,7 +127,7 @@ export const ENTITIES = {
     name: "受傷銀白幼龍",
     subtitle: "WOUNDED WYRMLING",
     image: `./images/entities/baby_dragon.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "gold"
   },
   sword_saint: {
@@ -135,7 +135,7 @@ export const ENTITIES = {
     name: "無敗劍聖",
     subtitle: "DAWNBLADE DUELIST",
     image: `./images/entities/sword_saint.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "gold"
   },
   blind_bard: {
@@ -143,7 +143,7 @@ export const ENTITIES = {
     name: "盲眼琴女",
     subtitle: "WEAVER OF OMENS",
     image: `./images/entities/blind_bard.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "gold"
   },
   shadow_assassin: {
@@ -151,7 +151,7 @@ export const ENTITIES = {
     name: "暗影女刺客",
     subtitle: "NIGHT BLADE",
     image: `./images/entities/shadow_assassin.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "silver"
   },
   inquisitor_paladin: {
@@ -159,7 +159,7 @@ export const ENTITIES = {
     name: "白塔審判騎士",
     subtitle: "INQUISITION WARDEN",
     image: `./images/entities/inquisitor_paladin.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "silver"
   },
   chained_angel: {
@@ -167,7 +167,7 @@ export const ENTITIES = {
     name: "被囚天使",
     subtitle: "BOUND SERAPH",
     image: `./images/entities/chained_angel.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "cyan"
   },
   elder_god_shadow: {
@@ -175,7 +175,7 @@ export const ENTITIES = {
     name: "深海古神巨影",
     subtitle: "ELDER PRESENCE",
     image: `./images/entities/elder_god_shadow.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "cyan"
   },
   ghost_captain: {
@@ -183,7 +183,7 @@ export const ENTITIES = {
     name: "幽靈船船長",
     subtitle: "SPECTRAL CAPTAIN",
     image: `./images/entities/ghost_captain.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "emerald"
   },
   mirror_self: {
@@ -191,7 +191,7 @@ export const ENTITIES = {
     name: "鏡中另一個你",
     subtitle: "MIRROR ECHO",
     image: `./images/entities/mirror_self.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "astral"
   },
   godslayer_hunters: {
@@ -207,7 +207,7 @@ export const ENTITIES = {
     name: "死神化身",
     subtitle: "KEEPER OF FERRY",
     image: `./images/entities/reaper_avatar.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "silver"
   },
   imperial_court: {
@@ -215,7 +215,7 @@ export const ENTITIES = {
     name: "王座與朝臣",
     subtitle: "IMPERIAL COURT",
     image: `./images/entities/imperial_court.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "gold"
   },
   immortal_traveler: {

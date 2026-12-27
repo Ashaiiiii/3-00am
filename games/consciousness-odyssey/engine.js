@@ -11,8 +11,8 @@ import {
   IMPRINTS_BY_ID,
   TITLES_BY_ID,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227e";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227e";
+} from "./data-meta.js?v=20261227f";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227f";
 
 // ---------- 樹大招風 & 極端業力針對卡池 ----------
 const TALL_POPPY_CARDS = new Set(["C024", "C027", "C061", "C063", "C069", "C092", "C094", "C106"]);
