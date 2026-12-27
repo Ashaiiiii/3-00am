@@ -3,7 +3,7 @@
    支援選項點擊、嵌套分支展開、惡魔低鳴、永生和弦、稱號解鎖、死亡重音
    ========================================================================== */
 
-import { GAME_ID } from "./data-meta.js?v=20261227b";
+import { GAME_ID } from "./data-meta.js?v=20261227c";
 
 const LS_MUTE_KEY = `${GAME_ID}_audioMuted`;
 
@@ -187,6 +187,32 @@ class FantasyAudioEngine {
     } else {
       this._tone(ctx, 110, 0, 0.65, "sine", 0.05, 98);
       this._tone(ctx, 220, 0.06, 0.55, "triangle", 0.025, 196);
+    }
+  }
+
+  playTrumpCard(type = "crown") {
+    const ctx = this.unlock();
+    if (!ctx) return;
+    if (type === "blade") {
+      this._tone(ctx, 440, 0, 0.22, "sawtooth", 0.032, 880);
+      this._tone(ctx, 659.25, 0.06, 0.42, "triangle", 0.055, 1318.5);
+      this._tone(ctx, 1318.5, 0.14, 0.5, "sine", 0.04);
+    } else if (type === "dragon") {
+      this._tone(ctx, 110, 0, 0.62, "sawtooth", 0.05, 82.41);
+      this._tone(ctx, 329.63, 0.08, 0.55, "triangle", 0.048, 392);
+      this._tone(ctx, 659.25, 0.14, 0.58, "sine", 0.045);
+    } else if (type === "shadow") {
+      this._tone(ctx, 220, 0, 0.36, "triangle", 0.045, 146.83);
+      this._tone(ctx, 987.77, 0.1, 0.24, "sine", 0.035, 1174.66);
+      this._tone(ctx, 293.66, 0.18, 0.38, "sine", 0.03);
+    } else if (type === "time") {
+      [587.33, 739.99, 987.77, 1174.66].forEach((f, idx) => {
+        this._tone(ctx, f, idx * 0.075, 0.42, "sine", 0.045);
+      });
+    } else {
+      [392, 493.88, 587.33, 783.99, 1174.66].forEach((f, idx) => {
+        this._tone(ctx, f, idx * 0.055, 0.52, "triangle", 0.038);
+      });
     }
   }
 }

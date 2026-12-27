@@ -573,7 +573,7 @@ export const POOL_H = [
     pool: "H",
     era: "both",
     category: "十世共鳴",
-    icon: "♾️",
+    icon: "loop",
     title: "輪迴井：十世意識共鳴",
     isCausal: true,
     weight: 11,

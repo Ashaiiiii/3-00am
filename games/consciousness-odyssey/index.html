@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261227b" />
+  <link rel="stylesheet" href="./style.css?v=20261227c" />
 </head>
 <body data-theme="mortal" data-mode="home">
-  <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入） -->
-  <div id="pov-world" class="pov-world" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227b" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227b" alt="" decoding="async" />
+  <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
+  <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227c" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227c" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -29,7 +29,18 @@
   <!-- 動態天氣粒子與光影層 -->
   <canvas id="bg-particles" aria-hidden="true"></canvas>
 
-  <!-- 稱號解鎖頂部橫幅 -->
+  <!-- 亮底牌逆轉（Trump Card）高光演出浮層 -->
+  <div id="trump-fx-overlay" class="trump-fx-overlay hidden" data-trump-type="crown" aria-hidden="true">
+    <div class="trump-fx-flash"></div>
+    <div class="trump-fx-ring"></div>
+    <div class="trump-fx-slash"></div>
+    <div class="trump-fx-banner">
+      <span id="trump-fx-icon" class="trump-fx-icon"></span>
+      <span id="trump-fx-title" class="trump-fx-title">底牌呼應・局勢逆轉</span>
+    </div>
+  </div>
+
+  <!-- 稱號解鎖安全提示（電腦版右下角／手機版頂部列下方） -->
   <div id="title-banner-container" class="title-banner-container" aria-live="polite"></div>
 
   <!-- 浮動訊息通知 -->
@@ -56,11 +67,11 @@
       </div>
 
       <nav class="top-menu-row" aria-label="系統選單">
-        <button type="button" class="menu-chip" data-open-modal="modal-settings">⚙️ 設定／存檔</button>
-        <button type="button" class="menu-chip" data-open-modal="modal-titles">🏅 稱號牆</button>
-        <button type="button" class="menu-chip" data-open-modal="modal-endings">📜 結局圖鑑</button>
-        <button type="button" class="menu-chip" data-open-modal="modal-leaderboard">🏆 輪迴排行榜</button>
-        <button type="button" class="menu-chip" data-open-modal="modal-archive">🧭 前世檔案館</button>
+        <button type="button" class="menu-chip" data-open-modal="modal-settings"><span class="menu-chip-ico" data-svg-icon="settings"></span><span>設定／存檔</span></button>
+        <button type="button" class="menu-chip" data-open-modal="modal-titles"><span class="menu-chip-ico" data-svg-icon="medal"></span><span>稱號牆</span></button>
+        <button type="button" class="menu-chip" data-open-modal="modal-endings"><span class="menu-chip-ico" data-svg-icon="scroll"></span><span>結局圖鑑</span></button>
+        <button type="button" class="menu-chip" data-open-modal="modal-leaderboard"><span class="menu-chip-ico" data-svg-icon="trophy"></span><span>輪迴排行榜</span></button>
+        <button type="button" class="menu-chip" data-open-modal="modal-archive"><span class="menu-chip-ico" data-svg-icon="compass"></span><span>前世檔案館</span></button>
       </nav>
     </header>
 
@@ -126,7 +137,7 @@
 
         <div class="section-head">
           <h2 class="section-title">選擇意識起點</h2>
-          <button type="button" id="btn-random-origin" class="btn btn-astral btn-sm">🎲 隨機覺醒</button>
+          <button type="button" id="btn-random-origin" class="btn btn-astral btn-sm"><span data-svg-icon="dice"></span><span>隨機覺醒</span></button>
         </div>
 
         <div id="origins-grid" class="origins-grid"></div>
@@ -144,7 +155,10 @@
               <span class="hud-sep">·</span>
               <span id="hud-step">第 1 段</span>
             </div>
-            <div id="hud-causal-badge" class="hud-causal-badge hidden">連鎖 0</div>
+            <div class="hud-right-pills">
+              <span id="hud-act-pill" class="hud-act-pill" title="第一幕・探索發育">第一幕</span>
+              <span id="hud-causal-badge" class="hud-causal-badge hidden">連鎖 0</span>
+            </div>
           </div>
 
           <div class="stats-grid">
@@ -203,15 +217,18 @@
           <div id="active-tags-bar" class="tags-bar"></div>
         </div>
 
-        <!-- 中央開闊第一人稱視野：生物／關鍵人物登場舞台 + 行進過場 -->
+        <!-- 中央開闊第一人稱視野：真實感生物／角色登場舞台 + 行進過場 -->
         <div class="pov-center-viewport" id="pov-center-viewport">
           <div id="pov-entity-stage" class="pov-entity-stage hidden" data-aura="crimson">
             <div class="entity-aura" aria-hidden="true"></div>
             <img id="entity-portrait" class="entity-portrait hidden" alt="" decoding="async" />
-            <div id="entity-apparition" class="entity-apparition hidden" aria-hidden="true"></div>
+            <div id="entity-presence-crest" class="entity-presence-crest hidden" aria-hidden="true"></div>
             <div id="entity-nameplate" class="entity-nameplate">
-              <span id="entity-name" class="entity-name"></span>
-              <span id="entity-subtitle" class="entity-subtitle"></span>
+              <div class="entity-nameplate-main">
+                <span id="entity-name" class="entity-name"></span>
+                <span id="entity-subtitle" class="entity-subtitle"></span>
+              </div>
+              <span id="entity-reunion-pill" class="entity-reunion-pill hidden"></span>
             </div>
           </div>
 
@@ -231,10 +248,11 @@
                 <span id="card-category" class="card-category">星界初遇</span>
                 <span id="card-causal-pill" class="card-flag-pill hidden">因果迴響</span>
               </div>
-              <span id="card-depth-pill" class="card-depth-pill hidden">深層抉擇</span>
+              <span id="card-depth-pill" class="card-depth-pill hidden">後續抉擇</span>
             </div>
 
             <div id="card-mutation-banner" class="mutation-banner hidden"></div>
+            <div id="card-reunion-banner" class="reunion-banner hidden"></div>
 
             <h2 id="card-title" class="card-title">墜落星輝的岔路</h2>
 
@@ -257,7 +275,7 @@
 
           <!-- 今世軌跡折疊區 -->
           <details id="journey-log-wrap" class="log-panel glass-panel">
-            <summary class="log-summary">📜 今世軌跡記錄（<span id="log-count">起點 + 0 段</span>）</summary>
+            <summary class="log-summary"><span class="inline-svg-wrap"><span data-svg-icon="scroll"></span><span>今世軌跡記錄（<span id="log-count">起點 + 0 段</span>）</span></span></summary>
             <div id="journey-log-list" class="log-list"></div>
           </details>
         </div>
@@ -267,7 +285,7 @@
       <section id="view-ending" class="stage-view hidden">
         <div class="ending-card glass-panel">
           <div id="ending-cat-badge" class="ending-cat-badge">史詩結局</div>
-          <div id="ending-icon" class="ending-icon" aria-hidden="true">🌌</div>
+          <div id="ending-icon" class="ending-icon" aria-hidden="true"></div>
           <h2 id="ending-title" class="ending-title">法則締造者・無盡之主</h2>
           <p id="ending-epilogue" class="ending-epilogue"></p>
 
@@ -280,8 +298,8 @@
 
           <div class="ending-actions">
             <button type="button" id="btn-new-life" class="btn btn-primary">開啟下一世輪迴</button>
-            <button type="button" class="btn btn-secondary" data-open-modal="modal-endings">📜 查看結局圖鑑</button>
-            <button type="button" class="btn btn-secondary" data-open-modal="modal-leaderboard">🏆 輪迴排行榜</button>
+            <button type="button" class="btn btn-secondary" data-open-modal="modal-endings"><span data-svg-icon="scroll"></span><span>查看結局圖鑑</span></button>
+            <button type="button" class="btn btn-secondary" data-open-modal="modal-leaderboard"><span data-svg-icon="trophy"></span><span>輪迴排行榜</span></button>
           </div>
         </div>
       </section>
@@ -292,7 +310,7 @@
   <div id="modal-settings" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="title-settings">
     <div class="modal-card glass-panel">
       <div class="modal-head">
-        <h3 id="title-settings">⚙️ 設定與雲端存檔</h3>
+        <h3 id="title-settings" class="inline-svg-wrap"><span data-svg-icon="settings"></span><span>設定與雲端存檔</span></h3>
         <button type="button" class="modal-close" data-close-modal="modal-settings" aria-label="關閉">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
             <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -316,11 +334,11 @@
           </div>
           <div class="save-code-row">
             <code id="modal-save-code" class="save-code-display selectable-code">FATE-......</code>
-            <button type="button" id="btn-copy-code" class="btn btn-secondary btn-sm">📋 複製</button>
+            <button type="button" id="btn-copy-code" class="btn btn-secondary btn-sm"><span data-svg-icon="copy"></span><span>複製</span></button>
           </div>
           <div class="btn-grid-2">
-            <button type="button" id="btn-cloud-upload" class="btn btn-astral btn-sm">☁️ 立即上傳雲端</button>
-            <button type="button" id="btn-new-code" class="btn btn-secondary btn-sm">🆕 切換／開新存檔碼</button>
+            <button type="button" id="btn-cloud-upload" class="btn btn-astral btn-sm"><span data-svg-icon="cloud"></span><span>立即上傳雲端</span></button>
+            <button type="button" id="btn-new-code" class="btn btn-secondary btn-sm"><span data-svg-icon="plus"></span><span>切換／開新存檔碼</span></button>
           </div>
         </div>
 
@@ -361,7 +379,7 @@
     <div class="modal-card modal-wide glass-panel">
       <div class="modal-head">
         <div>
-          <h3 id="title-titles">🏅 永久稱號牆</h3>
+          <h3 id="title-titles" class="inline-svg-wrap"><span data-svg-icon="medal"></span><span>永久稱號牆</span></h3>
           <span id="titles-progress" class="dim-text">已解鎖 0 / 30</span>
         </div>
         <button type="button" class="modal-close" data-close-modal="modal-titles" aria-label="關閉">
@@ -383,7 +401,7 @@
     <div class="modal-card modal-wide glass-panel">
       <div class="modal-head">
         <div>
-          <h3 id="title-endings">📜 結局圖鑑</h3>
+          <h3 id="title-endings" class="inline-svg-wrap"><span data-svg-icon="scroll"></span><span>結局圖鑑</span></h3>
           <span id="endings-progress" class="dim-text">已解鎖 0 / 20</span>
         </div>
         <button type="button" class="modal-close" data-close-modal="modal-endings" aria-label="關閉">
@@ -404,7 +422,7 @@
     <div class="modal-card modal-wide glass-panel">
       <div class="modal-head">
         <div>
-          <h3 id="title-lb">🏆 輪迴殿堂排行榜</h3>
+          <h3 id="title-lb" class="inline-svg-wrap"><span data-svg-icon="trophy"></span><span>輪迴殿堂排行榜</span></h3>
           <span id="lb-status" class="dim-text">讀取雲端資料中…</span>
         </div>
         <button type="button" class="modal-close" data-close-modal="modal-leaderboard" aria-label="關閉">
@@ -418,7 +436,7 @@
         <button type="button" class="tab-chip is-active" data-lb-sort="endings">結局數</button>
         <button type="button" class="tab-chip" data-lb-sort="age">最高壽元</button>
         <button type="button" class="tab-chip" data-lb-sort="runs">輪迴世數</button>
-        <button type="button" class="tab-chip" id="btn-lb-refresh">🔄 刷新</button>
+        <button type="button" class="tab-chip inline-svg-wrap" id="btn-lb-refresh"><span data-svg-icon="refresh"></span><span>刷新</span></button>
       </div>
       <div class="modal-body">
         <div id="lb-list" class="lb-list"></div>
@@ -431,7 +449,7 @@
     <div class="modal-card modal-wide glass-panel">
       <div class="modal-head">
         <div>
-          <h3 id="title-archive">🧭 前世檔案館與 12 種跨世印記</h3>
+          <h3 id="title-archive" class="inline-svg-wrap"><span data-svg-icon="compass"></span><span>前世檔案館與 12 種跨世印記</span></h3>
           <span id="archive-subtitle" class="dim-text">已覺醒印記 0 / 12</span>
         </div>
         <button type="button" class="modal-close" data-close-modal="modal-archive" aria-label="關閉">
@@ -450,6 +468,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261227b"></script>
+  <script type="module" src="./app.js?v=20261227c"></script>
 </body>
 </html>

@@ -147,7 +147,7 @@ export const POOL_E = [
             text: "一夜之後城北少咗條吸血蟲。公會認同你嘅手段，奉你為 暗巷故人。",
             effects: { power: 16, karma: -12, threat: 10, addTags: ["#影之盟友"] }
           }},
-          { id: "c64_steal", label: "唔殺人，改偷佢保險箱入面嘅貪污密函", tone: "arcane", next: "n_steal" },
+          { id: "c64_steal", label: "唔殺人，改偷佢暗鐵匣入面嘅貪污密函", tone: "arcane", next: "n_steal" },
           { id: "c64_betray", label: "轉身向衛兵舉報暗影公會換取賞金", tone: "danger", outcome: {
             text: "衛兵端咗成個分舵，你袋滿黃金並清減通緝——但暗影公會永遠銘記住你背叛嘅靈魂味道！",
             effects: { power: 14, karma: -16, threat: -18, removeTags: ["#影之盟友"], addImprints: ["betrayed_shadow"] }
@@ -161,7 +161,7 @@ export const POOL_E = [
             text: "長老讚你聰明又穩陣，即刻將 暗巷故人 徽章放喺你掌心。",
             effects: { power: 10, karma: 6, addTags: ["#影之盟友"] }
           }},
-          { id: "c64_st_court", label: "影印一份拋上廣場令貪官倒台", tone: "good", outcome: {
+          { id: "c64_st_court", label: "連夜拓抄幾份撒上廣場令貪官倒台", tone: "good", outcome: {
             text: "貪官翌日落馬，百姓大讚，連暗影公會都覺得你玩得漂亮。",
             effects: { karma: 20, threat: -8, addTags: ["#影之盟友"] }
           }}

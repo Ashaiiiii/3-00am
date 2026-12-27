@@ -195,7 +195,7 @@ export const IMPRINTS = [
   {
     id: "was_immortal",
     name: "重組記憶",
-    icon: "∞",
+    icon: "infinity",
     summary: "前世曾經踏入過永生紀元。",
     effectHint: "後世煉製賢者之石時浮現前世記憶，解鎖精準配方令成功率飆升。"
   },
@@ -256,7 +256,7 @@ export const TITLES = [
   // 基礎與里程碑 (6)
   { id: "T01", name: "初醒意識", category: "里程碑", icon: "🌱", desc: "完成第 1 世輪迴，真正醒覺於無盡命運。", hint: "完成一世輪迴的終章" },
   { id: "T02", name: "百年孤客", category: "里程碑", icon: "🕰️", desc: "活過一個半世紀，看盡凡人幾代興衰。", hint: "單世活過百五載風霜" },
-  { id: "T03", name: "輪迴十世", category: "里程碑", icon: "♾️", desc: "十世記憶於靈魂深處匯聚成河。", hint: "累計走完十世輪迴" },
+  { id: "T03", name: "輪迴十世", category: "里程碑", icon: "infinity", desc: "十世記憶於靈魂深處匯聚成河。", hint: "累計走完十世輪迴" },
   { id: "T04", name: "因果編織者", category: "里程碑", icon: "🕸️", desc: "命運絲線喺你指尖瘋狂收束爆發。", hint: "單局內多次引動前文埋下的因果連鎖" },
   { id: "T05", name: "死神常客", category: "里程碑", icon: "💀", desc: "連冥河擺渡人都記得你中意飲咩茶。", hint: "歷盡老去、被殺、收債與心神崩潰四種歸宿" },
   { id: "T06", name: "意識真神", category: "里程碑", icon: "👁️", desc: "見證過所有二十條命運終章嘅至高存在。", hint: "收齊全部二十條命運終局" },
@@ -275,7 +275,7 @@ export const TITLES = [
   { id: "T17", name: "深淵新王", category: "惡魔深淵", icon: "😈", desc: "坐上硫磺王座，令萬魔俯首稱臣。", hint: "於深淵最終之戰奪下王座" },
   { id: "T18", name: "幽靈船噩夢", category: "惡魔深淵", icon: "🏴‍☠️", desc: "連幽靈船長都嚇到唔敢開第二槍。", hint: "喺迷霧幽靈船上反制船長或超度全船" },
   // 奇幻與意識 (12)
-  { id: "T19", name: "永生初踏者", category: "奇幻意識", icon: "∞", desc: "首次跨過生死門檻，步入永生紀元。", hint: "首次跨越凡人壽元界限" },
+  { id: "T19", name: "永生初踏者", category: "奇幻意識", icon: "infinity", desc: "首次跨過生死門檻，步入永生紀元。", hint: "首次跨越凡人壽元界限" },
   { id: "T20", name: "弒神目標", category: "奇幻意識", icon: "🎯", desc: "永生之軀曾被白銀長矛釘落凡塵。", hint: "永生之身遭白銀長矛獵團終結" },
   { id: "T21", name: "時間竊賊", category: "奇幻意識", icon: "⏳", desc: "向歲月偷返超過二十年青春。", hint: "單世逆轉光陰超過二十年" },
   { id: "T22", name: "莫比烏斯旅人", category: "奇幻意識", icon: "🔄", desc: "喺時間裂隙與過去未來重合。", hint: "與裂隙中的自己完成首尾相接" },

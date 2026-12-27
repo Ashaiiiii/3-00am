@@ -1,9 +1,12 @@
 /* ==========================================================================
-   《意識之途：無盡命運》 — 10 大動態環境場景、16 大奇幻實體與 120 卡視覺對應表
-   支援依前世印記／節點即時切換登場生物（如紅髮女惡魔繼任者、被囚天使等）
+   《意識之途：無盡命運》 — 10 大動態環境場景、18 大奇幻實體與 120 卡視覺對應表
+   支援：
+     - 室內宮廷／戶外懸崖／雲端茶亭／燭火晚宴精準區分（sceneVariant 光影與取景差異）
+     - 依前世印記／節點即時切換登場生物（如紅髮女惡魔繼任者、被囚天使等）
+     - 已繪製油畫立繪無縫羽化融圖（crimson_demon, godslayer_hunters）；待補槽位零幾何剪影
    ========================================================================== */
 
-const V = "20261227b";
+const V = "20261227c";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -196,7 +199,7 @@ export const ENTITIES = {
     name: "弒神者獵團",
     subtitle: "SPEARS OF MORTALITY",
     image: `./images/entities/godslayer_hunters.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "silver"
   },
   reaper_avatar: {
@@ -206,18 +209,34 @@ export const ENTITIES = {
     image: `./images/entities/reaper_avatar.webp?v=${V}`,
     hasArt: false,
     aura: "silver"
+  },
+  imperial_court: {
+    id: "imperial_court",
+    name: "王座與朝臣",
+    subtitle: "IMPERIAL COURT",
+    image: `./images/entities/imperial_court.webp?v=${V}`,
+    hasArt: false,
+    aura: "gold"
+  },
+  immortal_traveler: {
+    id: "immortal_traveler",
+    name: "雲端永生旅人",
+    subtitle: "AGELESS WANDERER",
+    image: `./images/entities/immortal_traveler.webp?v=${V}`,
+    hasArt: false,
+    aura: "cyan"
   }
 };
 
-// 120 張卡全覆蓋：地點場景 + 登場實體
+// 120 張卡全覆蓋：地點場景 + 色溫取景變體 + 登場實體 + 天氣覆寫
 export const CARD_VISUALS = {
   // Pool A（C001–C015）
   C001: { scene: "misty_star_crossroads", location: "迷霧荒原・隕石岔路" },
   C002: { scene: "misty_tavern_alley", location: "迷霧酒館角落" },
   C003: { scene: "misty_star_crossroads", location: "山道營火旁", entity: "blind_bard" },
   C004: { scene: "desert_tomb_ruins", location: "黃沙古墓深室" },
-  C005: { scene: "misty_tavern_alley", location: "灰霧封鎖古城" },
-  C006: { scene: "stone_citadel_throne", location: "浮空競技場", entity: "sword_saint" },
+  C005: { scene: "misty_tavern_alley", location: "灰霧封鎖古城", variant: "plague_mist" },
+  C006: { scene: "astral_time_gate", location: "浮空競技場", variant: "sky_arena", weatherOverride: "stardust", entity: "sword_saint" },
   C007: { scene: "misty_tavern_alley", location: "黑市盡頭暗廊" },
   C008: { scene: "world_tree_forest", location: "翡翠聖林・世界樹下" },
   C009: { scene: "misty_tavern_alley", location: "暴雨破廟", entity: "headless_knight" },
@@ -229,19 +248,19 @@ export const CARD_VISUALS = {
   C015: { scene: "misty_star_crossroads", location: "暮色石階市集", entity: "blind_bard" },
 
   // Pool B（C016–C030）
-  C016: { scene: "stone_citadel_throne", location: "古王國王座廳" },
-  C017: { scene: "stone_citadel_throne", location: "燭火晚宴大廳" },
-  C018: { scene: "stone_citadel_throne", location: "王國議政殿" },
+  C016: { scene: "stone_citadel_throne", location: "古王國王座廳", entity: "imperial_court" },
+  C017: { scene: "stone_citadel_throne", location: "燭火晚宴大廳", variant: "candlelit", entity: "imperial_court" },
+  C018: { scene: "stone_citadel_throne", location: "王國議政殿", variant: "council", entity: "imperial_court" },
   C019: { scene: "misty_tavern_alley", location: "酒窖暗室" },
-  C020: { scene: "stone_citadel_throne", location: "深夜禁軍營帳" },
-  C021: { scene: "stone_citadel_throne", location: "共和議會廣場", entity: "inquisitor_paladin" },
-  C022: { scene: "stone_citadel_throne", location: "王室地底煉金室" },
-  C023: { scene: "stone_citadel_throne", location: "紅紗新婚殿堂", entity: "shadow_assassin" },
+  C020: { scene: "misty_star_crossroads", location: "深夜禁軍營帳", variant: "night_camp", weatherOverride: "embers", entity: "imperial_court" },
+  C021: { scene: "misty_tavern_alley", location: "共和議會廣場", variant: "plaza_dusk", weatherOverride: "embers", entity: "inquisitor_paladin" },
+  C022: { scene: "stone_citadel_throne", location: "王室地底煉金室", variant: "alchemy_vault", entity: "imperial_court" },
+  C023: { scene: "stone_citadel_throne", location: "紅紗新婚殿堂", variant: "crimson_veil", entity: "shadow_assassin" },
   C024: { scene: "misty_tavern_alley", location: "雨夜橫巷", entity: "shadow_assassin" },
   C025: { scene: "misty_tavern_alley", location: "黃金商會總堂" },
-  C026: { scene: "stone_citadel_throne", location: "鬥獸場鐵柵", entity: "sword_saint" },
-  C027: { scene: "stone_citadel_throne", location: "城牆黑鐵門外", entity: "headless_knight" },
-  C028: { scene: "stone_citadel_throne", location: "子夜鐘樓頂" },
+  C026: { scene: "desert_tomb_ruins", location: "鬥獸場鐵柵", variant: "colosseum", weatherOverride: "embers", entity: "sword_saint" },
+  C027: { scene: "misty_star_crossroads", location: "城牆黑鐵門外", variant: "siege_gate", weatherOverride: "embers", entity: "headless_knight" },
+  C028: { scene: "misty_tavern_alley", location: "子夜鐘樓頂", variant: "clocktower", weatherOverride: "stardust", entity: "shadow_assassin" },
   C029: { scene: "misty_tavern_alley", location: "偏僻老酒館", entity: "mirror_self" },
   C030: { scene: "misty_sea_altar", location: "翡翠港黑帆碼頭", entity: "ghost_captain" },
 
@@ -290,16 +309,16 @@ export const CARD_VISUALS = {
   C063: { scene: "white_tower_cathedral", location: "廢棄修道院", entity: "inquisitor_paladin" },
   C064: { scene: "misty_tavern_alley", location: "暗影公會地窖", entity: "shadow_assassin" },
   C065: { scene: "white_tower_cathedral", location: "聖杯石泉殿" },
-  C066: { scene: "stone_citadel_throne", location: "烈日火刑廣場" },
+  C066: { scene: "desert_tomb_ruins", location: "烈日火刑廣場", variant: "sun_plaza", weatherOverride: "embers" },
   C067: { scene: "white_tower_cathedral", location: "聖座金色長廊", entity: "inquisitor_paladin" },
-  C068: { scene: "stone_citadel_throne", location: "遠征軍集結地" },
+  C068: { scene: "misty_star_crossroads", location: "遠征軍集結地", variant: "crusade_camp", weatherOverride: "embers" },
   C069: { scene: "white_tower_cathedral", location: "心靈天平審判席", entity: "inquisitor_paladin" },
   C070: { scene: "desert_tomb_ruins", location: "陰冷地下墓穴", entity: "reaper_avatar" },
   C071: { scene: "white_tower_cathedral", location: "聖山風雪石道", entity: "chained_angel" },
-  C072: { scene: "misty_tavern_alley", location: "黑鴉枯樹林" },
+  C072: { scene: "misty_tavern_alley", location: "黑鴉枯樹林", variant: "raven_woods", weatherOverride: "stardust", entity: "godslayer_hunters" },
   C073: { scene: "misty_tavern_alley", location: "雨夜屋簷下", entity: "sword_saint" },
   C074: { scene: "misty_star_crossroads", location: "黑白分水嶺" },
-  C075: { scene: "world_tree_forest", location: "荒原祈願古泉" },
+  C075: { scene: "world_tree_forest", location: "荒原祈願古泉", entity: "blind_bard" },
 
   // Pool F（C076–C090）
   C076: { scene: "misty_sea_altar", location: "退潮黑礁祭壇", entity: "elder_god_shadow" },
@@ -321,7 +340,7 @@ export const CARD_VISUALS = {
   // Pool G（C091–C105）
   C091: { scene: "crimson_abyss_crossroads", location: "午夜血契房間", entity: "demon_collector" },
   C092: { scene: "misty_tavern_alley", location: "落閘長街", entity: "shadow_assassin" },
-  C093: { scene: "stone_citadel_throne", location: "王城鐘樓廣場" },
+  C093: { scene: "misty_tavern_alley", location: "王城鐘樓廣場", variant: "plaza_dusk", weatherOverride: "embers", entity: "imperial_court" },
   C094: { scene: "white_tower_cathedral", location: "白塔聖光山坡", entity: "inquisitor_paladin" },
   C095: { scene: "crimson_abyss_crossroads", location: "灼熱血契夢魘", entity: "demon_collector" },
   C096: { scene: "desert_tomb_ruins", location: "黑沙旋風墓室" },
@@ -336,15 +355,15 @@ export const CARD_VISUALS = {
   C105: { scene: "misty_star_crossroads", location: "黃昏茶局", entity: "reaper_avatar" },
 
   // Pool H（C106–C120）
-  C106: { scene: "stone_citadel_throne", location: "孤寂懸崖", entity: "godslayer_hunters" },
+  C106: { scene: "dragon_canyon_volcano", location: "孤寂懸崖", variant: "windswept_cliff", weatherOverride: "stardust", entity: "godslayer_hunters" },
   C107: { scene: "misty_star_crossroads", location: "百年廢墟墓園" },
-  C108: { scene: "stone_citadel_throne", location: "新朝皇宮偏殿" },
-  C109: { scene: "astral_time_gate", location: "記憶水晶穹頂" },
-  C110: { scene: "world_tree_forest", location: "雲端不朽茶亭" },
+  C108: { scene: "stone_citadel_throne", location: "新朝皇宮偏殿", variant: "imperial_chamber", entity: "imperial_court" },
+  C109: { scene: "astral_time_gate", location: "記憶水晶穹頂", entity: "immortal_traveler" },
+  C110: { scene: "astral_time_gate", location: "雲端不朽茶亭", variant: "cloud_pavilion", weatherOverride: "golden_leaves", entity: "immortal_traveler" },
   C111: { scene: "crimson_abyss_crossroads", location: "深淵王座大殿", entity: "crimson_demon" },
   C112: { scene: "crimson_abyss_crossroads", location: "深淵逃亡殘夢", entity: "demon_collector" },
-  C113: { scene: "white_tower_cathedral", location: "香火神廟石階" },
-  C114: { scene: "astral_time_gate", location: "最後微星邊緣" },
+  C113: { scene: "white_tower_cathedral", location: "香火神廟石階", entity: "godslayer_hunters" },
+  C114: { scene: "astral_time_gate", location: "最後微星邊緣", variant: "heat_death", weatherOverride: "stardust", entity: "immortal_traveler" },
   C115: { scene: "astral_time_gate", location: "世界盡頭・命運之門" },
   C116: { scene: "misty_star_crossroads", location: "星火朝聖山道" },
   C117: { scene: "astral_time_gate", location: "靜止時間街道" },
@@ -389,6 +408,8 @@ export function resolveCardVisual(card, run, meta) {
   return {
     scene,
     location,
-    entity
+    entity,
+    variant: base.variant || "",
+    weather: base.weatherOverride || scene.weather
   };
 }

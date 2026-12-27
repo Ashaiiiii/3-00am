@@ -265,7 +265,7 @@ export const POOL_B = [
             }
           }},
           { id: "c21_shadow", label: "吹響暗哨叫 暗巷故人 劫法場！", tone: "arcane", requires: { allTags: ["#影之盟友"] }, hiddenWhenLocked: true, outcome: {
-            text: "滿場煙霧彈轟然爆開！暗影刺客將你從斷頭台邊緣拉走，順手塞多張假護照俾你。",
+            text: "滿場煙霧彈轟然爆開！暗影刺客將你從斷頭台邊緣拉走，順手塞多份假通關文牒俾你。",
             effects: { threat: -14, consciousness: 6, power: 8, removeTags: ["#被通緝"] }
           }}
         ]
@@ -431,7 +431,7 @@ export const POOL_B = [
         ]
       },
       n_expose: {
-        text: "鐵證到手！你要直接交俾王室報館，定係喺市集廣場貼滿大字報？",
+        text: "鐵證到手！你要直接交俾王室邸報，定係喺市集廣場貼滿揭密告示？",
         choices: [
           { id: "c25_e_press", label: "貼滿廣場，等全城自己公審", tone: "good", outcome: {
             text: "輿論排山倒海，黃金商會一日內崩盤，百姓讚你為無名義士。",

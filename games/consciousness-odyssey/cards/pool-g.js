@@ -227,7 +227,7 @@ export const POOL_G = [
     requires: { allTags: ["#惡魔契約"] },
     nodes: {
       start: {
-        text: "手臂上嘅紅字血契突然滾燙得似鐵板，整個人發高燒燒到神志模糊——惡魔喺度抽緊你意識當「滯納金」!",
+        text: "手臂上嘅紅字血契突然滾燙得似鐵板，整個人發高燒燒到神志模糊——惡魔喺度抽緊你意識當「遲繳血息」！",
         choices: [
           { id: "c95_endure", label: "咬住牙關用清醒意志硬撐過去", tone: "neutral", outcome: {
             text: "淋咗一夜凍水終於退燒，雖然虛弱咗少少但冇失控。",

@@ -320,7 +320,7 @@ export const POOL_C = [
             scale: 0.008,
             bonuses: [{ when: { anyTags: ["#自由意志", "#夢境織網"] }, add: 0.22 }],
             success: {
-              text: "黑書竟然當咗係真名！你零代價白嫖禁咒知識，笑到差啲咳出聲。",
+              text: "黑書竟然當咗係真名！你分文未付就賺走禁咒秘術，笑到差啲咳出聲。",
               effects: { power: 20, consciousness: 10, karma: 4 }
             },
             fail: {
@@ -678,7 +678,7 @@ export const POOL_C = [
     weight: 9,
     nodes: {
       start: {
-        text: "每逢一年呢一日，所有深淵契約魔都必須講真話。一名西裝整齊嘅書記魔皺眉望住手錶：「你得一條問題嘅時間，快啲問啦，唔好阻住我收工。」",
+        text: "每逢一年呢一日，所有深淵契約魔都必須講真話。一名長袍筆挺嘅書記魔皺眉望住手中黃銅懷錶：「你得一條問題嘅時間，快啲問啦，唔好阻住我落更。」",
         choices: [
           { id: "c45_immortal", label: "「世上有冇唔使向深淵低頭嘅長生路？」", tone: "astral", next: "n_imm" },
           { id: "c45_enemy", label: "「而家最想殺我嘅人係邊個？」", tone: "gold", outcome: {

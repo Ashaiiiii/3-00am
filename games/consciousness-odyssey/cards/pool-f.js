@@ -282,7 +282,7 @@ export const POOL_F = [
     pool: "F",
     era: "both",
     category: "時間閉環",
-    icon: "♾️",
+    icon: "loop",
     title: "鏡面湖上的時間裂隙",
     weight: 10,
     boostWhen: [{ when: { anyTags: ["#時間裂隙", "#時間沙漏"] }, mult: 2.6 }],
@@ -513,7 +513,7 @@ export const POOL_F = [
         text: "幾十個微弱光影圍住燈塔微笑致謝，反過來替你築起一道溫柔心靈堤壩：",
         choices: [
           { id: "c87_sh_stay", label: "安心留喺光芒入面歇一歇", tone: "good", outcome: {
-            text: "滿血復活般清醒！業力亦同時大幅回暖。",
+            text: "如獲新生般徹底清醒！業力亦同時大幅回暖。",
             effects: { consciousness: 28, karma: 22 }
           }},
           { id: "c87_sh_spark", label: "將周圍微弱光點輕輕收歸掌心", tone: "astral", outcome: {

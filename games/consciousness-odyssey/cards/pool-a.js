@@ -200,7 +200,7 @@ export const POOL_A = [
         ]
       },
       n_right: {
-        text: "星鏡石棺空無一物，只豎立住一面高清古鏡，鏡面浮動住無數陌生卻似曾相識嘅身影。",
+        text: "星鏡石棺空無一物，只豎立住一面澄澈如水嘅古星鏡，鏡面浮動住無數陌生卻似曾相識嘅身影。",
         choices: [
           { id: "c4_mirror_self", label: "直視鏡中自己嘅雙眼", tone: "astral", outcome: {
             text: "雜訊一瞬退散，鏡中人向你微微點頭。你嘅意識從未如此凝實清醒。",
@@ -231,7 +231,7 @@ export const POOL_A = [
             text: "符光劃開灰霧擊裂邪碑，霧氣散去一半，城民保住半條命，你亦冇直接沾染毒氣。",
             effects: { karma: 10, consciousness: 4, power: 6, threat: -4 }
           }},
-          { id: "c5_leave", label: "封死口罩，繞遠路離開", tone: "neutral", outcome: {
+          { id: "c5_leave", label: "以濕布掩實口鼻，繞遠路離開", tone: "neutral", outcome: {
             text: "身後嘅哭喊聲好快俾灰霧吞沒。你活得穩陣，但心裡總覺得壓住嚿石頭。",
             effects: { karma: -8, threat: -2 }
           }}
@@ -344,7 +344,7 @@ export const POOL_A = [
             text: "第二日街口嘅畫像全數撕落嚟換上新紙。你終於可以唔使戴兜帽咁曬太陽。",
             effects: { threat: -22, power: -4, removeTags: ["#被通緝"] }
           }},
-          { id: "c7_c_low", label: "只買幾張假護照備用", tone: "neutral", outcome: {
+          { id: "c7_c_low", label: "只買幾張假通關文牒備用", tone: "neutral", outcome: {
             text: "袋多幾重身份，行暗巷都安心唔少。",
             effects: { threat: -12, karma: -2 }
           }}
