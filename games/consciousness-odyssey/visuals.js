@@ -3,10 +3,10 @@
    支援：
      - 室內宮廷／戶外懸崖／雲端茶亭／燭火晚宴精準區分（sceneVariant 光影與取景差異）
      - 依前世印記／節點即時切換登場生物（如紅髮女惡魔繼任者、被囚天使等）
-     - 已繪製 15 / 18 油畫立繪無縫羽化融圖；其餘 3 個待補槽位零幾何剪影
+     - 已繪製 16 / 18 油畫立繪無縫羽化融圖（全部突襲與特殊事件皆已配圖）；其餘 2 個待補槽位零幾何剪影
    ========================================================================== */
 
-const V = "20261227f";
+const V = "20261227g";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -103,7 +103,7 @@ export const ENTITIES = {
     name: "惡魔討債使者",
     subtitle: "DEBT HARVESTER",
     image: `./images/entities/demon_collector.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "crimson"
   },
   headless_knight: {

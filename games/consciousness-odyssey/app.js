@@ -1,10 +1,10 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261227f：
-     - 修復前世宿命即時覺醒流金儀式、隊列雲端同步防丟失、後天覺醒身份動態更新
-     - 強化第 0 幕迷霧甦醒保護 + 修正 C015 暮色石階市集與 C056 地底蘑菇城場景
-     - 去無敵化數值取捨平衡 + 「樹大招風」高權能反噬 + 極端業力針對
-     - 新增「命運翻牌（賭命時刻）」3 選 1 3D 翻牌小玩法與「半路突襲」緊急打斷過場
+   v20261227g：
+     - 修復半路突襲同世重複觸發、冷卻間隔與無惡魔標籤亂出討債；接通惡魔討債使者立繪
+     - 移除選項上「底牌呼應」劇透字樣與金光邊框，維持選前神秘感
+     - 新增五大數值／徽章／標籤懸停與手機點擊說明浮窗、極簡新手玩法指引
+     - 兩段式結局（唔吞掉最後一幕結果）＋ 終局因果拆解 ＋ 完整今世選項覆盤與檔案館存檔
    ========================================================================== */
 
 import {
@@ -18,8 +18,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227f";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227f";
+} from "./data-meta.js?v=20261227g";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261227g";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -33,20 +33,21 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261227f";
-import { audio } from "./audio.js?v=20261227f";
-import { ParticleField } from "./particles.js?v=20261227f";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227f";
+} from "./cloud.js?v=20261227g";
+import { audio } from "./audio.js?v=20261227g";
+import { ParticleField } from "./particles.js?v=20261227g";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261227g";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261227f";
+} from "./icons.js?v=20261227g";
 import {
   advanceAfterOutcome,
   chooseOption,
+  commitPendingEnding,
   confirmFateFlip,
   createDefaultMeta,
   createIdleRun,
@@ -62,7 +63,7 @@ import {
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261227f";
+} from "./engine.js?v=20261227g";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -108,7 +109,9 @@ const state = {
   trumpTimer: null,
   destinyQueue: [],
   destinyShowing: false,
-  launching: false
+  launching: false,
+  activeInfoAnchor: null,
+  activeInfoPinned: false
 };
 
 const particles = new ParticleField($("bg-particles"));
@@ -126,6 +129,191 @@ function escapeHtml(str) {
 function formatKarma(val) {
   const n = Number(val) || 0;
   return n > 0 ? `+${n}` : String(n);
+}
+
+const STAT_DELTA_LABELS = {
+  consciousness: "意識",
+  power: "權能",
+  karma: "業力",
+  threat: "殺機"
+};
+
+function renderCompactDeltasHtml(entry) {
+  const parts = [];
+  if (entry.ageDelta) {
+    parts.push(`<span class="delta-chip ${entry.ageDelta < 0 ? "is-pos" : ""}">年歲 ${entry.ageDelta > 0 ? "+" : ""}${entry.ageDelta}</span>`);
+  }
+  if (entry.maxAgeDelta) {
+    parts.push(`<span class="delta-chip ${entry.maxAgeDelta > 0 ? "is-pos" : "is-neg"}">壽限 ${entry.maxAgeDelta > 0 ? "+" : ""}${entry.maxAgeDelta}</span>`);
+  }
+  Object.entries(entry.statDeltas || {}).forEach(([k, v]) => {
+    if (!v) return;
+    const good = k === "threat" ? v < 0 : v > 0;
+    parts.push(`<span class="delta-chip ${good ? "is-pos" : "is-neg"}">${escapeHtml(STAT_DELTA_LABELS[k] || k)} ${v > 0 ? "+" : ""}${v}</span>`);
+  });
+  (entry.addedTags || []).forEach((t) => {
+    parts.push(`<span class="delta-chip is-tag">+ ${escapeHtml(t)}</span>`);
+  });
+  (entry.removedTags || []).forEach((t) => {
+    parts.push(`<span class="delta-chip">− ${escapeHtml(t)}</span>`);
+  });
+  return parts.join("");
+}
+
+function getInfoHelpPayload(key) {
+  const r = state.run;
+  switch (key) {
+    case "stat_age":
+      return {
+        title: "壽元（年歲 / 上限）",
+        body: "每行一段路程會增長年歲；凡人達壽限會老死，若尋得「永生」則突破壽限進入永生紀元。"
+      };
+    case "stat_mind":
+      return {
+        title: "意識（精神防線）",
+        body: "承受禁忌、古神與記憶衝擊的精神防線；歸 0 將意識崩解落幕。"
+      };
+    case "stat_power":
+      return {
+        title: "權能（實力與震懾）",
+        body: "戰鬥、震懾與破局的實力；達 85 以上會觸發「樹大招風」引來強敵忌憚。"
+      };
+    case "stat_karma":
+      return {
+        title: "業力（光明 / 混沌）",
+        body: "正值偏光明守序、負值偏混沌黑暗，影響王城民心、審判庭與深淵路線分支。"
+      };
+    case "stat_threat":
+      return {
+        title: "殺機（敵意與通緝）",
+        body: "樹敵與通緝程度；達 55 以上可能觸發半路突襲，滿 100 將遭圍剿致死。"
+      };
+    case "badge_act": {
+      const actInfo = getCurrentAct(r);
+      const actDescMap = {
+        act1: "探索發育期（第 1–5 段）：累積盟友、標籤與裝備，尚未進入高危終局。",
+        act2: "命運風暴期（第 6–12 段）：惡魔契約、煉金永生與因果連鎖陸續爆發。",
+        act3: "終局收束期（第 13 段起）：各方勢力進入總清算，迎向命運終章。",
+        immortal_warmup: "永生紀元・百年見證：你已踏入永生，正經歷百年見聞與宿敵預警鋪墊。",
+        immortal_climax: "永生紀元・終局決戰：弒神者與終極危機現身，迎向不朽終局。"
+      };
+      return {
+        title: actInfo.label || "當前幕次",
+        body: actDescMap[actInfo.key] || "標示目前所處的旅程階段（探索發育／命運風暴／永生與終局）。"
+      };
+    }
+    case "badge_tension": {
+      const parts = [];
+      if ((Number(r.stats.power) || 0) >= 85) {
+        parts.push("樹大招風：權能過高（≥85）名震大陸，每段路程會額外招來殺機與強敵挑戰。");
+      }
+      if ((Number(r.stats.karma) || 0) >= 60) {
+        parts.push("暗影窺伺：業力極正，容易招惹刺客與深淵勢力針對。");
+      } else if ((Number(r.stats.karma) || 0) <= -55) {
+        parts.push("聖光通緝：業力極負，容易引來白塔與光明陣營圍剿。");
+      }
+      return {
+        title: "警戒狀態",
+        body: parts.join(" ") || "目前未觸發特殊警戒。"
+      };
+    }
+    case "badge_causal": {
+      const cnt = Number(r.causalCardsTriggered) || 0;
+      return {
+        title: `因果連鎖（${cnt}）`,
+        body: "本世因先前選擇觸發的因果連鎖事件次數，代表你的伏筆正在改寫命運。"
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+const canHoverFine = () => {
+  try {
+    return window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+  } catch {
+    return false;
+  }
+};
+
+function hideInfoPopover() {
+  const pop = $("info-popover");
+  if (pop) pop.classList.add("hidden");
+  state.activeInfoAnchor = null;
+  state.activeInfoPinned = false;
+}
+
+function showInfoPopover(anchorEl, title, body) {
+  const pop = $("info-popover");
+  const tEl = $("info-popover-title");
+  const bEl = $("info-popover-body");
+  if (!pop || !anchorEl || !title) return;
+
+  tEl.textContent = title;
+  bEl.textContent = body || "";
+  pop.classList.remove("hidden");
+  state.activeInfoAnchor = anchorEl;
+
+  // 先放進視窗量測實際寬高，再夾緊於視窗範圍內
+  pop.style.left = "8px";
+  pop.style.top = "8px";
+  const aRect = anchorEl.getBoundingClientRect();
+  const pRect = pop.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  let left = aRect.left + aRect.width / 2 - pRect.width / 2;
+  left = Math.max(8, Math.min(left, vw - pRect.width - 8));
+
+  let top = aRect.bottom + 8;
+  if (top + pRect.height > vh - 8) {
+    top = Math.max(8, aRect.top - pRect.height - 8);
+  }
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+function bindInfoTrigger(el, getPayload) {
+  if (!el || typeof getPayload !== "function") return;
+  el.addEventListener("mouseenter", () => {
+    if (!canHoverFine() || state.activeInfoPinned) return;
+    const p = getPayload();
+    if (p) {
+      showInfoPopover(el, p.title, p.body);
+      state.activeInfoPinned = false;
+    }
+  });
+  el.addEventListener("mouseleave", () => {
+    if (!canHoverFine()) return;
+    if (state.activeInfoAnchor === el && !state.activeInfoPinned) hideInfoPopover();
+  });
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const p = getPayload();
+    if (!p) return;
+    const pop = $("info-popover");
+    const isSamePinned = state.activeInfoAnchor === el && state.activeInfoPinned && pop && !pop.classList.contains("hidden");
+    if (isSamePinned) {
+      hideInfoPopover();
+    } else {
+      showInfoPopover(el, p.title, p.body);
+      state.activeInfoPinned = true;
+    }
+  });
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      e.stopPropagation();
+      const p = getPayload();
+      if (p) {
+        showInfoPopover(el, p.title, p.body);
+        state.activeInfoPinned = true;
+      }
+    } else if (e.key === "Escape") {
+      hideInfoPopover();
+    }
+  });
 }
 
 function hydrateStaticIcons() {
@@ -418,7 +606,24 @@ function renderEntityStage(entity, { playSound = false, reunion = null } = {}) {
 
   if (!entity) {
     stage.classList.add("hidden");
-    stage.classList.remove("is-presence-only");
+    stage.classList.remove("is-presence-only", "is-react-hit", "is-react-glow");
+    if (portrait) {
+      portrait.onload = null;
+      portrait.onerror = null;
+      portrait.removeAttribute("src");
+      portrait.alt = "";
+      portrait.classList.add("hidden");
+    }
+    if (crest) {
+      crest.classList.add("hidden");
+      crest.innerHTML = "";
+    }
+    if (nameEl) nameEl.textContent = "";
+    if (subEl) subEl.textContent = "";
+    if (reunionPill) {
+      reunionPill.className = "entity-reunion-pill hidden";
+      reunionPill.textContent = "";
+    }
     state.activeEntityKey = "";
     return;
   }
@@ -428,56 +633,84 @@ function renderEntityStage(entity, { playSound = false, reunion = null } = {}) {
   const changed = key !== state.activeEntityKey;
   state.activeEntityKey = key;
 
-  stage.setAttribute("data-aura", entity.aura || "silver");
-  nameEl.textContent = entity.name || "";
-  subEl.textContent = entity.subtitle || "";
-
-  if (reunionPill) {
-    if (reunion && reunion.count >= 2) {
-      reunionPill.className = `entity-reunion-pill is-${reunion.stance || "wary"}`;
-      reunionPill.textContent = `第 ${reunion.count} 次重逢 · ${reunion.stanceLabel || "戒備"}`;
-    } else {
-      reunionPill.className = "entity-reunion-pill hidden";
-      reunionPill.textContent = "";
-    }
-  }
-
-  if (entity.hasArt && entity.image) {
-    stage.classList.remove("is-presence-only");
-    if (crest) {
-      crest.classList.add("hidden");
-      crest.innerHTML = "";
-    }
-    portrait.onerror = () => {
-      portrait.onerror = null;
-      stage.classList.add("is-presence-only");
-      portrait.classList.add("hidden");
-      portrait.removeAttribute("src");
-      if (crest) {
-        crest.innerHTML = svgIcon("spark", 20, "icon-gold");
-        crest.classList.remove("hidden");
+  const applyMeta = () => {
+    stage.setAttribute("data-aura", entity.aura || "silver");
+    nameEl.textContent = entity.name || "";
+    subEl.textContent = entity.subtitle || "";
+    if (reunionPill) {
+      if (reunion && reunion.count >= 2) {
+        reunionPill.className = `entity-reunion-pill is-${reunion.stance || "wary"}`;
+        reunionPill.textContent = `第 ${reunion.count} 次重逢 · ${reunion.stanceLabel || "戒備"}`;
+      } else {
+        reunionPill.className = "entity-reunion-pill hidden";
+        reunionPill.textContent = "";
       }
-    };
-    portrait.src = entity.image;
-    portrait.alt = entity.name || "";
-    portrait.classList.remove("hidden");
-  } else {
+    }
+  };
+
+  const revealStage = () => {
+    if (changed) {
+      stage.classList.remove("hidden", "is-react-hit", "is-react-glow");
+      void stage.offsetWidth;
+      if (playSound) audio.playEntityAppear(entity.aura || "silver");
+    } else {
+      stage.classList.remove("hidden");
+    }
+  };
+
+  const fallbackPresence = () => {
+    if (state.activeEntityKey !== key) return;
+    portrait.onload = null;
     portrait.onerror = null;
     stage.classList.add("is-presence-only");
     portrait.classList.add("hidden");
     portrait.removeAttribute("src");
+    portrait.alt = "";
     if (crest) {
       crest.innerHTML = svgIcon("spark", 20, "icon-gold");
       crest.classList.remove("hidden");
     }
-  }
+    applyMeta();
+    revealStage();
+  };
 
-  if (changed) {
-    stage.classList.remove("hidden", "is-react-hit", "is-react-glow");
-    void stage.offsetWidth;
-    if (playSound) audio.playEntityAppear(entity.aura || "silver");
+  if (entity.hasArt && entity.image) {
+    const currentSrcAttr = portrait.getAttribute("src") || "";
+    const alreadyReady = currentSrcAttr === entity.image && portrait.complete && portrait.naturalWidth > 0;
+    if (alreadyReady) {
+      portrait.onload = null;
+      portrait.onerror = fallbackPresence;
+      stage.classList.remove("is-presence-only");
+      if (crest) {
+        crest.classList.add("hidden");
+        crest.innerHTML = "";
+      }
+      portrait.alt = entity.name || "";
+      portrait.classList.remove("hidden");
+      applyMeta();
+      revealStage();
+    } else {
+      // 切換新人物時先收起舊圖同舊名牌，待新立繪就緒再同步現身，杜絕名不副圖
+      stage.classList.add("hidden");
+      stage.classList.remove("is-presence-only");
+      if (crest) {
+        crest.classList.add("hidden");
+        crest.innerHTML = "";
+      }
+      portrait.classList.add("hidden");
+      portrait.onload = () => {
+        if (state.activeEntityKey !== key) return;
+        portrait.onload = null;
+        portrait.alt = entity.name || "";
+        portrait.classList.remove("hidden");
+        applyMeta();
+        revealStage();
+      };
+      portrait.onerror = fallbackPresence;
+      portrait.src = entity.image;
+    }
   } else {
-    stage.classList.remove("hidden");
+    fallbackPresence();
   }
 }
 
@@ -681,15 +914,20 @@ async function doCloudUpload(showMessage = false, includeLeaderboard = false) {
 
 // ---------- 畫面切換 ----------
 function showView(viewName) {
+  hideInfoPopover();
   document.body.setAttribute("data-mode", viewName);
   ["view-home", "view-play", "view-ending"].forEach((id) => {
     const el = $(id);
     if (el) el.classList.toggle("hidden", id !== `view-${viewName}`);
   });
   if (viewName === "home") {
-    setSceneBackdrop(SCENES.misty_star_crossroads, { variant: "", weather: "stardust" });
+    renderEntityStage(null);
+    document.body.setAttribute("data-theme", "mortal");
+    particles.setTheme("mortal");
+    setSceneBackdrop(SCENES.misty_star_crossroads, { variant: "", weather: "stardust", instant: true });
+  } else {
+    applyTheme();
   }
-  applyTheme();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -713,25 +951,37 @@ function renderHome() {
   $("sum-max-age").textContent = m.maxAgeReached > 0 ? `${m.maxAgeReached} 歲` : "—";
 
   const resumeCard = $("resume-card");
-  if (state.run && state.run.active && state.run.status === "playing") {
+  const isResumable = state.run && state.run.active && (state.run.status === "playing" || state.run.status === "awaiting_ending");
+  if (isResumable) {
     syncTravelerIdentity(state.run);
     resumeCard.classList.remove("hidden");
     const eraHtml = state.run.isImmortal
       ? `<span class="inline-svg-wrap">${svgIcon("infinity", 13, "icon-infinity")}<span>永生</span></span>`
       : `${state.run.age}/${state.run.maxAge} 歲`;
-    $("resume-desc").innerHTML = `${escapeHtml(state.run.originName)} · 第 ${state.run.step} 段路程 · ${eraHtml}`;
+    const suffix = state.run.status === "awaiting_ending" ? " · 待見證終局" : "";
+    $("resume-desc").innerHTML = `${escapeHtml(state.run.originName)} · 第 ${state.run.step} 段路程 · ${eraHtml}${suffix}`;
   } else {
     resumeCard.classList.add("hidden");
   }
 
-  // 若已喺前世檔案館攜帶已解鎖嘅前世宿命，主按鈕下方顯示一行低調金字
+  // 極簡新手 3 行指引：僅第 1 世且未開始時顯示
+  const frg = $("first-run-guide");
+  if (frg) {
+    frg.classList.toggle("hidden", !((m.totalRuns || 0) === 0 && !isResumable));
+  }
+
+  // 已解鎖前世宿命時顯示快捷入口，點擊直接開啟「前世宿命轉生」分頁
   const ind = $("home-destiny-indicator");
   if (ind) {
+    const unlocked = m.unlockedDestinies || [];
     const sel = m.selectedDestinyId;
-    const valid = sel && (m.unlockedDestinies || []).includes(sel) && DESTINIES_BY_ID[sel];
+    const valid = sel && unlocked.includes(sel) && DESTINIES_BY_ID[sel];
     if (valid) {
       ind.classList.remove("hidden");
-      ind.textContent = `已攜帶前世宿命：${DESTINIES_BY_ID[sel].name}（點擊切換回普通人）`;
+      ind.textContent = `已攜帶前世宿命：${DESTINIES_BY_ID[sel].name}（點擊切換）`;
+    } else if (unlocked.length > 0) {
+      ind.classList.remove("hidden");
+      ind.textContent = `已解鎖 ${unlocked.length} 個前世宿命（點擊選擇轉生）`;
     } else {
       ind.classList.add("hidden");
       ind.textContent = "";
@@ -806,7 +1056,6 @@ function renderHudAndLog() {
   const actPill = $("hud-act-pill");
   if (actPill) {
     actPill.textContent = actInfo.shortLabel;
-    actPill.title = actInfo.label;
     actPill.setAttribute("data-act", actInfo.key);
   }
 
@@ -866,20 +1115,28 @@ function renderHudAndLog() {
   const tagsBar = $("active-tags-bar");
   tagsBar.innerHTML = "";
   r.tags.forEach((tag) => {
-    const chip = document.createElement("span");
+    const chip = document.createElement("button");
+    chip.type = "button";
     const info = TAG_META[tag];
     chip.className = `tag-chip tone-${info ? info.tone : "neutral"}`;
     chip.textContent = tag;
-    if (info && info.desc) chip.title = info.desc;
+    bindInfoTrigger(chip, () => ({
+      title: tag,
+      body: (info && info.desc) || "你喺呢一世留低嘅命運狀態，可能暗中影響後續對話與抉擇。"
+    }));
     tagsBar.appendChild(chip);
   });
   state.meta.imprints.forEach((impId) => {
     const imp = IMPRINTS_BY_ID[impId];
     if (!imp) return;
-    const chip = document.createElement("span");
+    const chip = document.createElement("button");
+    chip.type = "button";
     chip.className = "tag-chip is-imprint inline-svg-wrap";
     chip.innerHTML = `${getImprintIcon(imp.id, 11, "icon-gold")}<span>${escapeHtml(imp.name)}</span>`;
-    chip.title = imp.effectHint;
+    bindInfoTrigger(chip, () => ({
+      title: `跨世印記・${imp.name}`,
+      body: imp.effectHint || imp.summary || "來自前世嘅因果印記，會喺後世產生迴響。"
+    }));
     tagsBar.appendChild(chip);
   });
 
@@ -981,10 +1238,8 @@ function renderPlay({ playEntitySound = false } = {}) {
     (node.choices || []).forEach((ch, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      const cls = ["choice-btn"];
-      if (ch.isUnlockedHidden) cls.push("is-hidden-unlock");
-      if (ch.isTrumpCard) cls.push("is-trump-card");
-      btn.className = cls.join(" ");
+      // 所有選項（含條件解鎖／底牌伏筆）維持完全一致外觀，避免選前劇透
+      btn.className = "choice-btn";
       btn.style.setProperty("--card-idx", String(idx));
       btn.disabled = Boolean(ch.locked);
 
@@ -996,13 +1251,6 @@ function renderPlay({ playEntitySound = false } = {}) {
       const labelSpan = document.createElement("span");
       labelSpan.textContent = ch.label;
       btn.appendChild(labelSpan);
-
-      if (ch.isTrumpCard || ch.isUnlockedHidden) {
-        const resTag = document.createElement("span");
-        resTag.className = "choice-resonance inline-svg-wrap";
-        resTag.innerHTML = `${svgIcon("spark", 12, "icon-gold")}<span>${ch.isTrumpCard ? "底牌呼應" : "因果感應"}</span>`;
-        btn.appendChild(resTag);
-      }
 
       btn.addEventListener("click", () => handleChoice(ch.id));
       choicesEl.appendChild(btn);
@@ -1159,6 +1407,28 @@ function renderOutcomePanel(po) {
   $("outcome-notes").innerHTML = (po.notes || [])
     .map((n) => `<div class="outcome-note-row">${svgIcon("spark", 13, "icon-gold")}<span>${escapeHtml(n)}</span></div>`)
     .join("");
+
+  const warnEl = $("outcome-ending-warning");
+  const nextBtn = $("btn-next-step");
+  if (po.endingId) {
+    if (warnEl) {
+      warnEl.classList.remove("hidden");
+      warnEl.textContent = po.endingWarningText || "命運已走到盡頭，請準備見證最終結局……";
+    }
+    if (nextBtn) {
+      nextBtn.textContent = "見證最終結局 →";
+      nextBtn.classList.add("is-ending-cta");
+    }
+  } else {
+    if (warnEl) {
+      warnEl.classList.add("hidden");
+      warnEl.textContent = "";
+    }
+    if (nextBtn) {
+      nextBtn.textContent = "繼續前行 →";
+      nextBtn.classList.remove("is-ending-cta");
+    }
+  }
 }
 
 function applyChoiceResolution(res) {
@@ -1202,32 +1472,29 @@ function applyChoiceResolution(res) {
   }
 
   if (Array.isArray(res.addedImprints) && res.addedImprints.length > 0) {
-    state.lastAddedImprints.push(...res.addedImprints);
+    res.addedImprints.forEach((id) => {
+      if (!state.lastAddedImprints.includes(id)) state.lastAddedImprints.push(id);
+    });
   }
   let unlockedDestinyNow = false;
   if (Array.isArray(res.unlockedDestinies) && res.unlockedDestinies.length > 0) {
     unlockedDestinyNow = true;
     res.unlockedDestinies.forEach((d) => {
-      state.lastUnlockedDestinies.push(d);
+      if (!state.lastUnlockedDestinies.some((x) => x.id === d.id)) state.lastUnlockedDestinies.push(d);
       enqueueDestinyUnlockRitual(d);
     });
     renderHome();
   }
   if (Array.isArray(res.unlockedTitles) && res.unlockedTitles.length > 0) {
     res.unlockedTitles.forEach((t) => {
-      state.lastUnlockedTitles.push(t);
+      if (!state.lastUnlockedTitles.some((x) => x.id === t.id)) state.lastUnlockedTitles.push(t);
       showTitleUnlockBanner(t);
     });
   }
 
-  if (res.endingId) {
-    persistAll(true, { immediate: true });
-    renderEnding(res.endingId);
-    showView("ending");
-  } else {
-    persistAll(false, { immediate: unlockedDestinyNow });
-    renderPlay();
-  }
+  // 兩段式結局：即使已觸發終局，亦先停留於結果卡展示最後一幕敘事與警訊，待玩家撳「見證最終結局 →」
+  persistAll(false, { immediate: unlockedDestinyNow || Boolean(res.awaitingEnding || res.endingId) });
+  renderPlay();
 }
 
 function handleChoice(choiceId) {
@@ -1244,6 +1511,67 @@ function handleChoice(choiceId) {
 function handleNextStep() {
   if (state.traveling) return;
   audio.unlock();
+
+  // 若正等待玩家確認最終結局，於此正式結算寫入雲端並切換結局頁
+  if (state.run.pendingEnding || (state.run.pendingOutcome && state.run.pendingOutcome.endingId)) {
+    const po = state.run.pendingOutcome;
+    if (po) {
+      if (Array.isArray(po.addedImprints)) {
+        po.addedImprints.forEach((id) => {
+          if (!state.lastAddedImprints.includes(id)) state.lastAddedImprints.push(id);
+        });
+      }
+      if (Array.isArray(po.unlockedDestinies)) {
+        po.unlockedDestinies.forEach((id) => {
+          const d = DESTINIES_BY_ID[id];
+          if (d && !state.lastUnlockedDestinies.some((x) => x.id === d.id)) {
+            state.lastUnlockedDestinies.push(d);
+          }
+        });
+      }
+      if (Array.isArray(po.unlockedTitles)) {
+        po.unlockedTitles.forEach((id) => {
+          const t = TITLES_BY_ID[id];
+          if (t && !state.lastUnlockedTitles.some((x) => x.id === t.id)) {
+            state.lastUnlockedTitles.push(t);
+          }
+        });
+      }
+    }
+    const fin = commitPendingEnding(state.run, state.meta);
+    if (!fin) {
+      showToast("終局狀態異常，已重新整理。");
+      renderPlay();
+      return;
+    }
+    if (Array.isArray(fin.addedImprints)) {
+      fin.addedImprints.forEach((id) => {
+        if (!state.lastAddedImprints.includes(id)) state.lastAddedImprints.push(id);
+      });
+    }
+    if (Array.isArray(fin.unlockedDestinies)) {
+      fin.unlockedDestinies.forEach((d) => {
+        if (!state.lastUnlockedDestinies.some((x) => x.id === d.id)) {
+          state.lastUnlockedDestinies.push(d);
+          enqueueDestinyUnlockRitual(d);
+        }
+      });
+    }
+    if (Array.isArray(fin.unlockedTitles)) {
+      fin.unlockedTitles.forEach((t) => {
+        if (!state.lastUnlockedTitles.some((x) => x.id === t.id)) {
+          state.lastUnlockedTitles.push(t);
+          showTitleUnlockBanner(t);
+        }
+      });
+    }
+    persistAll(true, { immediate: true });
+    renderHome();
+    renderEnding(fin.ending.id, fin.analysis);
+    showView("ending");
+    return;
+  }
+
   state.nodeDepth = 1;
   const drawRes = advanceAfterOutcome(state.run, state.meta, CARDS_ALL, CARDS_BY_ID);
   const isAmbush = Boolean(drawRes && drawRes.isAmbush);
@@ -1261,19 +1589,30 @@ function handleNextStep() {
 }
 
 // ---------- 渲染結局 ----------
-function renderEnding(endingId) {
+function renderEnding(endingId, analysisArg = null) {
   const ending = ENDINGS_BY_ID[endingId] || ENDINGS_BY_ID.E01;
   const r = state.run;
   const m = state.meta;
+  const analysis = analysisArg || r.lastEndingAnalysis || null;
+  const snap = (analysis && analysis.finalSnapshot) || {
+    age: r.age,
+    maxAge: r.maxAge,
+    isImmortal: Boolean(r.isImmortal),
+    consciousness: r.stats.consciousness,
+    power: r.stats.power,
+    karma: r.stats.karma,
+    threat: r.stats.threat,
+    tags: r.tags || []
+  };
 
   $("ending-cat-badge").textContent = ending.categoryLabel;
   $("ending-icon").innerHTML = getEndingIcon(ending.id, 48, "icon-gold");
   $("ending-title").textContent = ending.title;
   $("ending-epilogue").textContent = ending.epilogue;
 
-  const ageDisplay = r.isImmortal
-    ? `${r.age} 歲 (${svgIcon("infinity", 14, "icon-infinity")})`
-    : `${r.age} 歲`;
+  const ageDisplay = snap.isImmortal
+    ? `${snap.age} 歲 (${svgIcon("infinity", 14, "icon-infinity")})`
+    : `${snap.age} 歲`;
   $("ending-stats-grid").innerHTML = `
     <div class="ending-stat-box"><strong>${ageDisplay}</strong><span>終局年齡</span></div>
     <div class="ending-stat-box"><strong>${r.step}</strong><span>經歷事件</span></div>
@@ -1281,25 +1620,153 @@ function renderEnding(endingId) {
     <div class="ending-stat-box"><strong>${m.totalRuns}</strong><span>累計輪迴</span></div>
   `;
 
-  const unlockRows = [];
+  // 終局因果拆解
+  const causeEl = $("ending-cause-text");
+  if (causeEl) {
+    causeEl.textContent = (analysis && analysis.causeSummary) || "你走完咗屬於呢一世嘅軌跡。";
+  }
+
+  const fStatsEl = $("ending-final-stats");
+  if (fStatsEl) {
+    const snapAgeText = snap.isImmortal
+      ? `${snap.age}/${svgIcon("infinity", 12, "icon-infinity")}`
+      : `${snap.age}/${snap.maxAge}`;
+    fStatsEl.innerHTML = `
+      <div class="ending-final-stat"><strong>${snapAgeText}</strong><span>壽元</span></div>
+      <div class="ending-final-stat"><strong>${snap.consciousness}</strong><span>意識</span></div>
+      <div class="ending-final-stat"><strong>${snap.power}</strong><span>權能</span></div>
+      <div class="ending-final-stat"><strong>${formatKarma(snap.karma)}</strong><span>業力</span></div>
+      <div class="ending-final-stat"><strong>${snap.threat}</strong><span>殺機</span></div>
+    `;
+  }
+
+  const fTagsEl = $("ending-final-tags");
+  if (fTagsEl) {
+    fTagsEl.innerHTML = "";
+    (snap.tags || []).forEach((tag) => {
+      const info = TAG_META[tag];
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `tag-chip tone-${info ? info.tone : "neutral"}`;
+      chip.textContent = tag;
+      bindInfoTrigger(chip, () => ({
+        title: tag,
+        body: (info && info.desc) || "終局時身上仍帶著的命運標籤。"
+      }));
+      fTagsEl.appendChild(chip);
+    });
+  }
+
+  const tpWrap = $("ending-turning-wrap");
+  const tpList = $("ending-turning-points");
+  const tps = (analysis && Array.isArray(analysis.turningPoints)) ? analysis.turningPoints : [];
+  if (tpWrap && tpList) {
+    if (tps.length > 0) {
+      tpWrap.classList.remove("hidden");
+      tpList.innerHTML = tps
+        .map((tp) => {
+          const chTxt = Array.isArray(tp.choices) && tp.choices.length > 0
+            ? `抉擇：${tp.choices.map((c) => escapeHtml(c)).join(" → ")}`
+            : "";
+          return `
+            <div class="turning-point-card">
+              <div class="tp-head">
+                <span class="inline-svg-wrap">${svgIcon("star", 12, "icon-gold")}<span>${escapeHtml(tp.title)}</span></span>
+                <span class="tp-step">第 ${tp.step} 段 · ${tp.age} 歲</span>
+              </div>
+              <div class="tp-reason">${escapeHtml(tp.reason || "關鍵轉折")}</div>
+              ${chTxt ? `<div class="tp-choices">${chTxt}</div>` : ""}
+            </div>`;
+        })
+        .join("");
+    } else {
+      tpWrap.classList.add("hidden");
+      tpList.innerHTML = "";
+    }
+  }
+
+  // 獨立圓角徽章：本世解鎖（前世宿命／永久稱號／跨世印記）
+  const unlockPills = [];
   state.lastUnlockedDestinies.forEach((d) => {
-    unlockRows.push(`<div class="inline-svg-wrap">${getOriginIcon(d.id, 14, "icon-gold")}<span>收錄前世宿命：${escapeHtml(d.name)}</span></div>`);
+    unlockPills.push(`<span class="unlock-pill is-destiny">${getOriginIcon(d.id, 13, "icon-gold")}<span>前世宿命：${escapeHtml(d.name)}</span></span>`);
   });
   state.lastUnlockedTitles.forEach((t) => {
-    unlockRows.push(`<div class="inline-svg-wrap">${getTitleIcon(t.id, 14, "icon-gold")}<span>解鎖稱號：${escapeHtml(t.name)}</span></div>`);
+    unlockPills.push(`<span class="unlock-pill is-title">${getTitleIcon(t.id, 13, "icon-gold")}<span>永久稱號：${escapeHtml(t.name)}</span></span>`);
   });
   state.lastAddedImprints.forEach((id) => {
     const imp = IMPRINTS_BY_ID[id];
     if (imp) {
-      unlockRows.push(`<div class="inline-svg-wrap">${getImprintIcon(imp.id, 14, "icon-gold")}<span>刻下前世印記：${escapeHtml(imp.name)}</span></div>`);
+      unlockPills.push(`<span class="unlock-pill is-imprint">${getImprintIcon(imp.id, 13, "icon-gold")}<span>跨世印記：${escapeHtml(imp.name)}</span></span>`);
     }
   });
   const uBox = $("ending-unlocks-box");
-  if (unlockRows.length > 0) {
+  if (unlockPills.length > 0) {
     uBox.classList.remove("hidden");
-    uBox.innerHTML = unlockRows.join("");
+    uBox.innerHTML = unlockPills.join("");
   } else {
     uBox.classList.add("hidden");
+    uBox.innerHTML = "";
+  }
+
+  // 將延續至後世的跨世印記清單
+  const impBox = $("ending-imprints-box");
+  if (impBox) {
+    const activeImps = (m.imprints || []).map((id) => IMPRINTS_BY_ID[id]).filter(Boolean);
+    if (activeImps.length > 0) {
+      impBox.classList.remove("hidden");
+      impBox.innerHTML = `<div class="ending-subsection-label">將延續至後世嘅跨世印記（${activeImps.length}）</div>`;
+      const bar = document.createElement("div");
+      bar.className = "tags-bar";
+      activeImps.forEach((imp) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "tag-chip is-imprint inline-svg-wrap";
+        chip.innerHTML = `${getImprintIcon(imp.id, 11, "icon-gold")}<span>${escapeHtml(imp.name)}</span>`;
+        bindInfoTrigger(chip, () => ({
+          title: `跨世印記・${imp.name}`,
+          body: imp.effectHint || imp.summary || "將延續至下一世改寫對話與事件。"
+        }));
+        bar.appendChild(chip);
+      });
+      impBox.appendChild(bar);
+    } else {
+      impBox.classList.add("hidden");
+      impBox.innerHTML = "";
+    }
+  }
+
+  // 今世完整選項覆盤
+  const replayWrap = $("ending-replay-wrap");
+  const replayCount = $("ending-replay-count");
+  const replayList = $("ending-replay-list");
+  const timeline = (analysis && Array.isArray(analysis.timeline)) ? analysis.timeline : [];
+  if (replayWrap) replayWrap.open = false;
+  if (replayCount) replayCount.textContent = `${timeline.length} 段`;
+  if (replayList) {
+    if (timeline.length === 0) {
+      replayList.innerHTML = `<div class="empty-state">今世未有可覆盤嘅事件紀錄。</div>`;
+    } else {
+      replayList.innerHTML = timeline
+        .map((e) => {
+          const choicesHtml = Array.isArray(e.choices) && e.choices.length > 0
+            ? `<div class="replay-choices">${e.choices.map((c) => `<span class="replay-choice-chip">${escapeHtml(c)}</span>`).join("")}</div>`
+            : "";
+          const deltasHtml = renderCompactDeltasHtml(e);
+          const star = e.isTurningPoint ? `${svgIcon("star", 12, "icon-gold")}` : "";
+          const ambushBadge = e.isAmbush ? `<span class="log-origin-pill">突襲</span>` : "";
+          return `
+            <div class="ending-replay-item ${e.isTurningPoint ? "is-turning" : ""}">
+              <div class="replay-head">
+                <span class="inline-svg-wrap">${star}<span class="log-origin-pill">第 ${e.step} 段</span>${ambushBadge}<span>${escapeHtml(e.title)}</span></span>
+                <span class="dim-text">${e.age} 歲</span>
+              </div>
+              ${choicesHtml}
+              ${deltasHtml ? `<div class="replay-deltas">${deltasHtml}</div>` : ""}
+              ${e.summary ? `<div class="replay-summary-text">${escapeHtml(e.summary)}</div>` : ""}
+            </div>`;
+        })
+        .join("");
+    }
   }
 
   const pct = (m.unlockedEndings.length / ENDINGS.length) * 100;
@@ -1309,6 +1776,7 @@ function renderEnding(endingId) {
 
 // ---------- Modal 控制與渲染 ----------
 function openModal(id) {
+  hideInfoPopover();
   const el = $(id);
   if (!el) return;
   el.classList.remove("hidden");
@@ -1596,8 +2064,23 @@ function renderArchiveModal() {
     `;
   }).join("");
 
-  // 分頁三：歷代輪迴紀錄
-  const arch = m.archive || [];
+  // 分頁三：歷代輪迴紀錄（合併舊 archive 與新版 pastLivesArchive，支援展開覆盤前世關鍵選項與轉折）
+  const mergedMap = new Map();
+  (Array.isArray(m.archive) ? m.archive : []).forEach((rec) => {
+    if (rec && typeof rec === "object") {
+      const k = rec.runNumber ?? `a_${rec.endedAt || mergedMap.size}`;
+      mergedMap.set(k, rec);
+    }
+  });
+  (Array.isArray(m.pastLivesArchive) ? m.pastLivesArchive : []).forEach((rec) => {
+    if (rec && typeof rec === "object") {
+      const k = rec.runNumber ?? `p_${rec.endedAt || mergedMap.size}`;
+      mergedMap.set(k, rec);
+    }
+  });
+  const arch = [...mergedMap.values()].sort(
+    (a, b) => (Number(b.runNumber) || 0) - (Number(a.runNumber) || 0)
+  );
   if (arch.length === 0) {
     $("archive-list").innerHTML = `<div class="empty-state">尚未有完成嘅輪迴紀錄。</div>`;
   } else {
@@ -1607,6 +2090,48 @@ function renderArchiveModal() {
         const ageTxt = rec.isImmortal
           ? `${rec.finalAge} 歲 (${svgIcon("infinity", 12, "icon-infinity")})`
           : `${rec.finalAge} 歲`;
+        const timeline = Array.isArray(rec.timeline) ? rec.timeline : [];
+        const tps = Array.isArray(rec.turningPoints) ? rec.turningPoints : [];
+        const snap = rec.finalSnapshot || null;
+
+        let replayHtml = "";
+        if (rec.causeSummary || tps.length > 0 || timeline.length > 0) {
+          const snapHtml = snap
+            ? `<div class="dim-text">終局：意識 ${snap.consciousness} · 權能 ${snap.power} · 業力 ${formatKarma(snap.karma)} · 殺機 ${snap.threat}</div>`
+            : "";
+          const tpHtml = tps.length > 0
+            ? `<div class="replay-choices">${tps.map((tp) => `<span class="replay-choice-chip">第 ${tp.step} 段《${escapeHtml(tp.title)}》${escapeHtml(tp.reason || "")}</span>`).join("")}</div>`
+            : "";
+          const tlHtml = timeline
+            .map((e) => {
+              const ch = Array.isArray(e.choices) && e.choices.length > 0
+                ? `<div class="replay-choices">${e.choices.map((c) => `<span class="replay-choice-chip">${escapeHtml(c)}</span>`).join("")}</div>`
+                : "";
+              const dlt = renderCompactDeltasHtml(e);
+              return `
+                <div class="ending-replay-item ${e.isTurningPoint ? "is-turning" : ""}">
+                  <div class="replay-head">
+                    <span class="inline-svg-wrap">${e.isTurningPoint ? svgIcon("star", 11, "icon-gold") : ""}<span class="log-origin-pill">第 ${e.step} 段</span>${escapeHtml(e.title)}</span>
+                    <span class="dim-text">${e.age} 歲</span>
+                  </div>
+                  ${ch}
+                  ${dlt ? `<div class="replay-deltas">${dlt}</div>` : ""}
+                </div>`;
+            })
+            .join("");
+
+          replayHtml = `
+            <details class="archive-replay-details">
+              <summary class="archive-replay-summary">展開覆盤前世決定（${timeline.length} 段）</summary>
+              <div class="archive-replay-body">
+                ${rec.causeSummary ? `<div class="archive-cause">${escapeHtml(rec.causeSummary)}</div>` : ""}
+                ${snapHtml}
+                ${tpHtml}
+                ${tlHtml}
+              </div>
+            </details>`;
+        }
+
         return `
         <div class="archive-card">
           <div class="archive-card-head">
@@ -1615,6 +2140,7 @@ function renderArchiveModal() {
           </div>
           <div class="archive-card-sub">身分：${escapeHtml(rec.originName)} · ${rec.steps} 段路程 · 連鎖 ${rec.causalCount || 0}</div>
           ${Array.isArray(rec.tags) && rec.tags.length ? `<div class="tags-bar" style="margin-top:6px;">${rec.tags.map((t) => `<span class="tag-chip">${escapeHtml(t)}</span>`).join("")}</div>` : ""}
+          ${replayHtml}
         </div>
       `;
       })
@@ -1642,12 +2168,32 @@ function bindEvents() {
   const destInd = $("home-destiny-indicator");
   if (destInd) {
     destInd.addEventListener("click", () => {
-      state.meta.selectedDestinyId = "";
-      persistAll(false);
-      renderHome();
-      showToast("已切換回普通人（白紙）開局");
+      audio.playChoice();
+      state.archiveTab = "destinies";
+      openModal("modal-archive");
     });
   }
+
+  document.querySelectorAll("[data-info-key]").forEach((el) => {
+    const key = el.getAttribute("data-info-key");
+    if (!key) return;
+    bindInfoTrigger(el, () => getInfoHelpPayload(key));
+  });
+
+  document.addEventListener("click", (e) => {
+    const pop = $("info-popover");
+    if (!pop || pop.classList.contains("hidden")) return;
+    if (pop.contains(e.target)) return;
+    if (state.activeInfoAnchor && state.activeInfoAnchor.contains(e.target)) return;
+    hideInfoPopover();
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") hideInfoPopover();
+  });
+
+  window.addEventListener("scroll", () => hideInfoPopover(), { passive: true });
+  window.addEventListener("resize", () => hideInfoPopover(), { passive: true });
 
   $("btn-resume-run").addEventListener("click", () => {
     audio.unlock();
@@ -1741,7 +2287,7 @@ function bindEvents() {
     renderSettingsModal();
     renderHome();
     setSyncStatus("online", "● 雲端已載入");
-    if (state.run.active && state.run.status === "playing") {
+    if (state.run.active && (state.run.status === "playing" || state.run.status === "awaiting_ending")) {
       showView("play");
       renderPlay({ playEntitySound: true });
     } else {
@@ -1755,6 +2301,8 @@ function bindEvents() {
     if (state.ambushTimer) clearTimeout(state.ambushTimer);
     if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
     state.traveling = false;
+    hideInfoPopover();
+    renderEntityStage(null);
     document.body.classList.remove("is-traveling", "is-ambush-hit");
     const ambOv = $("ambush-fx-overlay");
     if (ambOv) ambOv.classList.add("hidden");
@@ -1838,7 +2386,7 @@ function boot() {
   bindEvents();
   renderHome();
 
-  if (state.run.active && state.run.status === "playing" && state.run.currentCardId) {
+  if (state.run.active && (state.run.status === "playing" || state.run.status === "awaiting_ending") && state.run.currentCardId) {
     showView("play");
     renderPlay({ playEntitySound: false });
   } else {

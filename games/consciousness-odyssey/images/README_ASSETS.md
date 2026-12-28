@@ -23,9 +23,9 @@
 2. `candlelit_banquet.webp` — 燭火晚宴大廳（`C017`）
 3. `cloud_tea_pavilion.webp` — 雲端不朽茶亭（`C110`）
 
-## 二、奇幻生物與人物立繪（`images/entities/`，640×854）— 15 / 18 已繪製（餘下 3 個已預接無縫熱替換插槽）
+## 二、奇幻生物與人物立繪（`images/entities/`，640×854）— 16 / 18 已繪製（全部半路突襲與特殊事件皆已配圖）
 
-### 已完成油畫立繪（15 / 18）
+### 已完成油畫立繪（16 / 18）
 - `crimson_demon.webp` — 猩紅十字路口惡魔
 - `godslayer_hunters.webp` — 弒神者獵團（白銀長矛獵人三人組）
 - `shadow_assassin.webp` — 暗影女刺客
@@ -41,10 +41,10 @@
 - `elder_god_shadow.webp` — 深海古神巨影
 - `ghost_captain.webp` — 幽靈船船長
 - `reaper_avatar.webp` — 死神化身
+- `demon_collector.webp` — 惡魔討債使者（燃燒鐵鏈與血紅帳冊）
 
-### 待分批補圖插槽（3 / 18；`gemini-nano-banana-3` 影像配額於 2026-12-27 23:21 UTC 冷卻中，預計約 `4h51m` 後恢復；目前以光暈氛圍＋半透明角色銘牌呈現，零缺圖／零 404）
+### 待分批補圖插槽（2 / 18；`gemini-nano-banana-3` 影像配額於 2026-12-28 00:40 UTC 冷卻中，預計約 `3h32m` 後恢復；目前以光暈氛圍＋半透明角色銘牌呈現，零缺圖／零 404）
 補入對應 `.webp` 檔案（建議黑色邊緣暗角構圖，比例 `3:4`，`640×854`）後，只需把 `visuals.js` 中該實體的 `hasArt` 改為 `true` 即可即時啟用：
 
 1. `redhead_demon_heir.webp` — 紅髮女惡魔繼任者
-2. `demon_collector.webp` — 惡魔討債使者
-3. `immortal_traveler.webp` — 雲端永生旅人
+2. `immortal_traveler.webp` — 雲端永生旅人

@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261227f" />
+  <link rel="stylesheet" href="./style.css?v=20261227g" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227f" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227f" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227g" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227g" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -81,6 +81,12 @@
 
   <!-- 浮動訊息通知 -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- 數值／狀態／標籤說明浮窗（支援電腦懸停與手機點擊） -->
+  <div id="info-popover" class="info-popover hidden" role="tooltip" aria-live="polite">
+    <div id="info-popover-title" class="info-popover-title"></div>
+    <div id="info-popover-body" class="info-popover-body"></div>
+  </div>
 
   <div class="app-shell">
     <!-- 頂部精簡半透明導覽列 -->
@@ -175,14 +181,26 @@
           </div>
         </div>
 
+        <!-- 首次遊玩極簡 3 行指引（僅第 1 世且未開始時顯示） -->
+        <div id="first-run-guide" class="first-run-guide glass-panel hidden" aria-label="新手玩法提示">
+          <div class="frg-line">1. 憑直覺選擇命運卡牌，每個決定都會在暗中改寫後續事件與結局。</div>
+          <div class="frg-line">2. 壽元耗盡、意識歸零或殺機爆滿會結束今世；但你亦可在旅途中尋找「永生」或神話終局。</div>
+          <div class="frg-line">3. 解鎖的稱號、結局與「前世宿命」會雲端保存，並真正影響你下一世遇見的對話與選項。</div>
+        </div>
+
         <!-- 核心單一出發入口 -->
         <div class="home-launch-dock">
-          <button type="button" id="btn-start-journey" class="btn btn-primary btn-journey">
-            <span data-svg-icon="spark"></span>
-            <span>踏入意識之途</span>
-          </button>
-          <button type="button" id="home-destiny-indicator" class="home-destiny-indicator hidden" title="點擊切換回普通人（白紙）開局">
-            已攜帶前世宿命：—（點擊切換回普通人）
+          <div class="home-launch-row">
+            <button type="button" id="btn-start-journey" class="btn btn-primary btn-journey">
+              <span data-svg-icon="spark"></span>
+              <span>踏入意識之途</span>
+            </button>
+            <button type="button" id="btn-open-guide" class="btn btn-secondary btn-guide" data-open-modal="modal-guide" title="查看玩法指引">
+              <span>？玩法指引</span>
+            </button>
+          </div>
+          <button type="button" id="home-destiny-indicator" class="home-destiny-indicator hidden" title="點擊開啟前世宿命切換">
+            已攜帶前世宿命：—（點擊切換）
           </button>
         </div>
       </section>
@@ -200,14 +218,14 @@
               <span id="hud-step">第 1 段</span>
             </div>
             <div class="hud-right-pills">
-              <span id="hud-act-pill" class="hud-act-pill" title="第一幕・探索發育">第一幕</span>
-              <span id="hud-tension-badge" class="hud-tension-badge hidden">樹大招風</span>
-              <span id="hud-causal-badge" class="hud-causal-badge hidden">連鎖 0</span>
+              <button type="button" id="hud-act-pill" class="hud-act-pill is-info-trigger" data-info-key="badge_act" aria-label="查看當前幕次說明">第一幕</button>
+              <button type="button" id="hud-tension-badge" class="hud-tension-badge is-info-trigger hidden" data-info-key="badge_tension" aria-label="查看警戒狀態說明">樹大招風</button>
+              <button type="button" id="hud-causal-badge" class="hud-causal-badge is-info-trigger hidden" data-info-key="badge_causal" aria-label="查看連鎖事件說明">連鎖 0</button>
             </div>
           </div>
 
           <div class="stats-grid">
-            <div class="stat-item stat-age" id="stat-age-box">
+            <div class="stat-item stat-age is-info-trigger" id="stat-age-box" data-info-key="stat_age" role="button" tabindex="0" aria-label="壽元說明">
               <div class="stat-top">
                 <span class="stat-name">壽元</span>
                 <span class="stat-num" id="stat-age-text">20 / 82</span>
@@ -217,7 +235,7 @@
               </div>
             </div>
 
-            <div class="stat-item">
+            <div class="stat-item is-info-trigger" data-info-key="stat_mind" role="button" tabindex="0" aria-label="意識說明">
               <div class="stat-top">
                 <span class="stat-name">意識</span>
                 <span class="stat-num" id="stat-mind-text">75</span>
@@ -227,7 +245,7 @@
               </div>
             </div>
 
-            <div class="stat-item">
+            <div class="stat-item is-info-trigger" data-info-key="stat_power" role="button" tabindex="0" aria-label="權能說明">
               <div class="stat-top">
                 <span class="stat-name">權能</span>
                 <span class="stat-num" id="stat-power-text">42</span>
@@ -237,7 +255,7 @@
               </div>
             </div>
 
-            <div class="stat-item">
+            <div class="stat-item is-info-trigger" data-info-key="stat_karma" role="button" tabindex="0" aria-label="業力說明">
               <div class="stat-top">
                 <span class="stat-name">業力</span>
                 <span class="stat-num" id="stat-karma-text">0</span>
@@ -248,7 +266,7 @@
               </div>
             </div>
 
-            <div class="stat-item" id="stat-threat-box">
+            <div class="stat-item is-info-trigger" id="stat-threat-box" data-info-key="stat_threat" role="button" tabindex="0" aria-label="殺機說明">
               <div class="stat-top">
                 <span class="stat-name">殺機</span>
                 <span class="stat-num" id="stat-threat-text">10</span>
@@ -328,6 +346,7 @@
               <p id="outcome-text" class="outcome-text"></p>
               <div id="outcome-deltas" class="outcome-deltas"></div>
               <div id="outcome-notes" class="outcome-notes"></div>
+              <div id="outcome-ending-warning" class="outcome-ending-warning hidden"></div>
               <button type="button" id="btn-next-step" class="btn btn-primary btn-block">繼續前行 →</button>
             </div>
           </article>
@@ -340,7 +359,7 @@
         </div>
       </section>
 
-      <!-- ==================== 畫面三：結局結算 ==================== -->
+      <!-- ==================== 畫面三：結局結算與因果覆盤 ==================== -->
       <section id="view-ending" class="stage-view hidden">
         <div class="ending-card glass-panel">
           <div id="ending-cat-badge" class="ending-cat-badge">史詩結局</div>
@@ -349,7 +368,24 @@
           <p id="ending-epilogue" class="ending-epilogue"></p>
 
           <div class="ending-stats-grid" id="ending-stats-grid"></div>
+
+          <!-- 終局因果拆解 -->
+          <div id="ending-analysis-box" class="ending-analysis-box">
+            <div class="ending-section-title">終局因果拆解</div>
+            <p id="ending-cause-text" class="ending-cause-text"></p>
+            <div class="ending-subsection-label">最終狀態快照</div>
+            <div id="ending-final-stats" class="ending-final-stats"></div>
+            <div id="ending-final-tags" class="tags-bar ending-final-tags"></div>
+            <div id="ending-turning-wrap" class="ending-turning-wrap hidden">
+              <div class="ending-subsection-label">關鍵轉折點</div>
+              <div id="ending-turning-points" class="ending-turning-points"></div>
+            </div>
+          </div>
+
+          <!-- 獨立圓角徽章：本世解鎖與延續印記 -->
           <div id="ending-unlocks-box" class="ending-unlocks hidden"></div>
+          <div id="ending-imprints-box" class="ending-imprints-box hidden"></div>
+
           <div class="ending-codex-bar">
             <span id="ending-codex-text">結局圖鑑進度：1 / 20</span>
             <div class="codex-progress"><div id="ending-codex-fill" class="codex-progress-fill" style="width: 5%;"></div></div>
@@ -360,6 +396,14 @@
             <button type="button" class="btn btn-secondary" data-open-modal="modal-endings"><span data-svg-icon="scroll"></span><span>查看結局圖鑑</span></button>
             <button type="button" class="btn btn-secondary" data-open-modal="modal-leaderboard"><span data-svg-icon="trophy"></span><span>輪迴排行榜</span></button>
           </div>
+
+          <!-- 展開今世完整覆盤 -->
+          <details id="ending-replay-wrap" class="ending-replay-wrap">
+            <summary class="ending-replay-summary">
+              <span class="inline-svg-wrap"><span data-svg-icon="scroll"></span><span>展開今世完整覆盤（<span id="ending-replay-count">0 段</span>）</span></span>
+            </summary>
+            <div id="ending-replay-list" class="ending-replay-list"></div>
+          </details>
         </div>
       </section>
     </main>
@@ -540,6 +584,46 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261227f"></script>
+  <!-- ==================== Modal 6：玩法指引 ==================== -->
+  <div id="modal-guide" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="title-guide">
+    <div class="modal-card glass-panel">
+      <div class="modal-head">
+        <h3 id="title-guide" class="inline-svg-wrap"><span data-svg-icon="compass"></span><span>意識之途・玩法指引</span></h3>
+        <button type="button" class="modal-close" data-close-modal="modal-guide" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body guide-modal-body">
+        <div class="guide-block">
+          <div class="guide-block-title">一、基本目標</div>
+          <p>你由一張白紙凡人出發，每前進一段路程會遇上奇幻事件與多層抉擇。憑直覺揀選命運卡牌，每個決定都可能暗中改寫之後嘅重逢、伏筆同結局。</p>
+        </div>
+        <div class="guide-block">
+          <div class="guide-block-title">二、五大數值與危機</div>
+          <ul class="guide-list">
+            <li><strong>壽元</strong>：每段路程會老去；凡人達壽限會終老，但有機會踏入「永生紀元」。</li>
+            <li><strong>意識</strong>：承受禁忌、古神與記憶衝擊嘅精神防線，歸 0 即崩解。</li>
+            <li><strong>權能</strong>：實力與震懾力；達 85 以上會「樹大招風」引來殺機與強敵。</li>
+            <li><strong>業力</strong>：正偏光明、負偏混沌，決定陣營態度與隱藏分支。</li>
+            <li><strong>殺機</strong>：達 55 以上可能觸發半路突襲；滿 100 將遭圍剿奪命。</li>
+          </ul>
+        </div>
+        <div class="guide-block">
+          <div class="guide-block-title">三、三幕節奏與特色玩法</div>
+          <ul class="guide-list">
+            <li><strong>三幕推進</strong>：第一幕探索儲標籤 → 第二幕命運風暴與連鎖因果 → 第三幕永生與終局。</li>
+            <li><strong>命運翻牌</strong>：喺賭局、試藥、開棺等關鍵節點會出現 3 選 1 翻牌（持有相關標籤可偷窺或重抽）。</li>
+            <li><strong>跨世輪迴</strong>：每世解鎖嘅稱號、20 種結局、「前世宿命」與 12 種跨世印記都會自動雲端保存，並喺下一世改寫對話與新路線。</li>
+          </ul>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" data-close-modal="modal-guide">明白，踏上旅途</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js?v=20261227g"></script>
 </body>
 </html>

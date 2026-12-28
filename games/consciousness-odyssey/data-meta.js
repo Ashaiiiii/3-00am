@@ -4,7 +4,7 @@
 
 export const GAME_ID = "consciousness-odyssey";
 export const GAME_VERSION = "1.0";
-export const ASSET_VERSION = "20261227f";
+export const ASSET_VERSION = "20261227g";
 
 export const DESTINY_TAG_IDS = [
   "#王權血脈",
@@ -193,7 +193,7 @@ export const TAG_META = {
   "#自由意志": { desc: "撕毀預言詩章後獲得嘅信念，抵抗古神與命運束縛。", tone: "astral" },
   "#夢境織網": { desc: "穿梭夢境與拍賣會嘅天賦，保護意識穩定。", tone: "arcane" },
   "#命運賭徒": { desc: "喺深淵賭坊敢出千嘅手段與膽色。", tone: "gold" },
-  "#永生者": { desc: "脫離凡間壽元限制，踏入永生紀元（每步跨越 10–30 年）。", tone: "immortal" },
+  "#永生者": { desc: "脫離凡間壽元限制，踏入永生紀元（每段路程跨越漫長歲月）。", tone: "immortal" },
   "#假國王替死鬼": { desc: "留喺王座上嘅冒牌貨，將替你抵擋一次致命刺殺。", tone: "neutral" },
   "#教會黑幕": { desc: "手握大主教勾結惡魔嘅鐵證，可反制白塔審判庭。", tone: "gold" },
   "#海盜盟約": { desc: "翡翠港自治領盟友，提升海域奇遇與脫身能力。", tone: "neutral" },
