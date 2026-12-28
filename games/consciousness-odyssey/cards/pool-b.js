@@ -307,9 +307,31 @@ export const POOL_B = [
             text: "陣圖喺藍火中崩解，好似釋放咗幾十條被囚禁嘅舊靈魂，整個人瞬間清明好多。",
             effects: { consciousness: 9, power: -6, karma: 16, threat: -4 }
           }},
-          { id: "c22_take", label: "靜雞雞拎走架上啲秘藥", tone: "gold", outcome: {
-            text: "你挑咗兩瓶標註「返春」嘅淡金液體，飲完即刻感覺精神年輕咗十幾歲。",
-            effects: { maxAgeDelta: 12, karma: -8, threat: 6, incMetaCounter: "mysteryPotionsDrunk" }
+          { id: "c22_take", label: "靜雞雞拎走架上啲秘藥", tone: "gold", fateFlip: {
+            title: "王室秘藥架・三瓶盲試",
+            subtitle: "灰塵蓋住三瓶無標籤藥液——飲中返春金露、溫補秘劑，定係陰毒反噬？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "返春金露・壽元大增",
+                text: "淡金藥液順喉化作溫熱暖流，壽元根基大增，連神智都透亮咗幾分，只係驚動咗宮廷內侍。",
+                effects: { maxAgeDelta: 16, consciousness: 6, karma: -6, threat: 6, incMetaCounter: "mysteryPotionsDrunk" },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "溫補秘劑・微添歲月",
+                text: "你挑中一瓶穩陣嘅淡金補藥，雖帶幾分陳舊氣味，仍令壽元上限靜靜推遠。",
+                effects: { maxAgeDelta: 10, karma: -6, threat: 4, incMetaCounter: "mysteryPotionsDrunk" }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "腐壞試劑・陰毒反噬",
+                text: "入口苦到嘔！藥力早已變質，令你頭暈目眩兼傷及壽元根基，慌忙逃離地下室。",
+                effects: { consciousness: -12, maxAgeDelta: -4, threat: 10, incMetaCounter: "mysteryPotionsDrunk" },
+                sound: "demon"
+              }
+            }
           }}
         ]
       },
@@ -317,7 +339,7 @@ export const POOL_B = [
         text: "陣法轟鳴啟動！你要將自己嘅意識強行灌入新軀體，但陣眼出現咗輕微裂縫：",
         choices: [
           { id: "c22_rit_push", label: "頂住撕裂痛楚強行完成！", tone: "astral", outcome: {
-            text: "新軀體仲後生得嚇人！雖然意識受損咗一大截，但你硬生生偷返超過 20 年青春！",
+            text: "新軀體仲後生得嚇人！雖然意識受損咗一大截，但逆天換身令你重返青春並大幅拉長壽元根基！",
             effects: { ageDelta: -22, consciousness: -16, power: 10, karma: -18, threat: 14 }
           }},
           { id: "c22_rit_abort", label: "及時拔走核心寶石中止儀式", tone: "neutral", outcome: {
@@ -636,18 +658,30 @@ export const POOL_B = [
             text: "火砲照亮翡翠灣，你立下大功洗白咗唔少舊帳，但海盜餘黨記恨咗你。",
             effects: { power: 8, karma: 9, threat: 6 }
           }},
-          { id: "c30_gamble", label: "同海盜王賭一把！贏走佢艘旗艦", tone: "astral", outcomeCheck: {
-            baseChance: 0.44,
-            stat: "consciousness",
-            scale: 0.007,
-            bonuses: [{ when: { anyTags: ["#命運賭徒", "#預知之眼"] }, add: 0.25 }],
-            success: {
-              text: "骰盅掀開一刻海盜王拍爛張枱！佢豪爽交出旗艦鑰匙同 黑帆盟約，從此迷霧海域任你橫行，你亦覺醒咗賭桌膽色。",
-              effects: { power: 14, consciousness: 6, addTags: ["#海盜盟約", "#命運賭徒"] }
-            },
-            fail: {
-              text: "輸咗一局被罰幫佢搬咗半日貨，不過酒肉管夠仲認識咗班鬼才水手。",
-              effects: { consciousness: -4, power: 4, karma: 2 }
+          { id: "c30_gamble", label: "同海盜王賭一把！贏走佢艘旗艦", tone: "astral", fateFlip: {
+            title: "翡翠港旗艦賭局・三選一",
+            subtitle: "黑帆酒桶上扣住三張賭桌底牌——贏走旗艦鑰匙、險撈門路，定係慘輸受罰？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "旗艦易主・黑帆盟約",
+                text: "骰盅掀開一刻海盜王拍爛張枱！佢豪爽交出旗艦鑰匙同黑帆盟約，從此迷霧海域任你橫行，你亦覺醒咗賭桌膽色。",
+                effects: { power: 14, consciousness: 6, threat: 4, addTags: ["#海盜盟約", "#命運賭徒"] },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "險勝一局・鬼才水手",
+                text: "雖未贏走旗艦，但你憑冷靜賭技贏得水手敬重同門路，並覺醒賭桌直覺。",
+                effects: { power: 8, consciousness: -2, karma: 2, addTags: ["#命運賭徒"] }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "慘輸籌碼・暗流戒備",
+                text: "輸咗一局被罰扛足半日貨，荷包與精神受損，仲被碼頭耳目記住你張面。",
+                effects: { consciousness: -8, power: -4, threat: 10 },
+                sound: "demon"
+              }
             }
           }}
         ]
@@ -656,7 +690,7 @@ export const POOL_B = [
         text: "海盜王遞嚟兩把交錯彎刀：「結拜之後，我哋去搶腐敗貴族嘅稅船，定去探索傳說中嘅迷霧幽靈船？」",
         choices: [
           { id: "c30_b_tax", label: "劫富濟貧搶腐敗稅船", tone: "gold", outcome: {
-            text: "銀幣分俾沿岸漁民，全港高呼你個名，獲得 黑帆盟約。",
+            text: "銀幣分俾沿岸漁民，全港高呼你個名，獲得黑帆盟約。",
             effects: { karma: 8, power: 10, threat: 8, addTags: ["#海盜盟約"] }
           }},
           { id: "c30_b_ghost", label: "直航迷霧深處搵幽靈船！", tone: "astral", outcome: {

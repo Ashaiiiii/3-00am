@@ -6,7 +6,7 @@
      - 已繪製 16 / 18 油畫立繪無縫羽化融圖（全部突襲與特殊事件皆已配圖）；其餘 2 個待補槽位零幾何剪影
    ========================================================================== */
 
-const V = "20261227g";
+const V = "20261228a";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -245,7 +245,7 @@ export const CARD_VISUALS = {
   C012: { scene: "dragon_canyon_volcano", location: "斷崖山谷", entity: "baby_dragon" },
   C013: { scene: "misty_tavern_alley", location: "夜霧琉璃市集" },
   C014: { scene: "desert_tomb_ruins", location: "深淵斷橋" },
-  C015: { scene: "misty_tavern_alley", location: "暮色石階市集", variant: "dusk_market", weatherOverride: "embers", entity: "blind_bard" },
+  C015: { scene: "misty_tavern_alley", location: "暮色石階市集", variant: "dusk_market", weatherOverride: "embers" },
 
   // Pool B（C016–C030）
   C016: { scene: "stone_citadel_throne", location: "古王國王座廳", entity: "imperial_court" },
@@ -309,7 +309,7 @@ export const CARD_VISUALS = {
   C063: { scene: "white_tower_cathedral", location: "廢棄修道院", entity: "inquisitor_paladin" },
   C064: { scene: "misty_tavern_alley", location: "暗影公會地窖", entity: "shadow_assassin" },
   C065: { scene: "white_tower_cathedral", location: "聖杯石泉殿" },
-  C066: { scene: "desert_tomb_ruins", location: "烈日火刑廣場", variant: "sun_plaza", weatherOverride: "embers" },
+  C066: { scene: "misty_tavern_alley", location: "烈日火刑廣場", variant: "sun_plaza", weatherOverride: "embers" },
   C067: { scene: "white_tower_cathedral", location: "聖座金色長廊", entity: "inquisitor_paladin" },
   C068: { scene: "misty_star_crossroads", location: "遠征軍集結地", variant: "crusade_camp", weatherOverride: "embers" },
   C069: { scene: "white_tower_cathedral", location: "心靈天平審判席", entity: "inquisitor_paladin" },

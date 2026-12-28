@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261227g" />
+  <link rel="stylesheet" href="./style.css?v=20261228a" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261227g" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261227g" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261228a" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261228a" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -39,6 +39,80 @@
         你喺迷霧中醒來，唔記得自己叫咩名、從何而來，只得一段無比清醒嘅自我意識。腳下係一條伸向未知奇幻世界嘅石路……
       </p>
       <div class="awakening-hint">點擊任意處啟程</div>
+    </div>
+  </div>
+
+  <!-- 第 0 幕：迷霧引路互動式教學（首次遊玩自動啟動，老手右上角一鍵跳過） -->
+  <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+    <div class="awakening-mist" aria-hidden="true"></div>
+    <div class="tutorial-shell glass-panel">
+      <div class="tut-topbar">
+        <div class="tut-eyebrow-wrap">
+          <span id="tut-eyebrow" class="awakening-eyebrow">第 0 幕 · 迷霧引路</span>
+          <span id="tut-step-pill" class="tut-step-pill">1 / 2</span>
+        </div>
+        <button type="button" id="btn-tutorial-skip" class="tut-skip-btn">跳過教學 →</button>
+      </div>
+
+      <!-- 五大數值即時試煉預覽 -->
+      <div id="tut-stats-preview" class="tut-stats-preview" aria-label="五大核心數值預覽">
+        <div class="stat-item" id="tut-stat-age">
+          <div class="stat-top"><span class="stat-name">壽元</span><span class="stat-num" id="tut-age-text">20 / 82</span></div>
+          <div class="stat-bar"><div class="stat-fill fill-age" id="tut-age-fill" style="width: 24%;"></div></div>
+        </div>
+        <div class="stat-item" id="tut-stat-mind">
+          <div class="stat-top"><span class="stat-name">意識</span><span class="stat-num" id="tut-mind-text">75</span></div>
+          <div class="stat-bar"><div class="stat-fill fill-mind" id="tut-mind-fill" style="width: 75%;"></div></div>
+        </div>
+        <div class="stat-item" id="tut-stat-power">
+          <div class="stat-top"><span class="stat-name">權能</span><span class="stat-num" id="tut-power-text">42</span></div>
+          <div class="stat-bar"><div class="stat-fill fill-power" id="tut-power-fill" style="width: 42%;"></div></div>
+        </div>
+        <div class="stat-item" id="tut-stat-karma">
+          <div class="stat-top"><span class="stat-name">業力</span><span class="stat-num" id="tut-karma-text">0</span></div>
+          <div class="stat-bar stat-bar-karma"><div class="karma-mid"></div><div class="stat-fill fill-karma" id="tut-karma-fill" style="left: 50%; width: 0%;"></div></div>
+        </div>
+        <div class="stat-item" id="tut-stat-threat">
+          <div class="stat-top"><span class="stat-name">殺機</span><span class="stat-num" id="tut-threat-text">10</span></div>
+          <div class="stat-bar"><div class="stat-fill fill-threat" id="tut-threat-fill" style="width: 10%;"></div></div>
+        </div>
+      </div>
+
+      <div id="tut-stat-bubble" class="tut-stat-bubble hidden" role="status"></div>
+
+      <!-- 引導第 1 步：體驗抉擇與數值 -->
+      <div id="tut-step-1" class="tut-step-pane">
+        <h2 id="tut-title" class="tut-title">迷霧試煉・體驗抉擇</h2>
+        <p class="tut-copy">你喺迷霧中甦醒，石路盡頭飄浮住兩份微弱試煉。親手點選其中一張，睇吓意識與命運會點樣回應你：</p>
+        <div class="tut-choices">
+          <button type="button" id="btn-tut-trial-1" class="choice-btn tut-choice-btn">
+            <span class="choice-numeral">I</span>
+            <span>伸手接住漂浮嘅微溫星砂</span>
+          </button>
+          <button type="button" id="btn-tut-trial-2" class="choice-btn tut-choice-btn">
+            <span class="choice-numeral">II</span>
+            <span>握緊石路邊冰冷嘅殘破斷劍</span>
+          </button>
+        </div>
+        <div class="tut-actions">
+          <button type="button" id="btn-tut-to-step2" class="btn btn-primary btn-block hidden">繼續 →</button>
+        </div>
+      </div>
+
+      <!-- 引導第 2 步：體驗標籤與輪迴 -->
+      <div id="tut-step-2" class="tut-step-pane hidden">
+        <h2 class="tut-title">印記、標籤與跨世輪迴</h2>
+        <p class="tut-copy">沿途獲得嘅 <strong class="tut-highlight">#標籤</strong> 會悄悄改變未來對話、解鎖隱藏選項，甚至喺絕境反殺！而你達成嘅稱號、20 種結局與「前世宿命」都會雲端保存，跨入你嘅下一世：</p>
+        <div class="tut-sample-tags" aria-label="範例標籤">
+          <span class="tag-chip tone-gold">#星辰火種</span>
+          <span class="tag-chip tone-astral">#破曉聖劍</span>
+          <span class="tag-chip tone-arcane">#預知之眼</span>
+        </div>
+        <div class="tut-actions">
+          <button type="button" id="btn-tut-finish" class="btn btn-primary">我準備好了，正式出發 →</button>
+          <button type="button" id="btn-tut-review" class="btn btn-secondary">再看一次數值說明</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -467,6 +541,11 @@
           </button>
         </div>
 
+        <button type="button" id="btn-replay-tutorial-settings" class="btn btn-secondary btn-block modal-lobby-link">
+          <span data-svg-icon="spark"></span>
+          <span>重看開局互動教學</span>
+        </button>
+
         <a href="../../" class="btn btn-secondary btn-block modal-lobby-link">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="15 18 9 12 15 6"></polyline>
@@ -619,11 +698,14 @@
             <li><strong>跨世輪迴</strong>：每世解鎖嘅稱號、20 種結局、「前世宿命」與 12 種跨世印記都會自動雲端保存，並喺下一世改寫對話與新路線。</li>
           </ul>
         </div>
-        <button type="button" class="btn btn-primary btn-block" data-close-modal="modal-guide">明白，踏上旅途</button>
+        <div class="btn-grid-2">
+          <button type="button" id="btn-replay-tutorial-guide" class="btn btn-secondary btn-block">重看第 0 幕互動教學</button>
+          <button type="button" class="btn btn-primary btn-block" data-close-modal="modal-guide">明白，踏上旅途</button>
+        </div>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261227g"></script>
+  <script type="module" src="./app.js?v=20261228a"></script>
 </body>
 </html>

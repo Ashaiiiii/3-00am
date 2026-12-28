@@ -11,9 +11,9 @@ import {
   IMPRINTS_BY_ID,
   TITLES_BY_ID,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261227g";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261227g";
-import { CARD_VISUALS } from "./visuals.js?v=20261227g";
+} from "./data-meta.js?v=20261228a";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261228a";
+import { CARD_VISUALS } from "./visuals.js?v=20261228a";
 
 // ---------- 樹大招風 & 極端業力針對卡池 ----------
 const TALL_POPPY_CARDS = new Set(["C024", "C027", "C061", "C063", "C069", "C092", "C094", "C106"]);
@@ -67,7 +67,6 @@ export const CORE_NPC_CARD_MAP = {
   C111: "demon",
   // 盲眼琴女
   C003: "bard",
-  C015: "bard",
   C075: "bard",
   C104: "bard",
   // 暗影女刺客
@@ -190,6 +189,7 @@ export function createDefaultMeta() {
     },
     archive: [],
     pastLivesArchive: [],
+    tutorialCompleted: false,
     cloudLastSyncedAt: 0
   };
 }
@@ -216,11 +216,12 @@ export function normalizeMeta(raw) {
   ];
   const rawSel = String(raw.selectedDestinyId || "");
   const selectedDestinyId = rawSel && unlockedDestinies.includes(rawSel) ? rawSel : "";
+  const totalRuns = Math.max(0, Number(raw.totalRuns) || 0);
 
   return {
     nickname: String(raw.nickname || d.nickname).trim().slice(0, 18) || d.nickname,
     equippedTitleId: String(raw.equippedTitleId || ""),
-    totalRuns: Math.max(0, Number(raw.totalRuns) || 0),
+    totalRuns,
     immortalRuns: Math.max(0, Number(raw.immortalRuns) || 0),
     maxAgeReached: Math.max(0, Number(raw.maxAgeReached) || 0),
     unlockedTitles: [...new Set(toArray(raw.unlockedTitles).map(String))],
@@ -241,6 +242,7 @@ export function normalizeMeta(raw) {
     },
     archive,
     pastLivesArchive,
+    tutorialCompleted: Boolean(raw.tutorialCompleted) || totalRuns > 0,
     cloudLastSyncedAt: Math.max(0, Number(raw.cloudLastSyncedAt) || 0)
   };
 }
@@ -1165,22 +1167,37 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     }
   });
 
-  // 2. 年歲自然推進
+  // 2. 年歲自然推進（逆轉光陰時跳過自然老化，超出 16 歲下限嘅年份自動轉化為壽元上限加成）
   const prevAge = run.age;
+  const prevMaxAge = run.maxAge;
+  const isRewind = typeof fx.ageDelta === "number" && fx.ageDelta < 0;
   let naturalAgeGain = 0;
-  if (!fx.skipNaturalAging) {
+  if (!fx.skipNaturalAging && !isRewind) {
     naturalAgeGain = run.isImmortal ? randomInt(10, 30, rng) : randomInt(2, 4, rng);
     run.age += naturalAgeGain;
   }
+  let overflowYears = 0;
   if (typeof fx.ageDelta === "number" && fx.ageDelta !== 0) {
-    run.age = Math.max(16, run.age + fx.ageDelta);
-    if (fx.ageDelta < 0) {
+    const rawAge = run.age + fx.ageDelta;
+    const clampedAge = Math.max(16, rawAge);
+    if (isRewind) {
+      overflowYears = Math.max(0, 16 - rawAge);
       run.ageReversedTotal = (Number(run.ageReversedTotal) || 0) + Math.abs(fx.ageDelta);
     }
+    run.age = clampedAge;
   }
-  if (typeof fx.maxAgeDelta === "number" && fx.maxAgeDelta !== 0 && !run.isImmortal) {
-    run.maxAge = Math.max(35, run.maxAge + fx.maxAgeDelta);
-    notes.push(fx.maxAgeDelta > 0 ? `壽元上限 +${fx.maxAgeDelta} 年` : `壽元上限 ${fx.maxAgeDelta} 年`);
+  const baseMaxAgeDelta = typeof fx.maxAgeDelta === "number" ? fx.maxAgeDelta : 0;
+  const totalMaxAgeDelta = baseMaxAgeDelta + (!run.isImmortal ? overflowYears : 0);
+  let actualMaxAgeDelta = 0;
+  if (totalMaxAgeDelta !== 0 && !run.isImmortal) {
+    run.maxAge = Math.max(35, run.maxAge + totalMaxAgeDelta);
+    actualMaxAgeDelta = run.maxAge - prevMaxAge;
+    if (overflowYears > 0) {
+      notes.push(`已觸及青春下限（16 歲），剩餘 ${overflowYears} 年逆轉光陰已自動轉化為壽元上限 +${overflowYears} 年`);
+    }
+    if (baseMaxAgeDelta !== 0) {
+      notes.push(baseMaxAgeDelta > 0 ? `壽元上限 +${baseMaxAgeDelta} 年` : `壽元上限 ${baseMaxAgeDelta} 年`);
+    }
   }
   const ageDeltaTotal = run.age - prevAge;
 
@@ -1395,7 +1412,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     summary: summaryText.slice(0, 120),
     statDeltas: { ...statDeltas },
     ageDelta: ageDeltaTotal,
-    maxAgeDelta: Number(fx.maxAgeDelta) || 0,
+    maxAgeDelta: actualMaxAgeDelta,
     addedTags: [...addedTags],
     removedTags: [...removedTags],
     becameImmortal: Boolean(becameImmortal),
@@ -1443,7 +1460,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       text: summaryText,
       statDeltas,
       ageDelta: ageDeltaTotal,
-      maxAgeDelta: Number(fx.maxAgeDelta) || 0,
+      maxAgeDelta: actualMaxAgeDelta,
       addedTags,
       removedTags,
       addedImprints,
@@ -1472,7 +1489,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       text: summaryText,
       statDeltas,
       ageDelta: ageDeltaTotal,
-      maxAgeDelta: Number(fx.maxAgeDelta) || 0,
+      maxAgeDelta: actualMaxAgeDelta,
       addedTags,
       removedTags,
       addedImprints,

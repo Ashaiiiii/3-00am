@@ -91,9 +91,31 @@ export const POOL_A = [
         text: "酒館角落坐住個滿身焦痕嘅老煉金術師，枱面排開三支發緊光嘅試管——金色、紫色、同埋透明到好似冇裝嘢嘅清露。佢咧嘴一笑：「有緣人，飲一支？唔收錢，淨係想記低實驗數據。」",
         choices: [
           { id: "c2_gold", label: "試飲滾燙金色試管", tone: "gold", next: "n_gold" },
-          { id: "c2_purple", label: "飲下閃爍紫色試管", tone: "arcane", outcome: {
-            text: "一股又辣又冰嘅氣流掃過全身，肌肉記憶同神經反應瞬間提速，但眼角亦隱約睇見啲奇怪黑影。",
-            effects: { power: 14, consciousness: -4, threat: 6, incMetaCounter: "mysteryPotionsDrunk" }
+          { id: "c2_purple", label: "飲下閃爍紫色試管", tone: "arcane", fateFlip: {
+            title: "紫色試管・秘藥盲試",
+            subtitle: "紫霧喺玻璃管內旋轉——飲落去究竟會激發潛能、烈性淬體，抑或引發幻毒？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "奇效潛能・敏銳覺醒",
+                text: "冰涼紫液順喉化作星電！身體反應與感知大幅躍升，只係微微引起酒館暗處幾道目光。",
+                effects: { power: 16, consciousness: 6, threat: 4, incMetaCounter: "mysteryPotionsDrunk" },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "辣冰交迫・微增戰力",
+                text: "一股又辣又冰嘅氣流掃過全身，戰鬥反應明顯提速，但眼角隱約閃過幾縷殘影。",
+                effects: { power: 10, consciousness: -4, threat: 6, incMetaCounter: "mysteryPotionsDrunk" }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "紫色幻毒・精神動盪",
+                text: "藥性猛烈衝上腦海！你扶住木枱嘔出陣陣紫煙，雖然逼出幾分兇悍氣息，神智卻大受震盪。",
+                effects: { consciousness: -14, power: 4, threat: 10, incMetaCounter: "mysteryPotionsDrunk" },
+                sound: "demon"
+              }
+            }
           }},
           { id: "c2_clear", label: "揀最穩陣嘅透明清露", tone: "good", next: "n_clear" },
           { id: "c2_talk", label: "唔飲住，先同佢探討煉金理論", tone: "neutral", outcome: {
@@ -322,9 +344,31 @@ export const POOL_A = [
         text: "鐵鍊懸吊喺雲端嘅競技場人聲鼎沸。無敗劍聖抱胸企喺中央，腰間掛住一把會自己嗡鳴嘅銀白長劍。主持人叫到拆天：「邊個夠膽上去接三招？」",
         choices: [
           { id: "c6_fight", label: "縱身跳上擂台正面挑戰", tone: "gold", next: "n_fight" },
-          { id: "c6_bet", label: "留喺台下買外圍賭局", tone: "neutral", outcome: {
-            text: "你睇穿劍聖今朝落台時左腳微跛，重注爆冷賺咗筆橫財，順便喺黑市打通咗門路。",
-            effects: { power: 8, karma: -4, threat: 6 }
+          { id: "c6_bet", label: "留喺台下買外圍賭局", tone: "neutral", fateFlip: {
+            title: "競技場外圍・三賠押注",
+            subtitle: "喧嘩賭盤擺開三張賠率牌——冷門翻倍、小賺離場，定係被莊家殺豬？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "冷門爆冷・重注翻倍",
+                text: "你睇穿劍聖今朝落台時左腳微跛，重注爆冷大賺一筆橫財，順手覺醒賭桌膽色，亦引來賭坊暗哨盯梢。",
+                effects: { power: 12, consciousness: 4, karma: -4, threat: 8, addTags: ["#命運賭徒"] },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "小賺離場・摸清門路",
+                text: "賠率唔算誇張，但你穩穩賺咗筆盤纏並喺黑市打通幾條門路。",
+                effects: { power: 6, karma: -2, threat: 4 }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "莊家殺豬・反被盯上",
+                text: "擂台忽然爆出假賽！莊家吞走你嘅押注之餘，仲記住你個樣派人跟蹤。",
+                effects: { power: -6, consciousness: -6, threat: 12 },
+                sound: "demon"
+              }
+            }
           }},
           { id: "c6_watch", label: "坐喺高處靜觀偷師", tone: "astral", outcome: {
             text: "你將佢每一記轉身與換氣拆成軌跡記喺意識深處，雖然冇搶到劍，但戰鬥直覺精進一大截。",
@@ -629,9 +673,31 @@ export const POOL_A = [
       start: {
         text: "夜霧裡挑住擔籠嘅駝背老嫗笑得見牙唔見眼，每盞琉璃燈入面都飄住一段發緊光嘅夢境。「後生仔，買英雄夢？定係將自己最驚嗰件事賣俾我？」",
         choices: [
-          { id: "c13_buy", label: "買一盞英雄戰鬥記憶", tone: "gold", outcome: {
-            text: "無數場刀劍記憶喺腦海閃過，你醒神嗰陣連企姿都沉穩咗幾分。",
-            effects: { power: 12, consciousness: -4 }
+          { id: "c13_buy", label: "買一盞英雄戰鬥記憶", tone: "gold", fateFlip: {
+            title: "琉璃燈海・盲抽英雄夢",
+            subtitle: "無數盞琉璃燈浮住殘缺戰意——抽中古戰神劍意、老兵步法，抑或敗將噩夢？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "古戰神殘夢・劍意入骨",
+                text: "金色夢光灌入雙眸！古戰神嘅臨陣直覺烙印喺意識深處，戰力暴漲之餘更窺得先機。",
+                effects: { power: 15, consciousness: 4, addTags: ["#預知之眼"] },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "老兵戰場夢・步法沉穩",
+                text: "無數場刀劍記憶喺腦海閃過，醒神嗰陣企姿沉穩咗幾分，只係略感神疲。",
+                effects: { power: 10, consciousness: -4 }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "敗將噩夢・殺意反噬",
+                text: "你誤抽咗一盞臨終絕望嘅敗將夢境！冷汗濕透衣背，殺意餘波仲引來暗處警覺。",
+                effects: { consciousness: -12, power: 4, threat: 10 },
+                sound: "demon"
+              }
+            }
           }},
           { id: "c13_sell_fear", label: "賣出自己最深層嘅恐懼", tone: "astral", next: "n_sell" },
           { id: "c13_smash", label: "一拳打碎琉璃燈解放裡面靈魂", tone: "good", outcome: {

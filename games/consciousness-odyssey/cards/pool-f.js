@@ -215,7 +215,7 @@ export const POOL_F = [
         text: "兜帽底下浮住一雙銀色時鐘瞳孔。時間商人喺半空反轉一座琉璃沙漏，細砂竟然由下向上飛：「想倒退 15 年、快進 10 年，定你夠膽搶走佢？」",
         choices: [
           { id: "c80_rewind", label: "請商人輕輕反轉手中嗰座琉璃沙漏", tone: "astral", outcome: {
-            text: "銀光閃過，歲月倒流！你重拾十五年前嘅體魄與精神，同時寫低偷時紀錄！",
+            text: "銀光閃過，歲月逆流！你嘅肉身瞬間重返青春，超出下限嘅逆轉光陰化作額外壽元底蘊注入脈絡，同時寫低偷時紀錄！",
             effects: { ageDelta: -15, consciousness: 10, maxAgeDelta: 6, addTags: ["#時間裂隙"] }
           }},
           { id: "c80_forward", label: "叫佢撥快時間針，直接踏過眼前亂局", tone: "gold", next: "n_forward" },
@@ -225,7 +225,7 @@ export const POOL_F = [
             scale: 0.006,
             bonuses: [{ when: { anyTags: ["#影之盟友", "#時間裂隙"] }, add: 0.22 }],
             success: {
-              text: "沙漏真係被你搶到手！你一口氣逆轉咗足足 22 年歲月，正式驚動《時間管理局》！",
+              text: "沙漏真係被你搶到手！逆轉時間洪流瞬間洗滌你嘅肉身與壽元根基，正式驚動《時間管理局》！",
               effects: { ageDelta: -22, maxAgeDelta: 10, threat: 16, addTags: ["#時間沙漏", "#時間裂隙"], grantTitles: ["T21"], queueCards: [{ cardId: "C117", delay: [3, 6], priority: 142 }] }
             },
             fail: {
@@ -558,9 +558,31 @@ export const POOL_F = [
             text: "星象師感激萬分，幫你洗去唔少隱藏危險並回贈祝福。",
             effects: { consciousness: 9, power: -6, karma: 13, threat: -7 }
           }},
-          { id: "c88_swallow", label: "偷偷吞下一片發光碎片強化預知", tone: "gold", outcome: {
-            text: "眼底閃過金屑，你終於擁有極致嘅 預知直覺！",
-            effects: { consciousness: 6, power: 8, addTags: ["#預知之眼"] }
+          { id: "c88_swallow", label: "偷偷吞下一片發光碎片強化預知", tone: "gold", fateFlip: {
+            title: "星象碎晶・盲吞預知",
+            subtitle: "三片閃爍碎晶倒映唔同命運——天機入瞳、略窺吉凶，抑或碎晶割神？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "天機入瞳・預知覺醒",
+                text: "星屑融入瞳孔一刻，萬千線索井然排開！你獲得極致清醒同預知直覺。",
+                effects: { consciousness: 10, power: 8, addTags: ["#預知之眼"] },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "金屑閃影・略窺吉凶",
+                text: "眼底閃過金屑，雖有輕微刺痛並惹來星象師疑惑，但確實多咗份預知直覺。",
+                effects: { consciousness: 4, power: 6, threat: 4, addTags: ["#預知之眼"] }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "碎晶割神・幻象反噬",
+                text: "太多未來碎片同時炸入腦海！你痛到跌坐帳篷地上，引來外界警覺。",
+                effects: { consciousness: -14, threat: 10 },
+                sound: "demon"
+              }
+            }
           }},
           { id: "c88_peek", label: "直視最大嗰塊碎片，窺探造物主真相！", tone: "astral", next: "n_peek" }
         ]

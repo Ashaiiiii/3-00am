@@ -140,17 +140,30 @@ export const POOL_C = [
         text: "地底硫磺燈下擺住一張黑曜石賭桌，坐滿戴住黃金面具嘅鬼客與惡魔。荷官敲響銅鈴：「今局押壽元、押清醒度，抑或你想揭發呢間賭坊？」",
         choices: [
           { id: "c32_life", label: "將一段漫長光陰推上黑曜石賭桌", tone: "danger", next: "n_life" },
-          { id: "c32_mind", label: "押上意識清醒度對賭秘寶", tone: "arcane", outcomeCheck: {
-            baseChance: 0.48,
-            stat: "consciousness",
-            scale: 0.006,
-            success: {
-              text: "連開三把大！莊家咬牙奉上古老時間線索同大量籌碼，你亦喺心跳加速間覺醒咗賭徒直覺。",
-              effects: { consciousness: 10, power: 14, addTags: ["#時間裂隙", "#命運賭徒"] }
-            },
-            fail: {
-              text: "一局輸光，腦海轟然震鳴，好在保住咗最後一絲清明。",
-              effects: { consciousness: -18, threat: 8 }
+          { id: "c32_mind", label: "押上意識清醒度對賭秘寶", tone: "arcane", fateFlip: {
+            title: "黑曜賭桌・押智博寶",
+            subtitle: "三張黑曜面牌映住你嘅神智倒影——連開三把、險保籌碼，定係神智盡失？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "連開三把・時間秘寶",
+                text: "莊家面色鐵青掀開底牌！你連開三把通殺，收下古老時間線索與滿手籌碼，同時覺醒賭徒直覺。",
+                effects: { consciousness: 10, power: 14, threat: 6, addTags: ["#時間裂隙", "#命運賭徒"] },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "保本換籌・賭徒直覺",
+                text: "你喺最後一刻及時收手保住半邊本錢，換回暗籌並磨利賭桌直覺，但精神微耗。",
+                effects: { power: 8, consciousness: -4, threat: 4, addTags: ["#命運賭徒"] }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "一局輸光・神智震鳴",
+                text: "一局輸光，腦海轟然震鳴，好在保住咗最後一絲清明。",
+                effects: { consciousness: -18, threat: 10 },
+                sound: "demon"
+              }
             }
           }},
           { id: "c32_cheat", label: "垂眼掩護指尖，趁骰盅落下前做啲手腳", tone: "gold", requires: { anyTags: ["#命運賭徒"] }, hiddenWhenLocked: true, outcome: {
@@ -217,9 +230,31 @@ export const POOL_C = [
             effects: { power: 22, karma: -22, threat: 10 }
           }},
           { id: "c33_pain", label: "典當痛覺，從此百折不屈", tone: "arcane", next: "n_pain" },
-          { id: "c33_redeem", label: "睇吓架上有冇前世典當過嘅嘢", tone: "astral", outcome: {
-            text: "竟然搵到一只刻住熟悉紋路嘅舊懷錶！贖返佢之後前世記憶稍微清晰咗，意識回復。",
-            effects: { consciousness: 14, karma: 8, maxAgeDelta: 4 }
+          { id: "c33_redeem", label: "睇吓架上有冇前世典當過嘅嘢", tone: "astral", fateFlip: {
+            title: "靈魂當舖・盲尋前世遺物",
+            subtitle: "紅木高架堆滿無數記憶玻璃樽——尋獲舊懷錶、殘破護符，定係錯開怨念之瓶？",
+            outcomes: {
+              great: {
+                label: "大吉奇遇",
+                headline: "舊懷錶共鳴・記憶回暖",
+                text: "竟然搵到一只刻住熟悉紋路嘅舊懷錶！贖返佢之後前世記憶稍微清晰咗，意識回復兼略添壽元。",
+                effects: { consciousness: 16, karma: 8, maxAgeDelta: 6 },
+                sound: "immortal"
+              },
+              mid: {
+                label: "中等收穫",
+                headline: "殘破護符・微光護心",
+                text: "唔係自己件舊物，但枚殘破護符依然留有溫熱餘韻，令你身心稍安。",
+                effects: { consciousness: 8, power: 4, threat: -4 }
+              },
+              peril: {
+                label: "驚險代價",
+                headline: "錯開惡客瓶・怨念纏身",
+                text: "手滑跌爆隔籬一隻黑瓶！陌生怨念瞬時撲面而來，既削弱神智又引嚟惡魔注意。",
+                effects: { consciousness: -10, threat: 12, karma: -6 },
+                sound: "demon"
+              }
+            }
           }}
         ]
       },
