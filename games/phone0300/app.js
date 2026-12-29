@@ -206,6 +206,8 @@
   let termAudioLastTs = 0;
   let termAudioTypeTimers = [];
   let termAudioDecoding = false;
+  let activeVoiceMsgId = null;
+  let expandedVoiceIds = new Set();
 
   /* 統一單局計時器註冊表（重啟輪迴／讀檔／匯入／雲端同步／切換玩家時一次清空） */
   let runSessionId = 0;
@@ -298,6 +300,7 @@
     clearAllCallTimers();
     clearAllPhaseTimers({ keepRitual: false });
     if (typeof stopTerminalCorruptAudio === "function") stopTerminalCorruptAudio();
+    if (typeof stopChatVoicePlayback === "function") stopChatVoicePlayback();
     if (typeof closeMemoPasscodeModal === "function") closeMemoPasscodeModal();
     if (cinemaTimer) {
       cancelRunTimer(cinemaTimer);
@@ -521,6 +524,9 @@
         this.stopRingtone();
         this.stopCallStatic();
         this.stopCorruptAudio();
+        this.stopVoicePlayback();
+        this._stopAmbientFile();
+        this._stopHospitalPulse();
       } else {
         if (playConfirm) this.playConfirmPing();
         if (gameState && (gameState.phase === "night" || document.body.classList.contains("theme-corrupted"))) {
@@ -991,6 +997,104 @@
       return true;
     },
 
+    /* 6. 動態環境底噪（雙軌：優先載入 audio/ambient_*.mp3，缺失時無縫降級 Web Audio；支援 "off" | "night0300" | "rain" | "hospital"） */
+    AMBIENT_AUDIO_FILES: {
+      rain: "audio/ambient_rain.mp3",
+      hospital: "audio/ambient_hospital.mp3",
+      night0300: "audio/ambient_0300.mp3"
+    },
+    _missingAudioUrls: new Set(),
+    _ambientAudio: null,
+    _ambientAudioMode: null,
+    _ambientFileActive: false,
+    _hospitalPulseTimer: null,
+
+    _stopHospitalPulse() {
+      if (this._hospitalPulseTimer) {
+        clearInterval(this._hospitalPulseTimer);
+        this._hospitalPulseTimer = null;
+      }
+    },
+
+    _startHospitalPulse() {
+      this._stopHospitalPulse();
+      if (!this.enabled || !this._ensureContext()) return;
+      const beep = () => {
+        if (!this.enabled || !this.ctx || this.ambientMode !== "hospital" || this._ambientFileActive) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(1040, now);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(0.014, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.16);
+      };
+      beep();
+      this._hospitalPulseTimer = setInterval(beep, 1450);
+    },
+
+    _stopAmbientFile() {
+      this._ambientFileActive = false;
+      this._ambientAudioMode = null;
+      if (this._ambientAudio) {
+        try {
+          this._ambientAudio.pause();
+          this._ambientAudio.src = "";
+        } catch (_) {}
+        this._ambientAudio = null;
+      }
+    },
+
+    _tryStartAmbientFile(mode) {
+      const src = this.AMBIENT_AUDIO_FILES[mode];
+      if (!src || this._missingAudioUrls.has(src) || typeof Audio !== "function") return;
+      if (this._ambientAudioMode === mode && this._ambientAudio) return;
+      this._stopAmbientFile();
+      try {
+        const audio = new Audio();
+        audio.loop = true;
+        audio.preload = "auto";
+        audio.volume = mode === "night0300" ? 0.24 : 0.34;
+        this._ambientAudio = audio;
+        this._ambientAudioMode = mode;
+
+        const fail = () => {
+          this._missingAudioUrls.add(src);
+          if (this._ambientAudio === audio) {
+            this._stopAmbientFile();
+          }
+        };
+        audio.addEventListener("error", fail, { once: true });
+        audio.addEventListener("playing", () => {
+          if (this._ambientAudio !== audio || this.ambientMode !== mode || !this.enabled) {
+            try { audio.pause(); } catch (_) {}
+            return;
+          }
+          this._ambientFileActive = true;
+          this._stopHospitalPulse();
+          if (this.ctx && this.ambientGain) {
+            const now = this.ctx.currentTime;
+            this.ambientGain.gain.cancelScheduledValues(now);
+            this.ambientGain.gain.linearRampToValueAtTime(0.0001, now + 0.5);
+          }
+        }, { once: true });
+
+        audio.src = src;
+        const p = audio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => fail());
+        }
+      } catch (_) {
+        this._missingAudioUrls.add(src);
+        this._stopAmbientFile();
+      }
+    },
+
     _applyAmbientState(mode, anomalyLevel = 30) {
       if (!this.enabled || !this._ensureContext() || !this._ensureAmbientNodes()) return;
       const now = this.ctx.currentTime;
@@ -1001,17 +1105,31 @@
       this.noiseGain.gain.cancelScheduledValues(now);
 
       if (mode === "off") {
+        this._stopHospitalPulse();
         this.ambientGain.gain.linearRampToValueAtTime(0.0001, now + 0.9);
         this.humGain.gain.linearRampToValueAtTime(0.0001, now + 0.8);
         this.noiseGain.gain.linearRampToValueAtTime(0.0001, now + 0.8);
       } else if (mode === "rain") {
+        this._stopHospitalPulse();
+        if (this._ambientFileActive && this._ambientAudioMode === "rain") return;
         this.noiseFilter.type = "bandpass";
         this.noiseFilter.frequency.linearRampToValueAtTime(1350, now + 0.8);
         this.noiseFilter.Q.value = 0.45;
         this.ambientGain.gain.linearRampToValueAtTime(1.0, now + 1.0);
         this.humGain.gain.linearRampToValueAtTime(0.0001, now + 0.6);
         this.noiseGain.gain.linearRampToValueAtTime(0.055, now + 1.1);
+      } else if (mode === "hospital") {
+        if (this._ambientFileActive && this._ambientAudioMode === "hospital") return;
+        this.noiseFilter.type = "lowpass";
+        this.noiseFilter.frequency.linearRampToValueAtTime(480, now + 0.8);
+        this.noiseFilter.Q.value = 0.6;
+        this.ambientGain.gain.linearRampToValueAtTime(1.0, now + 1.0);
+        this.humGain.gain.linearRampToValueAtTime(0.012, now + 0.9);
+        this.noiseGain.gain.linearRampToValueAtTime(0.022, now + 0.9);
+        this._startHospitalPulse();
       } else {
+        this._stopHospitalPulse();
+        if (this._ambientFileActive && this._ambientAudioMode === "night0300") return;
         // "night0300": 極輕微 55Hz 電流嗡鳴 + 細微夜靜底噪（>= 75 紅區加壓）
         const humTarget = lvl >= 75
           ? 0.022 + (lvl / 100) * 0.04
@@ -1028,7 +1146,21 @@
 
     setAmbient(mode, anomalyLevel = 30) {
       this.ambientMode = mode;
-      if (!this.enabled || !this.ctx) return;
+      if (mode === "off" || !this.enabled) {
+        this._stopAmbientFile();
+        this._stopHospitalPulse();
+        if (this.ctx && this.ambientGain) {
+          this._applyAmbientState("off", anomalyLevel);
+        }
+        return;
+      }
+      if (this._ambientAudioMode && this._ambientAudioMode !== mode) {
+        this._stopAmbientFile();
+      }
+      this._tryStartAmbientFile(mode);
+      if (!this.ctx) {
+        if (!this._ensureContext()) return;
+      }
       if (this.ctx.state !== "running") {
         this._resumeIfNeeded().then((ok) => {
           if (ok && this.enabled && this.ambientMode === mode) {
@@ -1227,6 +1359,313 @@
       });
       try { a.tapeGain.disconnect(); } catch (_) {}
       try { a.clearGain.disconnect(); } catch (_) {}
+    },
+
+    /* Phase 2：雙軌零成本語音播放引擎（優先載入 audio/*.mp3，失敗自動靜默降級回 Web Audio 電話濾波合成） */
+    _activeVoiceSession: 0,
+    _activeVoiceAudio: null,
+    _activeVoiceTimer: null,
+    _activeVoiceTimers: [],
+    _activeVoiceNodes: [],
+
+    stopVoicePlayback() {
+      this._activeVoiceSession += 1;
+      if (this._activeVoiceTimer) {
+        clearInterval(this._activeVoiceTimer);
+        this._activeVoiceTimer = null;
+      }
+      if (Array.isArray(this._activeVoiceTimers)) {
+        this._activeVoiceTimers.forEach((t) => clearTimeout(t));
+      }
+      this._activeVoiceTimers = [];
+      if (Array.isArray(this._activeVoiceNodes)) {
+        this._activeVoiceNodes.forEach((n) => {
+          try { if (typeof n.stop === "function") n.stop(); } catch (_) {}
+          try { if (typeof n.disconnect === "function") n.disconnect(); } catch (_) {}
+        });
+      }
+      this._activeVoiceNodes = [];
+      if (this._activeVoiceAudio) {
+        try {
+          this._activeVoiceAudio.pause();
+          this._activeVoiceAudio.src = "";
+        } catch (_) {}
+        this._activeVoiceAudio = null;
+      }
+    },
+
+    _startVoiceProgressTimer(session, durationSec, onProgress, onEnd) {
+      const durMs = Math.max(1200, (durationSec || 5) * 1000);
+      const startedAt = Date.now();
+      if (this._activeVoiceTimer) clearInterval(this._activeVoiceTimer);
+      this._activeVoiceTimer = setInterval(() => {
+        if (this._activeVoiceSession !== session) {
+          clearInterval(this._activeVoiceTimer);
+          this._activeVoiceTimer = null;
+          return;
+        }
+        const ratio = clamp((Date.now() - startedAt) / durMs, 0, 1);
+        if (typeof onProgress === "function") onProgress(ratio);
+        if (ratio >= 1) {
+          clearInterval(this._activeVoiceTimer);
+          this._activeVoiceTimer = null;
+          this.stopVoicePlayback();
+          if (typeof onEnd === "function") onEnd();
+        }
+      }, 90);
+    },
+
+    _playSynthVoiceFallback(profile, durationSec, session, onProgress, onEnd, onMode) {
+      if (this._activeVoiceSession !== session) return;
+      if (typeof onMode === "function") onMode("synth");
+      const dur = Math.max(2, durationSec || 5);
+      this._startVoiceProgressTimer(session, dur, onProgress, onEnd);
+
+      if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
+      const now = this.ctx.currentTime;
+
+      const track = (node) => {
+        this._activeVoiceNodes.push(node);
+        return node;
+      };
+
+      // 共用電話窄頻濾波底噪（360Hz–2200Hz）
+      const sr = this.ctx.sampleRate;
+      const noiseLen = Math.max(1, Math.floor(sr * dur));
+      const noiseBuf = this.ctx.createBuffer(1, noiseLen, sr);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < noiseLen; i++) {
+        data[i] = (Math.random() * 2 - 1);
+      }
+      const noiseSrc = track(this.ctx.createBufferSource());
+      noiseSrc.buffer = noiseBuf;
+
+      const hp = track(this.ctx.createBiquadFilter());
+      hp.type = "highpass";
+      hp.frequency.setValueAtTime(360, now);
+      const lp = track(this.ctx.createBiquadFilter());
+      lp.type = "lowpass";
+      lp.frequency.setValueAtTime(profile === "door_knock" ? 1650 : 2200, now);
+
+      const nGain = track(this.ctx.createGain());
+      const baseVol = profile === "door_knock" ? 0.022 : 0.032;
+      nGain.gain.setValueAtTime(0.0001, now);
+      nGain.gain.linearRampToValueAtTime(baseVol, now + 0.14);
+      nGain.gain.setValueAtTime(baseVol, now + dur - 0.18);
+      nGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+      noiseSrc.connect(hp);
+      hp.connect(lp);
+      lp.connect(nGain);
+      nGain.connect(this.masterGain);
+      noiseSrc.start(now);
+      noiseSrc.stop(now + dur + 0.04);
+
+      if (profile === "nian_whisper") {
+        // 壓低聲音的微顫呼吸與急促語氣包絡
+        const vOsc = track(this.ctx.createOscillator());
+        const vFilt = track(this.ctx.createBiquadFilter());
+        const vGain = track(this.ctx.createGain());
+        vOsc.type = "triangle";
+        vOsc.frequency.setValueAtTime(248, now);
+        vFilt.type = "bandpass";
+        vFilt.frequency.setValueAtTime(920, now);
+        vFilt.Q.value = 1.6;
+        vGain.gain.setValueAtTime(0.0001, now);
+        for (let t = 0.25; t < dur - 0.3; t += 0.55) {
+          vGain.gain.linearRampToValueAtTime(0.022, now + t + 0.12);
+          vGain.gain.linearRampToValueAtTime(0.004, now + t + 0.4);
+          vOsc.frequency.linearRampToValueAtTime(232 + Math.random() * 28, now + t + 0.25);
+        }
+        vGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        vOsc.connect(vFilt);
+        vFilt.connect(vGain);
+        vGain.connect(this.masterGain);
+        vOsc.start(now);
+        vOsc.stop(now + dur + 0.04);
+      } else if (profile === "door_knock") {
+        // 前段靜默 55Hz 低鳴 → 尾段門鎖轉動（74%）＋兩下極輕叩門聲（83% / 89%）
+        const hum = track(this.ctx.createOscillator());
+        const hg = track(this.ctx.createGain());
+        hum.type = "sine";
+        hum.frequency.setValueAtTime(55, now);
+        hg.gain.setValueAtTime(0.0001, now);
+        hg.gain.linearRampToValueAtTime(0.055, now + 0.3);
+        hg.gain.setValueAtTime(0.055, now + dur - 0.2);
+        hg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        hum.connect(hg);
+        hg.connect(this.masterGain);
+        hum.start(now);
+        hum.stop(now + dur + 0.04);
+
+        const tLatch = Math.round(dur * 740);
+        const tKnock1 = Math.round(dur * 830);
+        const tKnock2 = Math.round(dur * 890);
+
+        const triggerLatch = () => {
+          if (this._activeVoiceSession !== session || !this.ctx || !this.enabled) return;
+          this._burstNoise(0.075, 1200, 0.09);
+          const click = this.ctx.createOscillator();
+          const cg = this.ctx.createGain();
+          const t0 = this.ctx.currentTime;
+          click.type = "triangle";
+          click.frequency.setValueAtTime(1240, t0);
+          click.frequency.exponentialRampToValueAtTime(420, t0 + 0.05);
+          cg.gain.setValueAtTime(0.08, t0);
+          cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.065);
+          click.connect(cg);
+          cg.connect(this.masterGain);
+          click.start(t0);
+          click.stop(t0 + 0.08);
+        };
+        const triggerKnock = (vol = 0.14) => {
+          if (this._activeVoiceSession !== session || !this.ctx || !this.enabled) return;
+          const t0 = this.ctx.currentTime;
+          const thud = this.ctx.createOscillator();
+          const tg = this.ctx.createGain();
+          thud.type = "sine";
+          thud.frequency.setValueAtTime(112, t0);
+          thud.frequency.exponentialRampToValueAtTime(54, t0 + 0.11);
+          tg.gain.setValueAtTime(vol, t0);
+          tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
+          thud.connect(tg);
+          tg.connect(this.masterGain);
+          thud.start(t0);
+          thud.stop(t0 + 0.14);
+          this._burstNoise(0.055, 420, vol * 0.45);
+        };
+        this._activeVoiceTimers.push(
+          setTimeout(triggerLatch, tLatch),
+          setTimeout(() => triggerKnock(0.14), tKnock1),
+          setTimeout(() => triggerKnock(0.17), tKnock2)
+        );
+      } else if (profile === "hospital_ecg") {
+        // 遠距心電監護儀規律脈衝 + 沉穩電話低頻語氣
+        for (let t = 0.3; t < dur - 0.25; t += 0.95) {
+          const beep = track(this.ctx.createOscillator());
+          const bg = track(this.ctx.createGain());
+          beep.type = "sine";
+          beep.frequency.setValueAtTime(1040, now + t);
+          bg.gain.setValueAtTime(0.0001, now + t);
+          bg.gain.linearRampToValueAtTime(0.026, now + t + 0.014);
+          bg.gain.exponentialRampToValueAtTime(0.0001, now + t + 0.12);
+          beep.connect(bg);
+          bg.connect(this.masterGain);
+          beep.start(now + t);
+          beep.stop(now + t + 0.14);
+        }
+        const gOsc = track(this.ctx.createOscillator());
+        const gFilt = track(this.ctx.createBiquadFilter());
+        const gGain = track(this.ctx.createGain());
+        gOsc.type = "triangle";
+        gOsc.frequency.setValueAtTime(132, now);
+        gFilt.type = "bandpass";
+        gFilt.frequency.setValueAtTime(680, now);
+        gGain.gain.setValueAtTime(0.0001, now);
+        for (let t = 0.55; t < dur - 0.4; t += 0.72) {
+          gGain.gain.linearRampToValueAtTime(0.018, now + t + 0.12);
+          gGain.gain.linearRampToValueAtTime(0.003, now + t + 0.52);
+        }
+        gGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        gOsc.connect(gFilt);
+        gFilt.connect(gGain);
+        gGain.connect(this.masterGain);
+        gOsc.start(now);
+        gOsc.stop(now + dur + 0.04);
+      } else {
+        // call_0300 斷續低頻雜訊共振
+        const dOsc = track(this.ctx.createOscillator());
+        const dg = track(this.ctx.createGain());
+        dOsc.type = "sawtooth";
+        dOsc.frequency.setValueAtTime(92, now);
+        dg.gain.setValueAtTime(0.0001, now);
+        dg.gain.linearRampToValueAtTime(0.016, now + 0.35);
+        dg.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        const df = track(this.ctx.createBiquadFilter());
+        df.type = "lowpass";
+        df.frequency.setValueAtTime(420, now);
+        dOsc.connect(df);
+        df.connect(dg);
+        dg.connect(this.masterGain);
+        dOsc.start(now);
+        dOsc.stop(now + dur + 0.04);
+      }
+    },
+
+    playVoiceAsset({ src, fallbackProfile = "nian_whisper", durationSec = 5, onProgress, onEnd, onMode } = {}) {
+      this.stopVoicePlayback();
+      const session = this._activeVoiceSession;
+
+      // 靜音模式下仍驅動視覺播放條進度，兼顧無聲環境玩家
+      if (!this.enabled) {
+        if (typeof onMode === "function") onMode("muted");
+        this._startVoiceProgressTimer(session, durationSec, onProgress, onEnd);
+        return;
+      }
+
+      if (!src || this._missingAudioUrls.has(src) || typeof Audio !== "function") {
+        this._playSynthVoiceFallback(fallbackProfile, durationSec, session, onProgress, onEnd, onMode);
+        return;
+      }
+
+      let fellBack = false;
+      let startGuard = null;
+      const triggerFallback = () => {
+        if (fellBack || this._activeVoiceSession !== session) return;
+        fellBack = true;
+        if (startGuard) { clearTimeout(startGuard); startGuard = null; }
+        this._missingAudioUrls.add(src);
+        if (this._activeVoiceAudio) {
+          try {
+            this._activeVoiceAudio.pause();
+            this._activeVoiceAudio.src = "";
+          } catch (_) {}
+          this._activeVoiceAudio = null;
+        }
+        this._playSynthVoiceFallback(fallbackProfile, durationSec, session, onProgress, onEnd, onMode);
+      };
+
+      try {
+        const audio = new Audio();
+        audio.preload = "auto";
+        audio.volume = 0.88;
+        this._activeVoiceAudio = audio;
+
+        startGuard = setTimeout(triggerFallback, 900);
+        this._activeVoiceTimers.push(startGuard);
+
+        audio.addEventListener("error", triggerFallback, { once: true });
+        audio.addEventListener("playing", () => {
+          if (fellBack || this._activeVoiceSession !== session) {
+            try { audio.pause(); } catch (_) {}
+            return;
+          }
+          if (startGuard) { clearTimeout(startGuard); startGuard = null; }
+          if (typeof onMode === "function") onMode("mp3");
+        }, { once: true });
+        audio.addEventListener("timeupdate", () => {
+          if (fellBack || this._activeVoiceSession !== session) return;
+          const total = (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (durationSec || 5);
+          if (typeof onProgress === "function") {
+            onProgress(clamp(audio.currentTime / total, 0, 1));
+          }
+        });
+        audio.addEventListener("ended", () => {
+          if (fellBack || this._activeVoiceSession !== session) return;
+          if (typeof onProgress === "function") onProgress(1);
+          this.stopVoicePlayback();
+          if (typeof onEnd === "function") onEnd();
+        }, { once: true });
+
+        audio.src = src;
+        const p = audio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(() => triggerFallback());
+        }
+      } catch (_) {
+        triggerFallback();
+      }
     }
   };
 
@@ -1412,6 +1851,52 @@
   };
 
   /* ========================================================================
+     4之二、統一 NPC 頭像系統（優先載入 images/avatar_<npcId>.jpg，缺失時降級為暗黑膠片縮寫）
+     ======================================================================== */
+  const AvatarAssets = {
+    _missingIds: new Set(),
+
+    getImagePath(npcId) {
+      return `images/avatar_${npcId}.jpg`;
+    },
+
+    populate(el, npcId, fallbackChar) {
+      if (!el) return;
+      el.classList.add("npc-avatar-film");
+      if (npcId) el.classList.add(`npc-tone-${npcId}`);
+      el.classList.remove("has-avatar-img");
+      el.innerHTML = "";
+
+      const charSpan = document.createElement("span");
+      charSpan.className = "npc-avatar-char";
+      charSpan.textContent = fallbackChar || "?";
+      el.appendChild(charSpan);
+
+      if (!npcId || this._missingIds.has(npcId) || typeof document === "undefined") return;
+      const img = document.createElement("img");
+      img.className = "npc-avatar-img hidden";
+      img.alt = "";
+      img.decoding = "async";
+
+      const showAvatar = () => {
+        img.classList.remove("hidden");
+        el.classList.add("has-avatar-img");
+      };
+      img.onload = showAvatar;
+      img.onerror = () => {
+        this._missingIds.add(npcId);
+        if (img.parentNode) img.parentNode.removeChild(img);
+        el.classList.remove("has-avatar-img");
+      };
+      el.appendChild(img);
+      img.src = this.getImagePath(npcId);
+      if (img.complete && img.naturalWidth > 0) {
+        showAvatar();
+      }
+    }
+  };
+
+  /* ========================================================================
      5. 動態佔位符替換器
      ======================================================================== */
   function fmt(str) {
@@ -1590,6 +2075,9 @@
       acceptedDay3Date: true,
       ghostDraftShown: false,
       ghostTypingShown: false,
+      voiceNianSent: false,
+      voiceDoorKnockSent: false,
+      voiceGuHospitalSent: false,
       arcObeyedDirective: null,
       temporalCodeAdvantage: false,
       temporalFullCodeUsed: false,
@@ -2204,6 +2692,9 @@
     if (typeof state.activeStoryLock === "undefined") state.activeStoryLock = null;
     if (typeof state.flags.ghostDraftShown !== "boolean") state.flags.ghostDraftShown = false;
     if (typeof state.flags.ghostTypingShown !== "boolean") state.flags.ghostTypingShown = false;
+    if (typeof state.flags.voiceNianSent !== "boolean") state.flags.voiceNianSent = false;
+    if (typeof state.flags.voiceDoorKnockSent !== "boolean") state.flags.voiceDoorKnockSent = false;
+    if (typeof state.flags.voiceGuHospitalSent !== "boolean") state.flags.voiceGuHospitalSent = false;
     if (!Array.isArray(state.inspectedHotspots)) state.inspectedHotspots = [];
     if (!Array.isArray(state.unlockedMemoLocks)) state.unlockedMemoLocks = [];
     if (typeof state.decodedAudioLog === "undefined") state.decodedAudioLog = null;
@@ -2592,6 +3083,7 @@
       closeMemoPasscodeModal();
       closeLightbox();
       stopTerminalCorruptAudio();
+      stopChatVoicePlayback();
     }
     document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
     const target = $(screenId);
@@ -2623,6 +3115,9 @@
     SoundEngine.playTypingTick();
     if (appName !== "anomaly") {
       stopTerminalCorruptAudio();
+    }
+    if (appName !== "messages") {
+      stopChatVoicePlayback();
     }
     if (appName !== "notes") {
       closeMemoPasscodeModal();
@@ -3121,6 +3616,7 @@
     chat.messages.push({
       id: msg.id || ("m_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6)),
       sender: msg.sender || "incoming",
+      type: msg.type || "text",
       text: msg.text,
       time: msgTime,
       day: curDay,
@@ -3129,6 +3625,7 @@
       recalled: Boolean(msg.recalled),
       altered: Boolean(msg.altered),
       photoId: msg.photoId || null,
+      voice: msg.voice ? { ...msg.voice } : null,
       ngPlusHighlight: Boolean(msg.ngPlusHighlight),
       ngBadge: msg.ngBadge || ""
     });
@@ -3141,6 +3638,7 @@
   function renderMessagesList() {
     clearAllRetractTimers();
     clearAllPhaseTimers({ keepRitual: true });
+    if (activeVoiceMsgId) stopChatVoicePlayback();
     $("msg-list-view").classList.add("active");
     $("msg-chat-view").classList.remove("active");
     currentChatId = null;
@@ -3168,7 +3666,7 @@
             <span class="contact-name">${crCfg.roomTitle || "[03:00_COLLAPSE_ROOM]"}</span>
             <span class="contact-time">${formatContactListTime(cChat, "03:00")}</span>
           </span>
-          <span class="contact-preview">${cLast ? String(cLast.text || "").replace(/\*\*([^*]+)\*\*/g, "$1") : "所有頻道正在強行坍縮匯流・點擊進入"}</span>
+          <span class="contact-preview">${cLast ? formatContactPreviewText(cLast) : "所有頻道正在強行坍縮匯流・點擊進入"}</span>
         </span>
         ${cChat.unread > 0 ? `<span class="contact-unread">${cChat.unread}</span>` : ""}
       `;
@@ -3189,7 +3687,7 @@
           <span class="contact-name">未知聯絡人（無號碼）</span>
           <span class="contact-time">${formatContactListTime(uChat, "03:00")}</span>
         </span>
-        <span class="contact-preview">${uLast ? String(uLast.text || "").replace(/\*\*([^*]+)\*\*/g, "$1") : "尚無對話紀錄"}</span>
+        <span class="contact-preview">${uLast ? formatContactPreviewText(uLast) : "尚無對話紀錄"}</span>
       </span>
       ${uChat.unread > 0 ? `<span class="contact-unread">${uChat.unread}</span>` : ""}
     `;
@@ -3205,16 +3703,18 @@
       item.type = "button";
       item.className = "contact-item";
       item.innerHTML = `
-        <span class="contact-avatar">${npcMeta.avatarChar}</span>
+        <span class="contact-avatar"></span>
         <span class="contact-body">
           <span class="contact-top">
             <span class="contact-name">${npcMeta.name}</span>
             <span class="contact-time">${formatContactListTime(chat, "")}</span>
           </span>
-          <span class="contact-preview">${last ? String(last.text || "").replace(/\*\*([^*]+)\*\*/g, "$1") : "點擊查看對話"}</span>
+          <span class="contact-preview">${last ? formatContactPreviewText(last) : "點擊查看對話"}</span>
         </span>
         ${chat.unread > 0 ? `<span class="contact-unread">${chat.unread}</span>` : ""}
       `;
+      const cAv = item.querySelector(".contact-avatar");
+      if (cAv) AvatarAssets.populate(cAv, id, npcMeta.avatarChar);
       item.addEventListener("click", () => openChatRoom(id));
       normalBox.appendChild(item);
     });
@@ -3418,6 +3918,7 @@
   function openChatRoom(chatId) {
     clearAllRetractTimers();
     clearAllPhaseTimers({ keepRitual: true });
+    if (activeVoiceMsgId) stopChatVoicePlayback();
     SoundEngine.playTypingTick();
     currentChatId = chatId;
     const chat = gameState.chats[chatId];
@@ -3431,6 +3932,20 @@
     const isUnknown = chatId === "unknown";
     const isCollapse = chatId === "collapse_room";
     const crCfg = DATA.originCollapseRoom || {};
+    const headerAv = $("chat-header-avatar");
+    if (headerAv) {
+      headerAv.className = "chat-header-avatar";
+      headerAv.innerHTML = "";
+      if (isCollapse) {
+        headerAv.classList.add("avatar-unknown");
+        headerAv.textContent = "00";
+      } else if (isUnknown) {
+        headerAv.classList.add("avatar-unknown");
+        headerAv.textContent = "?";
+      } else if (DATA.npcs[chatId]) {
+        AvatarAssets.populate(headerAv, chatId, DATA.npcs[chatId].avatarChar);
+      }
+    }
     $("chat-contact-name").textContent = isCollapse
       ? (crCfg.roomTitle || "[03:00_COLLAPSE_ROOM]")
       : (isUnknown ? "未知聯絡人（無號碼）" : DATA.npcs[chatId].name);
@@ -3534,6 +4049,118 @@
     }
   }
 
+  function formatVoiceSec(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${String(r).padStart(2, "0")}`;
+  }
+
+  function buildVoiceMessage(key, time) {
+    const vn = DATA.voiceNotes && DATA.voiceNotes[key];
+    if (!vn) return null;
+    return {
+      id: `voice_${vn.id}_${key}`,
+      sender: "incoming",
+      type: "voice",
+      text: `[語音訊息 ${vn.durationLabel || formatVoiceSec(vn.durationSec)}]`,
+      time: time || (gameState ? gameState.currentTime : "03:00"),
+      voice: { ...vn }
+    };
+  }
+
+  function formatContactPreviewText(msg) {
+    if (!msg) return "";
+    if (msg.type === "voice" && msg.voice) {
+      return `[語音訊息 ${msg.voice.durationLabel || formatVoiceSec(msg.voice.durationSec)}]`;
+    }
+    return String(msg.text || "").replace(/\*\*([^*]+)\*\*/g, "$1");
+  }
+
+  function updateVoiceBubbleDOM(msgId, { playing = false, progress = 0, mode = "" } = {}) {
+    if (typeof document === "undefined" || !document.querySelectorAll) return;
+    const nodes = document.querySelectorAll(`[data-voice-msg-id="${msgId}"]`);
+    nodes.forEach((bubble) => {
+      bubble.classList.toggle("is-playing", Boolean(playing));
+      const iconPlay = bubble.querySelector(".voice-icon-play");
+      const iconPause = bubble.querySelector(".voice-icon-pause");
+      if (iconPlay) iconPlay.classList.toggle("hidden", Boolean(playing));
+      if (iconPause) iconPause.classList.toggle("hidden", !playing);
+      const bars = bubble.querySelectorAll(".voice-bar");
+      const litCount = playing || progress > 0 ? Math.max(progress > 0 ? 1 : 0, Math.round(progress * bars.length)) : 0;
+      bars.forEach((bar, i) => {
+        bar.classList.toggle("is-played", i < litCount);
+        bar.classList.toggle("is-active", Boolean(playing) && i >= litCount - 2 && i <= litCount + 1);
+      });
+      const durEl = bubble.querySelector(".voice-duration");
+      if (durEl) {
+        const total = parseFloat(bubble.dataset.voiceDuration || "5") || 5;
+        durEl.textContent = playing && progress > 0
+          ? formatVoiceSec(total * progress)
+          : (bubble.dataset.voiceLabel || formatVoiceSec(total));
+      }
+      const modeTag = bubble.querySelector(".voice-mode-tag");
+      if (modeTag && mode) {
+        modeTag.textContent = mode === "mp3" ? "HD AUDIO" : "SYNTH VOICE";
+      }
+    });
+  }
+
+  function stopChatVoicePlayback() {
+    const prevId = activeVoiceMsgId;
+    activeVoiceMsgId = null;
+    SoundEngine.stopVoicePlayback();
+    if (prevId) {
+      updateVoiceBubbleDOM(prevId, { playing: false, progress: 0 });
+    }
+  }
+
+  function toggleChatVoicePlayback(msg) {
+    if (!msg || !msg.voice) return;
+    if (activeVoiceMsgId === msg.id) {
+      stopChatVoicePlayback();
+      return;
+    }
+    stopChatVoicePlayback();
+    activeVoiceMsgId = msg.id;
+    const v = msg.voice;
+    updateVoiceBubbleDOM(msg.id, { playing: true, progress: 0 });
+
+    if (v.fallbackProfile === "hospital_ecg") {
+      SoundEngine.setAmbient("hospital");
+    }
+
+    SoundEngine.playVoiceAsset({
+      id: msg.id,
+      src: v.audioFile,
+      fallbackProfile: v.fallbackProfile,
+      durationSec: v.durationSec || 5,
+      onMode: (mode) => {
+        if (activeVoiceMsgId === msg.id) {
+          updateVoiceBubbleDOM(msg.id, { playing: true, progress: 0.02, mode });
+        }
+      },
+      onProgress: (ratio) => {
+        if (activeVoiceMsgId === msg.id) {
+          updateVoiceBubbleDOM(msg.id, { playing: true, progress: ratio });
+        }
+      },
+      onEnd: () => {
+        if (activeVoiceMsgId === msg.id) {
+          activeVoiceMsgId = null;
+        }
+        updateVoiceBubbleDOM(msg.id, { playing: false, progress: 1 });
+        if (v.fallbackProfile === "hospital_ecg" && gameState && gameState.phase === "day") {
+          SoundEngine.setAmbient("off");
+        }
+        if (v.clueId) {
+          addClue(v.clueId, v.clueTitle || "語音異常線索", v.clueText || v.transcript);
+          saveGame();
+        }
+      }
+    });
+  }
+
   function renderChatMessages(chatId) {
     const chat = gameState.chats[chatId];
     const box = $("chat-messages");
@@ -3542,7 +4169,101 @@
     chat.messages.forEach((m) => {
       const row = document.createElement("div");
       row.className = `msg-row ${m.sender}` + (m.speakerName ? " collapse-item" : "");
-      if (m.photoId) {
+      if (m.type === "voice" && m.voice) {
+        const v = m.voice;
+        const isAnomVoice = chatId === "unknown" || v.fallbackProfile === "door_knock";
+        const isPlaying = activeVoiceMsgId === m.id;
+        const isExpanded = expandedVoiceIds.has(m.id);
+
+        const vb = document.createElement("div");
+        vb.className = "msg-voice-bubble" + (isAnomVoice ? " voice-anomaly" : "") + (isPlaying ? " is-playing" : "");
+        vb.dataset.voiceMsgId = m.id;
+        vb.dataset.voiceDuration = String(v.durationSec || 5);
+        vb.dataset.voiceLabel = v.durationLabel || formatVoiceSec(v.durationSec || 5);
+
+        const mainRow = document.createElement("div");
+        mainRow.className = "voice-main-row";
+
+        const playBtn = document.createElement("button");
+        playBtn.type = "button";
+        playBtn.className = "voice-play-btn";
+        playBtn.setAttribute("aria-label", "播放或暫停語音訊息");
+        playBtn.innerHTML = `
+          <svg class="voice-icon-play${isPlaying ? " hidden" : ""}" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+          <svg class="voice-icon-pause${isPlaying ? "" : " hidden"}" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg>
+        `;
+        playBtn.addEventListener("click", () => {
+          SoundEngine.unlock();
+          toggleChatVoicePlayback(m);
+        });
+
+        const barsWrap = document.createElement("div");
+        barsWrap.className = "voice-wave-bars";
+        barsWrap.setAttribute("aria-hidden", "true");
+        const barHeights = [26, 42, 68, 52, 86, 60, 38, 74, 92, 66, 48, 82, 54, 70, 34, 62, 44, 28];
+        barHeights.forEach((pct, idx) => {
+          const bar = document.createElement("span");
+          bar.className = "voice-bar";
+          bar.style.height = `${pct}%`;
+          if (isAnomVoice && idx >= 13) bar.style.height = `${Math.min(96, pct + 22)}%`;
+          barsWrap.appendChild(bar);
+        });
+
+        const durEl = document.createElement("span");
+        durEl.className = "voice-duration";
+        durEl.textContent = v.durationLabel || formatVoiceSec(v.durationSec || 5);
+
+        mainRow.appendChild(playBtn);
+        mainRow.appendChild(barsWrap);
+        mainRow.appendChild(durEl);
+        vb.appendChild(mainRow);
+
+        const subRow = document.createElement("div");
+        subRow.className = "voice-sub-row";
+
+        const trBtn = document.createElement("button");
+        trBtn.type = "button";
+        trBtn.className = "voice-transcript-btn";
+        trBtn.textContent = isExpanded ? "收起語音轉文字" : "查看語音轉文字";
+
+        const modeTag = document.createElement("span");
+        modeTag.className = "voice-mode-tag";
+        modeTag.textContent = "VOICE NOTE";
+
+        const trBox = document.createElement("div");
+        trBox.className = "voice-transcript-box" + (isExpanded ? "" : " hidden");
+        if (v.ambientHint) {
+          const amb = document.createElement("span");
+          amb.className = "voice-ambient-hint";
+          amb.textContent = v.ambientHint;
+          trBox.appendChild(amb);
+        }
+        trBox.appendChild(document.createTextNode(fmt(v.transcript || "")));
+
+        trBtn.addEventListener("click", () => {
+          SoundEngine.playTypingTick();
+          if (expandedVoiceIds.has(m.id)) {
+            expandedVoiceIds.delete(m.id);
+            trBox.classList.add("hidden");
+            trBtn.textContent = "查看語音轉文字";
+          } else {
+            expandedVoiceIds.add(m.id);
+            trBox.classList.remove("hidden");
+            trBtn.textContent = "收起語音轉文字";
+            if (v.clueId) {
+              addClue(v.clueId, v.clueTitle || "語音異常線索", v.clueText || v.transcript);
+              saveGame();
+            }
+          }
+          if (currentChatId === chatId) scrollChatToBottom();
+        });
+
+        subRow.appendChild(trBtn);
+        subRow.appendChild(modeTag);
+        vb.appendChild(subRow);
+        vb.appendChild(trBox);
+        row.appendChild(vb);
+      } else if (m.photoId) {
         const photo = gameState.photos.find((p) => p.id === m.photoId);
         if (photo) {
           const isAnom = photo.category === "anomaly";
@@ -7237,9 +7958,11 @@
       const div = document.createElement("div");
       div.className = "story-item";
       div.innerHTML = `
-        <div class="story-ring"><div class="story-avatar">${n.avatarChar}</div></div>
+        <div class="story-ring"><div class="story-avatar"></div></div>
         <span class="story-name">${n.name}</span>
       `;
+      const sAv = div.querySelector(".story-avatar");
+      if (sAv) AvatarAssets.populate(sAv, id, n.avatarChar);
       stories.appendChild(div);
     });
 
@@ -7489,11 +8212,16 @@
       card.className = "profile-card";
       card.innerHTML = `
         <div class="profile-card-head">
-          <span class="profile-name">${n.name}</span>
+          <span class="profile-head-left">
+            <span class="profile-avatar"></span>
+            <span class="profile-name">${n.name}</span>
+          </span>
           <span class="status-pill status-pending">${trustFeel}</span>
         </div>
         <div class="profile-desc">${roleText}｜${n.profileBio}</div>
       `;
+      const pAv = card.querySelector(".profile-avatar");
+      if (pAv) AvatarAssets.populate(pAv, id, n.avatarChar);
       profBox.appendChild(card);
     });
 
@@ -9005,6 +9733,13 @@
       if (getArcBurstDay(arc.id) === 4 && arc.day3NightOpening) {
         msgs.push({ sender: "incoming", text: fmt(arc.day3NightOpening[arcBranchKey][identityId]), time: "03:00" });
       }
+      if (!gameState.flags.voiceDoorKnockSent) {
+        const vKnock = buildVoiceMessage("unknown_knock", "03:01");
+        if (vKnock) {
+          gameState.flags.voiceDoorKnockSent = true;
+          msgs.push(vKnock);
+        }
+      }
       enqueueChatScene("unknown", {
         messages: msgs,
         options: [
@@ -9020,6 +9755,17 @@
       const idSlips = DATA.retractableSlips && DATA.retractableSlips.identities[identityId];
       if (gameState.truth.retractSlipDay === 3 && idSlips && idSlips.length) {
         queueRetractSlip("unknown", pickRandom(idSlips));
+      }
+      if (!gameState.flags.voiceNianSent) {
+        const vNian = buildVoiceMessage("nian_night", "03:02");
+        if (vNian) {
+          gameState.flags.voiceNianSent = true;
+          enqueueChatScene("sister_nian", {
+            messages: [vNian],
+            options: [],
+            priority: "normal"
+          });
+        }
       }
       const burstDay = getArcBurstDay(arc.id);
       let opening = arc.day3NightOpening[arcBranchKey][identityId];
@@ -9806,8 +10552,16 @@
         if (!ck) return;
         const msgTime = addMinutes("11:10", d5Offset);
         d5Offset += 8;
+        const d5Msgs = [{ sender: "incoming", text: fmt(ck.msg), time: msgTime }];
+        if (npcId === "dr_gu" && !gameState.flags.voiceGuHospitalSent) {
+          const vGu = buildVoiceMessage("gu_hospital", addMinutes(msgTime, 1));
+          if (vGu) {
+            gameState.flags.voiceGuHospitalSent = true;
+            d5Msgs.push(vGu);
+          }
+        }
         enqueueChatScene(npcId, {
-          messages: [{ sender: "incoming", text: fmt(ck.msg), time: msgTime }],
+          messages: d5Msgs,
           options: [{
             id: `d5_checkin_${npcId}`,
             label: ck.label,
@@ -9818,6 +10572,17 @@
           priority: "high"
         });
       });
+    }
+    if (!gameState.flags.voiceGuHospitalSent) {
+      const vGu = buildVoiceMessage("gu_hospital", "14:12");
+      if (vGu) {
+        gameState.flags.voiceGuHospitalSent = true;
+        enqueueChatScene("dr_gu", {
+          messages: [vGu],
+          options: [],
+          priority: "normal"
+        });
+      }
     }
 
     triggerProactiveTrustFeedback(5);
@@ -10043,6 +10808,7 @@
       SoundEngine.stopCallStatic();
       SoundEngine.stopHeartbeat();
       isIncomingCallActive = false;
+      SoundEngine.stopVoicePlayback();
       document.body.classList.remove("incoming-call-active");
       overlay.classList.add("hidden");
       if (gameState) {
@@ -10058,8 +10824,18 @@
 
     btnAccept.onclick = () => {
       SoundEngine.stopRingtone();
-      SoundEngine.playCallStatic();
       SoundEngine.playHeartbeat(0.45, true);
+      SoundEngine.playVoiceAsset({
+        id: "call_0300",
+        src: "audio/voice_call_0300.mp3",
+        fallbackProfile: "call_0300",
+        durationSec: 10,
+        onMode: (mode) => {
+          if (mode !== "mp3" && isIncomingCallActive) {
+            SoundEngine.playCallStatic();
+          }
+        }
+      });
       $("call-actions-ringing").classList.add("hidden");
       $("call-actions-active").classList.remove("hidden");
       $("call-subtitles").classList.remove("hidden");
@@ -10600,6 +11376,7 @@
     syncRevelationUI();
     clearAllPhaseTimers();
     stopTerminalCorruptAudio();
+    stopChatVoicePlayback();
     syncOriginRitualBar();
 
     SoundEngine.stopHeartbeat();
@@ -12854,6 +13631,7 @@
     clearAllRunTimers();
     closeMemoPasscodeModal();
     stopTerminalCorruptAudio();
+    stopChatVoicePlayback();
     const t2Wp = $("lock-t2-wallpaper");
     if (t2Wp) t2Wp.classList.remove("is-active");
     SoundEngine.stopHeartbeat();
@@ -13029,6 +13807,7 @@
     clearAllRunTimers();
     closeMemoPasscodeModal();
     stopTerminalCorruptAudio();
+    stopChatVoicePlayback();
     SoundEngine.stopHeartbeat();
     SoundEngine.stopRingtone();
     SoundEngine.stopCallStatic();
@@ -13106,6 +13885,7 @@
     closeMemoPasscodeModal();
     closeLightbox();
     stopTerminalCorruptAudio();
+    stopChatVoicePlayback();
     const t2Wp = $("lock-t2-wallpaper");
     if (t2Wp) t2Wp.classList.remove("is-active");
     SoundEngine.stopHeartbeat();

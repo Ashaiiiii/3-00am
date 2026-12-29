@@ -6364,4 +6364,333 @@ body.tier-pollution::after {
   100% { opacity: 0.16; transform: translateX(0); clip-path: inset(0 0 0 0); }
 }
 
+/* ==========================================================================
+   Phase 2 商業級升級：擬真語音訊息氣泡 ＋ 暗黑底片 NPC 頭像 ＋ 全機低飽和統一色調
+   ========================================================================== */
+
+/* 1. 聊天室頂部緊湊頭像 */
+.chat-header-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chat-header-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-strong);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  flex-shrink: 0;
+}
+
+.chat-header-avatar.avatar-unknown {
+  background: #0a0305;
+  border-color: rgba(239, 68, 68, 0.58);
+  color: #f87171;
+  font-family: var(--font-mono);
+}
+
+.chat-header-title-wrap .chat-header-info {
+  text-align: left;
+  min-width: 0;
+}
+
+.chat-header-title-wrap .chat-contact-name,
+.chat-header-title-wrap .chat-contact-status {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 2. 擬真語音訊息氣泡（Voice Note） */
+.msg-voice-bubble {
+  width: min(262px, 84%);
+  padding: 9px 11px 8px;
+  border-radius: 14px 14px 14px 4px;
+  background: linear-gradient(155deg, rgba(28, 31, 42, 0.94), rgba(16, 18, 25, 0.96));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.msg-voice-bubble.voice-anomaly {
+  background: linear-gradient(155deg, rgba(38, 12, 16, 0.94), rgba(16, 8, 11, 0.96));
+  border-color: rgba(239, 68, 68, 0.48);
+  box-shadow: 0 6px 18px rgba(127, 29, 29, 0.28);
+}
+
+.voice-main-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.voice-play-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  color: #f1f5f9;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  touch-action: manipulation;
+  transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+.voice-play-btn:active {
+  transform: scale(0.92);
+}
+
+.msg-voice-bubble.voice-anomaly .voice-play-btn {
+  border-color: rgba(248, 113, 113, 0.56);
+  background: rgba(185, 28, 28, 0.24);
+  color: #fecaca;
+}
+
+.msg-voice-bubble.is-playing .voice-play-btn {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: rgba(56, 189, 248, 0.72);
+  color: #e0f2fe;
+}
+
+.msg-voice-bubble.voice-anomaly.is-playing .voice-play-btn {
+  background: rgba(239, 68, 68, 0.36);
+  border-color: rgba(252, 165, 165, 0.85);
+}
+
+.voice-wave-bars {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 2.5px;
+}
+
+.voice-bar {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.38);
+  transition: background-color 0.12s ease, transform 0.18s ease;
+}
+
+.msg-voice-bubble.voice-anomaly .voice-bar {
+  background: rgba(248, 113, 113, 0.28);
+}
+
+.voice-bar.is-played {
+  background: #e2e8f0;
+}
+
+.msg-voice-bubble.voice-anomaly .voice-bar.is-played {
+  background: #f87171;
+}
+
+.msg-voice-bubble.is-playing .voice-bar.is-active {
+  animation: voiceBarPulse 0.65s ease-in-out infinite alternate;
+}
+
+@keyframes voiceBarPulse {
+  0% { transform: scaleY(0.72); opacity: 0.78; }
+  100% { transform: scaleY(1.22); opacity: 1; }
+}
+
+.voice-duration {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.msg-voice-bubble.voice-anomaly .voice-duration {
+  color: #fca5a5;
+}
+
+.voice-sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.voice-transcript-btn {
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  font-size: 10.5px;
+  cursor: pointer;
+  touch-action: manipulation;
+  white-space: nowrap;
+}
+
+.voice-transcript-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.msg-voice-bubble.voice-anomaly .voice-transcript-btn {
+  border-color: rgba(248, 113, 113, 0.34);
+  color: #fecaca;
+}
+
+.voice-mode-tag {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.voice-transcript-box {
+  margin-top: 2px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(7, 9, 14, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.voice-ambient-hint {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 10px;
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.msg-voice-bubble.voice-anomaly .voice-transcript-box {
+  border-color: rgba(248, 113, 113, 0.28);
+  color: #fee2e2;
+}
+
+/* 3. 統一暗黑底片感 NPC 頭像系統（支援 images/avatar_<npcId>.jpg 自動覆蓋） */
+.npc-avatar-film {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -8px 14px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.42);
+  font-family: "Noto Serif TC", "PMingLiU", var(--font-sans);
+  letter-spacing: 0.02em;
+}
+
+.npc-avatar-film::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0.22;
+  background-image:
+    repeating-radial-gradient(circle at 22% 34%, rgba(255, 255, 255, 0.16) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.28) 0 1px, transparent 1px 3px);
+  mix-blend-mode: overlay;
+}
+
+.npc-avatar-film::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  border-radius: inherit;
+  pointer-events: none;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: radial-gradient(circle at 30% 18%, rgba(255, 255, 255, 0.16), transparent 52%);
+}
+
+.npc-avatar-char {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75);
+}
+
+.npc-avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 1;
+  filter: contrast(1.06) saturate(0.78) brightness(0.92);
+}
+
+.npc-avatar-film.has-avatar-img .npc-avatar-char {
+  display: none;
+}
+
+/* 六位 NPC 低飽和暗黑底片色調 */
+.npc-tone-lin_zhixia    { background: linear-gradient(145deg, #3c3439, #1d191e); color: #f2dfe5; border-color: rgba(214, 179, 191, 0.34); }
+.npc-tone-sister_nian   { background: linear-gradient(145deg, #3d352e, #1b1815); color: #f2e5d5; border-color: rgba(217, 191, 159, 0.34); }
+.npc-tone-zhou_yuan     { background: linear-gradient(145deg, #2d383f, #141a1e); color: #d8e7ef; border-color: rgba(154, 184, 201, 0.32); }
+.npc-tone-xu_jiayan     { background: linear-gradient(145deg, #2b3a3a, #131b1d); color: #d7eceb; border-color: rgba(145, 194, 192, 0.32); }
+.npc-tone-dr_gu         { background: linear-gradient(145deg, #2f333e, #15171f); color: #dde3f0; border-color: rgba(162, 176, 204, 0.32); }
+.npc-tone-reporter_song { background: linear-gradient(145deg, #3d3133, #1a1517); color: #eedcde; border-color: rgba(196, 157, 162, 0.34); }
+
+.profile-head-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.profile-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* 4. 動態牆與相簿統一低飽和冷暖對比濾鏡 */
+.gallery-item:not(.photo-anomaly) .gallery-photo-img,
+.lightbox-photo-frame:not(.is-anomaly) .lightbox-img,
+.feed-photo-btn:not(.photo-anomaly) .gallery-photo-img,
+.chat-photo-bubble:not(.photo-anomaly) .gallery-photo-img {
+  filter: contrast(1.05) saturate(0.82) brightness(0.95) sepia(0.06);
+}
+
+.gallery-item.photo-anomaly .gallery-photo-img,
+.lightbox-photo-frame.is-anomaly .lightbox-img,
+.feed-photo-btn.photo-anomaly .gallery-photo-img,
+.chat-photo-bubble.photo-anomaly .gallery-photo-img {
+  filter: contrast(1.14) saturate(0.68) brightness(0.86);
+}
+
+.story-ring {
+  background: linear-gradient(145deg, rgba(198, 120, 120, 0.65), rgba(100, 116, 139, 0.55));
+}
+
+.feed-card,
+.news-card {
+  background: linear-gradient(180deg, rgba(22, 24, 32, 0.88), rgba(14, 15, 21, 0.94));
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+
 
