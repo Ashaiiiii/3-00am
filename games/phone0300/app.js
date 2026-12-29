@@ -1516,7 +1516,7 @@
       decoyNPCs,
       decoyBlunderIds,
       retractSlipDay,
-      day7Crisis: pickRandom(["wedding_vanish", "midnight_crash", "identity_erasure"]),
+      day7Crisis: "identity_erasure",
       testPrediction: pickRandom(["P1", "P2", "P3", "P4"]),
       storyArc,
       npcDailySelection,
@@ -1622,6 +1622,19 @@
       forwardedPhotos: {},
       photoProofAllies: {},
       photoBreakthroughs: [],
+      photoBreakTrapUsed: false,
+      deathCertUnlocked: false,
+      deathCertUsed: false,
+      deathCertSource: null,
+      deathCertTargetName: "",
+      t1NewsScapegoatFired: false,
+      t1ScapegoatHeadline: "",
+      t1MandelaRewritten: false,
+      t1MandelaSummary: "",
+      t2FadedNpcId: null,
+      t2FadedNpcName: "",
+      t2CrackEchoTriggered: false,
+      finalTimelineAtDecision: null,
       flags: createDefaultRunFlags(),
       loopTier: getLoopTier(metaState),
       npcs: npcStates,
@@ -1815,6 +1828,19 @@
       photoBreakthroughs: ensureArr(raw.photoBreakthroughs),
       forwardedPhotos: (raw.forwardedPhotos && typeof raw.forwardedPhotos === "object" && !Array.isArray(raw.forwardedPhotos)) ? raw.forwardedPhotos : {},
       photoProofAllies: (raw.photoProofAllies && typeof raw.photoProofAllies === "object" && !Array.isArray(raw.photoProofAllies)) ? raw.photoProofAllies : {},
+      photoBreakTrapUsed: Boolean(raw.photoBreakTrapUsed),
+      deathCertUnlocked: Boolean(raw.deathCertUnlocked),
+      deathCertUsed: Boolean(raw.deathCertUsed),
+      deathCertSource: (typeof raw.deathCertSource === "string" && raw.deathCertSource) ? raw.deathCertSource : null,
+      deathCertTargetName: typeof raw.deathCertTargetName === "string" ? raw.deathCertTargetName : "",
+      t1NewsScapegoatFired: Boolean(raw.t1NewsScapegoatFired),
+      t1ScapegoatHeadline: typeof raw.t1ScapegoatHeadline === "string" ? raw.t1ScapegoatHeadline : "",
+      t1MandelaRewritten: Boolean(raw.t1MandelaRewritten),
+      t1MandelaSummary: typeof raw.t1MandelaSummary === "string" ? raw.t1MandelaSummary : "",
+      t2FadedNpcId: (typeof raw.t2FadedNpcId === "string" && raw.t2FadedNpcId) ? raw.t2FadedNpcId : null,
+      t2FadedNpcName: typeof raw.t2FadedNpcName === "string" ? raw.t2FadedNpcName : "",
+      t2CrackEchoTriggered: Boolean(raw.t2CrackEchoTriggered),
+      finalTimelineAtDecision: (typeof raw.finalTimelineAtDecision === "string" && raw.finalTimelineAtDecision) ? raw.finalTimelineAtDecision : null,
       bank: {
         currency: typeof rawBank.currency === "string" && rawBank.currency ? rawBank.currency : cityCfg.currency,
         symbol: typeof rawBank.symbol === "string" && rawBank.symbol ? rawBank.symbol : cityCfg.currencySymbol,
@@ -2170,6 +2196,28 @@
     if (!Array.isArray(s.photoBreakthroughs)) s.photoBreakthroughs = [];
     if (!s.forwardedPhotos || typeof s.forwardedPhotos !== "object" || Array.isArray(s.forwardedPhotos)) s.forwardedPhotos = {};
     if (!s.photoProofAllies || typeof s.photoProofAllies !== "object" || Array.isArray(s.photoProofAllies)) s.photoProofAllies = {};
+    s.photoBreakTrapUsed = Boolean(s.photoBreakTrapUsed);
+    s.deathCertUnlocked = Boolean(s.deathCertUnlocked);
+    s.deathCertUsed = Boolean(s.deathCertUsed);
+    s.deathCertSource = (typeof s.deathCertSource === "string" && s.deathCertSource) ? s.deathCertSource : null;
+    s.deathCertTargetName = typeof s.deathCertTargetName === "string" ? s.deathCertTargetName : "";
+    s.t1NewsScapegoatFired = Boolean(s.t1NewsScapegoatFired);
+    s.t1ScapegoatHeadline = typeof s.t1ScapegoatHeadline === "string" ? s.t1ScapegoatHeadline : "";
+    s.t1MandelaRewritten = Boolean(s.t1MandelaRewritten);
+    s.t1MandelaSummary = typeof s.t1MandelaSummary === "string" ? s.t1MandelaSummary : "";
+    s.t2FadedNpcId = (typeof s.t2FadedNpcId === "string" && s.t2FadedNpcId) ? s.t2FadedNpcId : null;
+    s.t2FadedNpcName = typeof s.t2FadedNpcName === "string" ? s.t2FadedNpcName : "";
+    s.t2CrackEchoTriggered = Boolean(s.t2CrackEchoTriggered);
+    s.finalTimelineAtDecision = (typeof s.finalTimelineAtDecision === "string" && s.finalTimelineAtDecision)
+      ? s.finalTimelineAtDecision
+      : ((s.isEnded && s.endingSnapshot && typeof s.endingSnapshot.finalTimelineAtDecision === "string" && s.endingSnapshot.finalTimelineAtDecision)
+        ? s.endingSnapshot.finalTimelineAtDecision
+        : null);
+    if (s.timeline === "T2" && Array.isArray(s.photos)) {
+      s.photos.forEach((p) => {
+        if (p && p.scene === "identity_erasure") p.mutated = true;
+      });
+    }
     if (!s.revelationShownKeys || typeof s.revelationShownKeys !== "object") s.revelationShownKeys = {};
     if (!s.storyLockTriggered || typeof s.storyLockTriggered !== "object") s.storyLockTriggered = {};
     if (typeof s.revelationMode !== "boolean") s.revelationMode = false;
@@ -3684,6 +3732,9 @@
     if (gameState.phase === "day" && gameState.day >= 3 && gameState.day <= 5) {
       maybeInjectDrGuCalmingOption(gameState.day);
     }
+    if (typeof eff.timelineStability === "number" && eff.timelineStability < 0) {
+      syncTimelineWithStability();
+    }
     updateThemeAndStatus();
   }
 
@@ -4428,14 +4479,15 @@
     if (opt.kind === "identity_directive_choice") {
       const ch = opt.choice;
       if (opt.tacticalBreakthrough) {
+        gameState.photoBreakTrapUsed = true;
         SoundEngine.playConfirmPing();
         gameState.timelineStability = clamp(gameState.timelineStability + 4, 0, 100);
         if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
-        gameState.photoBreakthroughs.push(`Day ${gameState.day} 憑相片 EXIF 核實拆解深夜指令（${opt.directive.type}），免除陷阱風險並穩定時間線 +4`);
+        gameState.photoBreakthroughs.push(`Day ${gameState.day} 憑經專家核實之相片物證拆解深夜指令（${opt.directive.type}｜已消耗本局唯一 1 次破局機會），穩定時間線 +4`);
         const tacCfg = (DATA.photoIntelSystem && DATA.photoIntelSystem.tacticalBreakthroughConfig) || {};
-        addClue(`clue_photo_tac_dir_d${gameState.day}`, tacCfg.clueTitle || "物證破局：憑相片 EXIF 拆解深夜陷阱", tacCfg.clueText || "你透過相片 EXIF 資訊核對指令矛盾，化解了該次深夜風險。");
+        addClue(`clue_photo_tac_dir_d${gameState.day}`, tacCfg.clueTitle || "物證破局：憑專家核實相片拆解深夜陷阱", tacCfg.clueText || "你將異常相片交給對口專家核實，化解了該次深夜風險（每局限用 1 次）。");
         gameState.directiveHistory.push(
-          `Day ${gameState.day} 干預指令（${opt.directive.type}）：你選擇了「物證核實（第三選項）」— ${ch.resultSummary}`
+          `Day ${gameState.day} 干預指令（${opt.directive.type}）：你選擇了「物證核實（第三選項・單次）」— ${ch.resultSummary}`
         );
         sendDelayedIncoming("unknown", ch.contactReply, { suspense: false }, () => {
           pushMessage("unknown", { sender: "system", text: ch.resultSummary });
@@ -4451,6 +4503,7 @@
       }
 
       const eff = ch.effects || {};
+      const tlBefore = gameState.timeline;
       applyEffects(eff);
 
       if (typeof eff.trapDepth === "number") gameState.trapDepth += eff.trapDepth;
@@ -4459,7 +4512,7 @@
       if (gameState.truth.contactIdentity === "guilty_insider" && opt.obeyed && !ch.nextDayFallout) gameState.fieldEvidence = true;
       if (eff.photoUnlock) unlockExtraPhoto(eff.photoUnlock);
       if (ch.clueTitle && ch.clueText && eff.unlockClue) addClue(eff.unlockClue, ch.clueTitle, ch.clueText);
-      if (eff.timelineShift) {
+      if (eff.timelineShift && gameState.timeline === tlBefore) {
         advanceTimelineStage(`Day ${gameState.day}：聽從 03:00 干預指令改寫行程。`);
       }
       if (ch.nextDayFallout) {
@@ -4489,10 +4542,12 @@
 
     if (opt.kind === "day3_butterfly") {
       gameState.flags.day3ChoiceMade = true;
+      const tlBefore = gameState.timeline;
       applyEffects(opt.effects);
 
       const arcId = gameState.truth.storyArc;
       const arcObj = DATA.storyArcs[arcId] || DATA.storyArcs.arc_bistro;
+      const arcMeta = getActiveArcMeta(gameState);
       const idNow = gameState.truth.contactIdentity;
       const matrixCfg = (DATA.arcDirectiveMatrix && DATA.arcDirectiveMatrix[arcId]) || null;
       const directiveNature = (matrixCfg && matrixCfg.natureByIdentity && matrixCfg.natureByIdentity[idNow]) || "truth_rescue";
@@ -4501,6 +4556,7 @@
       const secId = opt.secondaryNpcId || "xu_jiayan";
 
       if (opt.tacticalBreakthrough) {
+        gameState.photoBreakTrapUsed = true;
         SoundEngine.playConfirmPing();
         gameState.flags.arcObeyedDirective = null;
         const tacCfg = (DATA.photoIntelSystem && DATA.photoIntelSystem.tacticalBreakthroughConfig) || {};
@@ -4511,12 +4567,12 @@
           : (directiveNature === "reverse_trap" ? "反話心理陷阱" : "真實救命／取證");
         if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
         gameState.photoBreakthroughs.push(
-          `Day ${gameState.day}【${arcObj.title}】憑相片物證安全化解「${natureText}」，保住夜間行動配額且 trapDepth 未增加（穩定度 +${stabGain}）`
+          `Day ${gameState.day}【${arcMeta.displayTitle}】憑經專家核實之相片物證安全化解「${natureText}」，保住夜間行動配額且 trapDepth 未增加（穩定度 +${stabGain}｜已消耗唯一 1 次破局機會）`
         );
         gameState.arcDirectiveAuditLog.push(
-          `Day ${gameState.day}【${arcObj.title}】指令本質為「${natureText}」：你憑相片 EXIF 物證冷靜破局（第三選項），成功保住當晚夜間行動配額並穩守時間線。`
+          `Day ${gameState.day}【${arcMeta.displayTitle}】指令本質為「${natureText}」：你憑經專家核實之相片物證冷靜破局（第三選項・單次），成功保住當晚夜間行動配額並穩守時間線。`
         );
-        addClue(`clue_photo_tac_arc_d${gameState.day}`, tacCfg.clueTitle || "物證破局：憑相片 EXIF 拆解危機陷阱", tacCfg.clueText || "你憑相簿異常相片的 EXIF 資訊冷靜核實，保住夜間行動配額且未踩中陷阱。");
+        addClue(`clue_photo_tac_arc_d${gameState.day}`, tacCfg.clueTitle || "物證破局：憑專家核實相片拆解危機陷阱", tacCfg.clueText || "你將異常相片交給對口專家完成鑑定，保住夜間行動配額且未踩中陷阱（每局限用 1 次）。");
       } else {
         gameState.flags.arcObeyedDirective = obeyedContact;
         // 徹底脫鈎「聽話＝跳 T1」：依 3 種隱藏指令本質（truth_rescue / active_bait / reverse_trap）動態結算
@@ -4524,12 +4580,12 @@
           if (obeyedContact) {
             gameState.timelineStability = clamp(gameState.timelineStability + 6, 0, 100);
             gameState.arcDirectiveAuditLog.push(
-              `Day ${gameState.day}【${arcObj.title}】指令本質為「真實救命／取證」：你選擇聽從並成功避開真實災禍，穩守時間線。`
+              `Day ${gameState.day}【${arcMeta.displayTitle}】指令本質為「真實救命／取證」：你選擇聽從並成功避開真實災禍，穩守時間線。`
             );
           } else {
-            applyBlindDefiancePenalty((matrixCfg && matrixCfg.penaltyKey) || "er_minor_injury", hostId, arcObj.title, "truth_rescue");
+            applyBlindDefiancePenalty((matrixCfg && matrixCfg.penaltyKey) || "er_minor_injury", hostId, arcMeta.displayTitle, "truth_rescue");
             gameState.arcDirectiveAuditLog.push(
-              `Day ${gameState.day}【${arcObj.title}】指令本質其實是「真實救命／取證」：你出於慣性盲目違抗，直接撞上現實災禍並錯失夜間行動配額。`
+              `Day ${gameState.day}【${arcMeta.displayTitle}】指令本質其實是「真實救命／取證」：你出於慣性盲目違抗，直接撞上現實災禍並錯失夜間行動配額。`
             );
           }
         } else if (directiveNature === "active_bait") {
@@ -4539,34 +4595,37 @@
             if (idNow === "imposter" && arcId === "arc_midnight_parcel") {
               gameState.evidenceLost = true;
             }
-            advanceTimelineStage(`Day ${gameState.day} 踩中敵方主動誘餌陷阱（${arcObj.title}）`);
+            syncTimelineWithStability(`Day ${gameState.day} 踩中敵方主動誘餌陷阱（${arcMeta.displayTitle}）`);
+            if (gameState.timeline === tlBefore) {
+              advanceTimelineStage(`Day ${gameState.day} 踩中敵方主動誘餌陷阱（${arcMeta.displayTitle}）`);
+            }
             gameState.arcDirectiveAuditLog.push(
-              `Day ${gameState.day}【${arcObj.title}】指令本質為「主動誘餌陷阱」：你順從敵方誘導主動入局（trapDepth +1），引發時間線撕裂。`
+              `Day ${gameState.day}【${arcMeta.displayTitle}】指令本質為「主動誘餌陷阱」：你順從敵方誘導主動入局（trapDepth +1），引發時間線撕裂。`
             );
           } else {
             gameState.timelineStability = clamp(gameState.timelineStability + 5, 0, 100);
             gameState.arcDirectiveAuditLog.push(
-              `Day ${gameState.day}【${arcObj.title}】指令本質為「主動誘餌陷阱」：你看穿誘導果斷拒絕，成功保身並穩守時間線。`
+              `Day ${gameState.day}【${arcMeta.displayTitle}】指令本質為「主動誘餌陷阱」：你看穿誘導果斷拒絕，成功保身並穩守時間線。`
             );
           }
         } else if (directiveNature === "reverse_trap") {
           if (!obeyedContact) {
             gameState.trapDepth += 1;
-            applyBlindDefiancePenalty((matrixCfg && matrixCfg.penaltyKey) || "police_detained", hostId, arcObj.title, "reverse_trap");
+            applyBlindDefiancePenalty((matrixCfg && matrixCfg.penaltyKey) || "police_detained", hostId, arcMeta.displayTitle, "reverse_trap");
             gameState.arcDirectiveAuditLog.push(
-              `Day ${gameState.day}【${arcObj.title}】指令其實是「反話心理陷阱」：敵方刻意用可疑口吻誘導你出於逆反心理去踩雷，你正中下懷（trapDepth +1 並錯失當晚配額）。`
+              `Day ${gameState.day}【${arcMeta.displayTitle}】指令其實是「反話心理陷阱」：敵方刻意用可疑口吻誘導你出於逆反心理去踩雷，你正中下懷（trapDepth +1 並錯失當晚配額）。`
             );
           } else {
             gameState.timelineStability = clamp(gameState.timelineStability + 4, 0, 100);
             gameState.arcDirectiveAuditLog.push(
-              `Day ${gameState.day}【${arcObj.title}】指令本質為「反話心理陷阱」：你沒有出於慣性逆反去碰雷區，成功化解了對方的心理圈套。`
+              `Day ${gameState.day}【${arcMeta.displayTitle}】指令本質為「反話心理陷阱」：你沒有出於慣性逆反去碰雷區，成功化解了對方的心理圈套。`
             );
           }
         }
       }
 
       syncGameClock(gameState.day === 2 ? "21:35" : "19:38");
-      const tlSummary = opt.timelineLog || `${arcObj.title} 抉擇完成（當前時間線 ${gameState.timeline}）`;
+      const tlSummary = opt.timelineLog || `${arcMeta.displayTitle} 抉擇完成（當前時間線 ${gameState.timeline}）`;
       gameState.timelineLog.push({ id: `tl_d${gameState.day}`, label: `Day ${gameState.day} [${gameState.timeline}]`, text: fmt(tlSummary) });
       recordFlowchartNode("tl_" + gameState.timeline);
       if (opt.newsHeadline) {
@@ -4613,6 +4672,18 @@
               options: [],
               priority: "normal"
             });
+          }
+        } else if (arcMeta && arcMeta.eventPhotoScene) {
+          const expectedMeta = DATA.extraPhotos && DATA.extraPhotos[arcMeta.eventPhotoScene];
+          if (expectedMeta && !gameState.photos.some((p) => p.id === expectedMeta.id)) {
+            const ph = unlockExtraPhoto(arcMeta.eventPhotoScene);
+            if (ph) {
+              enqueueChatScene(hostId || secId, {
+                messages: [{ sender: "incoming", text: fmt(arcMeta.eventPhotoCaption || expectedMeta.title), photoId: ph.id, time: "19:41" }],
+                options: [],
+                priority: "normal"
+              });
+            }
           }
         }
         if (secMsgs.length > 0) {
@@ -5001,8 +5072,141 @@
   }
 
   /* ========================================================================
-     13之二、T0 → T1 → T2 動態因果守恆引擎 & 夜間單一行動配額系統
+     13之二、T0 → T1 → T2 動態因果守恆引擎 & 夜間單一行動配額系統 & 禁斷底牌 death_cert
      ======================================================================== */
+  function getActiveArcMeta(state = gameState) {
+    const arcId = (state && state.truth && state.truth.storyArc) || "arc_bistro";
+    const baseArc = (DATA.storyArcs && DATA.storyArcs[arcId]) || (DATA.storyArcs && DATA.storyArcs.arc_bistro) || { id: arcId, title: "1209 靜默閉環" };
+    const integ = (DATA.arcIntegration && DATA.arcIntegration[arcId]) || (DATA.arcIntegration && DATA.arcIntegration.arc_bistro) || {};
+    const fallbackTitle = String(baseArc.title || "1209 靜默閉環").replace(/（[^）]*型）/g, "").trim();
+    return {
+      ...baseArc,
+      ...integ,
+      id: arcId,
+      displayTitle: integ.displayTitle || fallbackTitle,
+      eventPhotoScene: integ.eventPhotoScene || "stalker_street",
+      eventPhotoCaption: integ.eventPhotoCaption || "與本局主線相關的現場影像，已同步存入相簿。",
+      day5AnonPost: integ.day5AnonPost || "【匿名預告】12 月 9 日，三年前的 1209 靜默將再次逼近。",
+      day7ClimaxText: integ.day7ClimaxText || "2026 年 12 月 9 日，三年前 1209 的週期重疊已正式抵達臨界點。",
+      t1StrangerNews: integ.t1StrangerNews || null,
+      endingClosure: integ.endingClosure || { survival: "", tragic: "" }
+    };
+  }
+
+  function isDeathCertDecoded() {
+    if (!gameState) return false;
+    const tier = gameState.loopTier || getLoopTier(metaState);
+    return Boolean(tier >= 2 || (gameState.anomalyLevel || 0) >= 65);
+  }
+
+  function getDeathCertDynamicCaption(photo) {
+    const dcSys = DATA.deathCertSystem || {};
+    const base = isDeathCertDecoded()
+      ? (dcSys.decodedCaption || (photo && photo.caption) || "")
+      : (dcSys.redactedCaption || (photo && photo.caption) || "");
+    const parts = [fmt(base)];
+    if (gameState && gameState.timeline === "T2" && dcSys.t2FlickerNote) {
+      parts.push(dcSys.t2FlickerNote);
+    }
+    if (gameState && gameState.deathCertUsed && dcSys.overloadNote) {
+      parts.push(dcSys.overloadNote);
+    }
+    return parts.filter(Boolean).join("\n\n");
+  }
+
+  function unlockDeathCert(sourcePath, { onProceed = null } = {}) {
+    if (!gameState || gameState.deathCertUnlocked) return null;
+    const dcSys = DATA.deathCertSystem || {};
+    gameState.deathCertUnlocked = true;
+    gameState.deathCertSource = sourcePath || "t2_abyss";
+
+    let photo = gameState.photos.find((p) => p.scene === "death_cert" || p.id === "photo_death_cert");
+    if (!photo) {
+      photo = {
+        id: "photo_death_cert",
+        title: dcSys.title || "ER_DRAFT_20231209_0318.SCAN",
+        category: "anomaly",
+        scene: "death_cert",
+        dateStamp: dcSys.dateStamp || "2023/12/09 03:18",
+        caption: fmt(dcSys.redactedCaption || ""),
+        mutated: false,
+        inspected: false,
+        isForbiddenTrump: true
+      };
+      gameState.photos.unshift(photo);
+      gameState.unreadBadges.gallery = (gameState.unreadBadges.gallery || 0) + 1;
+    }
+    gameState.terminalLogs.push("[FORBIDDEN_DOC] ST_ANN_ER_DRAFT_1209 // SEALED_VOID");
+    addClue(
+      "clue_death_cert_acquired",
+      "取得聖安 2023/12/09 03:18 作廢死亡證草稿",
+      sourcePath === "quota_dig"
+        ? "你犧牲當晚社交與安撫配額，潛查出聖安醫院急診室於 2023/12/09 03:18 開出一半並蓋印「作廢／封存」的個人死亡證明草稿。"
+        : "T2 現實裂縫於高頻共振下滲出一份聖安醫院急診室 2023/12/09 03:18 作廢封存的個人死亡證明草稿。"
+    );
+    if (typeof SoundEngine.playInspectDread === "function") SoundEngine.playInspectDread();
+    else SoundEngine.playHeartbeat(0.75);
+    triggerGlitchBurst(true);
+    renderHomeBadges();
+    saveGame();
+
+    const decoded = isDeathCertDecoded();
+    const intro = sourcePath === "quota_dig"
+      ? "你在封存備份槽最底層拖出一份泛黃掃描件——那是 2023/12/09 03:18 聖安醫院急診室開出一半、蓋著「作廢／封存」紅印的死亡證明草稿，姓名欄竟印著你的名字。"
+      : "T2 的時間線裂縫發出低沉撕裂聲——相簿最頂端無聲滲出一份 2023/12/09 03:18 聖安醫院急診室「作廢／封存」的死亡證明草稿，姓名欄赫然印著你的名字。";
+    const statusLine = decoded
+      ? "\n\n（你的共振已穿透塗黑墨層，隱約看清了死因與私章！）"
+      : "\n\n（臨床死因與簽章目前仍被厚重墨塊封存：[██████ 已塗黑封存]。）";
+
+    showSysModal({
+      title: "⚠ 禁斷檔案浮現：2023/12/09 03:18",
+      body: intro + statusLine,
+      danger: true,
+      vertical: true,
+      buttons: [
+        {
+          label: "立即在相簿打開檢視這份封存死亡證草稿",
+          danger: true,
+          onClick: () => {
+            openApp("gallery");
+            openLightbox(photo.id);
+          }
+        },
+        {
+          label: onProceed ? "先收進相簿，直接進入深夜 02:59" : "壓下寒意，先留在相簿裡冷靜思索",
+          subtle: true,
+          onClick: () => {
+            if (typeof onProceed === "function") onProceed();
+          }
+        }
+      ]
+    });
+    return photo;
+  }
+
+  function maybeTriggerDeathCertPathA() {
+    if (!gameState || gameState.deathCertUnlocked || gameState.isOriginRoute || gameState.isEnded) return false;
+    if (gameState.day >= 4 && gameState.timeline === "T2" && (gameState.anomalyLevel || 0) >= 55) {
+      unlockDeathCert("t2_abyss");
+      return true;
+    }
+    return false;
+  }
+
+  function syncTimelineWithStability(reasonText) {
+    if (!gameState || gameState.isOriginRoute || gameState.isEnded || gameState.phase === "ending") return false;
+    const stab = typeof gameState.timelineStability === "number" ? gameState.timelineStability : 100;
+    if (gameState.timeline === "T0" && stab <= 68) {
+      advanceTimelineStage(reasonText || "現實穩定度跌入偏移區間（≤68%），時間線滑入 T1。");
+      return true;
+    }
+    if (gameState.timeline === "T1" && stab <= 38) {
+      advanceTimelineStage(reasonText || "現實穩定度跌入高危排異區間（≤38%），時間線滑入 T2。");
+      return true;
+    }
+    return false;
+  }
+
   function advanceTimelineStage(reasonText) {
     if (!gameState) return;
     if (gameState.timeline === "T0") {
@@ -5028,42 +5232,90 @@
     updateThemeAndStatus();
   }
 
+  function applyT1ScapegoatAndMandela(dayNum) {
+    if (!gameState) return;
+    const arcMeta = getActiveArcMeta(gameState);
+    const dNum = dayNum || gameState.day || 1;
+    const timeStr = gameState.currentTime || "10:20";
+
+    if (!gameState.t1NewsScapegoatFired && arcMeta && arcMeta.t1StrangerNews) {
+      const sn = arcMeta.t1StrangerNews;
+      gameState.t1NewsScapegoatFired = true;
+      gameState.t1ScapegoatHeadline = fmt(sn.headline);
+      gameState.newsItems.unshift({
+        id: "news_t1_scapegoat_" + arcMeta.id,
+        source: fmt("{{newsOutlet}}"),
+        time: `Day ${dNum} ${timeStr}`,
+        headline: fmt(sn.headline),
+        summary: fmt(sn.summary),
+        anomaly: true
+      });
+      gameState.unreadBadges.feed = (gameState.unreadBadges.feed || 0) + 1;
+      addClue("clue_t1_stranger_scapegoat", sn.clueTitle, sn.clueText);
+      gameState.causalFalloutLog.push(`T1 新聞替死效應：${fmt(sn.headline)}`);
+      showToast("新聞突發：因果轉嫁", "原本指向你的風險，似乎落在了陌生路人身上……", true, () => openApp("feed"));
+    }
+
+    const mandelaCfg = DATA.causalFallout && DATA.causalFallout.t1MandelaRewrite;
+    if (!gameState.t1MandelaRewritten && mandelaCfg) {
+      gameState.t1MandelaRewritten = true;
+      gameState.t1MandelaSummary = mandelaCfg.summary;
+      if (gameState.bank && Array.isArray(gameState.bank.transactions)) {
+        const tx = gameState.bank.transactions.find((t) => t.id === "tx_init_2");
+        if (tx) {
+          tx.title = mandelaCfg.txTitle;
+          tx.anomaly = true;
+          gameState.unreadBadges.finance = (gameState.unreadBadges.finance || 0) + 1;
+        }
+      }
+      const normalCafe = gameState.photos.find((p) => p.id === "photo_normal_1");
+      if (normalCafe && !String(normalCafe.caption || "").includes("半年前便已停業")) {
+        normalCafe.caption = (normalCafe.caption || "") + mandelaCfg.photoCaptionAppend;
+        gameState.unreadBadges.gallery = (gameState.unreadBadges.gallery || 0) + 1;
+      }
+      addClue(mandelaCfg.clueId, mandelaCfg.clueTitle, mandelaCfg.clueText);
+      gameState.causalFalloutLog.push(`T1 曼德拉倒寫：${mandelaCfg.summary}`);
+    }
+    renderHomeBadges();
+  }
+
   function triggerT1CausalFallout() {
     if (gameState.flags.t1FalloutTriggered || !DATA.causalFallout) return;
     gameState.flags.t1FalloutTriggered = true;
 
     const evt = pickRandom(DATA.causalFallout.t1CollateralEvents);
-    if (isNightPhase(gameState)) {
+    const shouldDeferNextDay = (gameState.day || 1) < 6;
+    if (shouldDeferNextDay) {
+      if (!Array.isArray(gameState.pendingNextDayFallout)) gameState.pendingNextDayFallout = [];
+      gameState.pendingNextDayFallout.push({
+        targetDay: Math.min(6, (gameState.day || 1) + 1),
+        kind: "t1_butterfly_package",
+        time: "10:20"
+      });
+    } else {
+      applyT1ScapegoatAndMandela(gameState.day || 6);
+    }
+
+    if (evt && isNightPhase(gameState)) {
       if (!Array.isArray(gameState.pendingNextDayFallout)) gameState.pendingNextDayFallout = [];
       gameState.pendingNextDayFallout.push({
         targetDay: Math.min(6, (gameState.day || 1) + 1),
         time: "15:35",
         npcId: evt.npcId,
         npcMessage: evt.npcMessage,
-        newsHeadline: evt.newsHeadline,
-        newsSummary: evt.newsSummary,
         clueId: `clue_${evt.id}`,
         clueTitle: evt.clueTitle,
         clueText: evt.clueText
       });
-      gameState.causalFalloutLog.push(`進入 T1 後，因果守恆將於明日把厄運轉嫁至 ${DATA.npcs[evt.npcId].name}（${evt.clueTitle}）。`);
-    } else {
-      gameState.newsItems.unshift({
-        id: "news_" + evt.id,
-        source: fmt("{{newsOutlet}}"),
-        time: `Day ${gameState.day} ${gameState.currentTime}`,
-        headline: fmt(evt.newsHeadline),
-        summary: fmt(evt.newsSummary),
-        anomaly: true
-      });
+      gameState.causalFalloutLog.push(`進入 T1 後，因果守恆將於明日浮現新聞替死與舊紀錄倒寫，並波及 ${DATA.npcs[evt.npcId].name}（${evt.clueTitle}）。`);
+    } else if (evt) {
       enqueueChatScene(evt.npcId, {
         messages: [{ sender: "incoming", text: fmt(evt.npcMessage), time: addMinutes(gameState.currentTime, 2) }],
         options: [],
         priority: "normal"
       });
       addClue(`clue_${evt.id}`, evt.clueTitle, evt.clueText);
-      gameState.causalFalloutLog.push(`進入 T1 後，因果守恆將厄運轉嫁至 ${DATA.npcs[evt.npcId].name}（${evt.clueTitle}）。`);
-      gameState.unreadBadges.feed += 1;
+      gameState.causalFalloutLog.push(`進入 T1 後，因果守恆將波及 ${DATA.npcs[evt.npcId].name}（${evt.clueTitle}）。`);
     }
 
     // 同步注入 T1 預言漂移紀錄
@@ -5095,8 +5347,13 @@
     gameState.pendingNextDayFallout = remaining;
 
     due.forEach((item) => {
+      if (item.kind === "t1_butterfly_package") {
+        applyT1ScapegoatAndMandela(dayNum);
+        return;
+      }
       const eff = item.effects ? { ...item.effects } : null;
       const shouldShift = Boolean(eff && eff.timelineShift);
+      const timelineBeforeEff = gameState.timeline;
       if (eff) {
         delete eff.timelineShift;
         if (eff.photoUnlock) unlockExtraPhoto(eff.photoUnlock);
@@ -5124,10 +5381,11 @@
           priority: "normal"
         });
       }
-      if (shouldShift) {
+      if (shouldShift && gameState.timeline === timelineBeforeEff) {
         if (item.suppressRandomT1Collateral && gameState.timeline === "T0") {
           gameState.flags.t1FalloutTriggered = true;
           gameState.causalFalloutLog.push(item.timelineLogReason || `Day ${dayNum} 下午：因果守恆代價已兌現。`);
+          applyT1ScapegoatAndMandela(dayNum);
           const drift = DATA.causalFallout && DATA.causalFallout.t1t2DriftLogs && DATA.causalFallout.t1t2DriftLogs[0];
           if (drift) {
             gameState.newsItems.unshift({
@@ -5158,34 +5416,94 @@
     gameState.timelineStability = clamp(gameState.timelineStability - 18, 0, 100);
     adjustAnomalyLevel(15);
 
-    // 強制將 idcard_orig.jpg 覆寫為 idcard_mutated.jpg，並令 childhood_photo.jpg 出現 Glitch 異常
+    // 強制保證 idcard_orig.jpg 存在並覆寫變異為 idcard_mutated.jpg（保留動態玩家姓名疊字）
+    let idPhoto = gameState.photos.find((p) => p.scene === "identity_erasure" || p.id === "photo_day1_future");
+    if (!idPhoto && DATA.crises && DATA.crises.identity_erasure) {
+      const c = DATA.crises.identity_erasure;
+      idPhoto = {
+        id: c.photoId,
+        title: c.photoTitle,
+        category: "anomaly",
+        scene: "identity_erasure",
+        dateStamp: c.dateStamp,
+        caption: fmt(c.mutatedCaption),
+        inspectClue: fmt(c.inspectClue),
+        mutated: true,
+        inspected: false
+      };
+      gameState.photos.unshift(idPhoto);
+    } else if (idPhoto) {
+      idPhoto.mutated = true;
+      idPhoto.caption = fmt(DATA.crises.identity_erasure.mutatedCaption);
+    }
+
     gameState.photos.forEach((p) => {
-      if (p.scene === "identity_erasure") {
-        p.mutated = true;
-        p.caption = fmt(DATA.crises.identity_erasure.mutatedCaption);
-      }
       if (p.scene === "childhood_photo") {
         p.mutated = true;
         if (p.unstableCaption) p.caption = fmt(p.unstableCaption);
       }
     });
 
-    // 觸發妹妹阿念的童年記憶錯置
-    enqueueChatScene("sister_nian", {
-      messages: [{
-        sender: "incoming",
-        text: gameState.childhoodSecretUnlocked
-          ? "「哥……我剛才翻相簿，我們小時候在舊家陽台那張合照怎麼突然糊掉了一半？而且你確定我們以前埋的是藍色彈珠嗎……我突然有點想不起來了。」"
-          : "「哥……我剛才翻相簿，我們小時候在舊家陽台那張合照怎麼突然糊掉了一半？我突然有點想不起來那天我們在笑什麼了。」",
-        time: addMinutes(gameState.currentTime, 1)
-      }],
-      options: [],
-      priority: "normal"
-    });
+    // 歷史改寫・人際排異：挑選目前信任度最低（同分依互動最少）的 1 位 NPC 觸發一次歷史淡化（trust -10，絕不重複）
+    if (!gameState.t2FadedNpcId) {
+      const candidates = ALL_NPC_IDS.slice().sort((a, b) => {
+        const ta = (gameState.npcs[a] && gameState.npcs[a].trust) || 0;
+        const tb = (gameState.npcs[b] && gameState.npcs[b].trust) || 0;
+        if (ta !== tb) return ta - tb;
+        const engA = (gameState.npcEngagement && gameState.npcEngagement[a]) || {};
+        const engB = (gameState.npcEngagement && gameState.npcEngagement[b]) || {};
+        const sumA = (engA.positiveReplies || 0) + (engA.nightActions || 0) + (engA.hangouts || 0);
+        const sumB = (engB.positiveReplies || 0) + (engB.nightActions || 0) + (engB.hangouts || 0);
+        return sumA - sumB;
+      });
+      const fadedId = candidates[0];
+      if (fadedId && gameState.npcs[fadedId]) {
+        gameState.t2FadedNpcId = fadedId;
+        gameState.t2FadedNpcName = DATA.npcs[fadedId].name;
+        gameState.npcs[fadedId].trust = clamp(gameState.npcs[fadedId].trust - 10, 0, 100);
+        const fadeMap = (DATA.causalFallout && DATA.causalFallout.t2HistoryFadeMessages) || {};
+        const fadeMsg = fadeMap[fadedId] || "「……不好意思，我一時想不起來我們什麼時候認識的。」";
+        enqueueChatScene(fadedId, {
+          messages: [{ sender: "incoming", text: fmt(fadeMsg), time: addMinutes(gameState.currentTime, 2) }],
+          options: [],
+          priority: "high"
+        });
+        addClue(
+          "clue_t2_history_fade",
+          `T2 歷史淡化：${DATA.npcs[fadedId].name} 對你變得陌生`,
+          `進入 T2 後，現實排異率先沖淡了你與 ${DATA.npcs[fadedId].name} 的過往交集（信任 -10）。對方在訊息中開始記不起你為何存在於自己的通訊錄裡。`
+        );
+        gameState.causalFalloutLog.push(`T2 歷史淡化：${DATA.npcs[fadedId].name} 開始記不起你的過往（信任 -10）。`);
+      }
+    }
+
+    // 觸發妹妹阿念的童年記憶錯置（若不是剛才已被挑為淡化對象）
+    if (gameState.t2FadedNpcId !== "sister_nian") {
+      enqueueChatScene("sister_nian", {
+        messages: [{
+          sender: "incoming",
+          text: gameState.childhoodSecretUnlocked
+            ? "「哥……我剛才翻相簿，我們小時候在舊家陽台那張合照怎麼突然糊掉了一半？而且你確定我們以前埋的是藍色彈珠嗎……我突然有點想不起來了。」"
+            : "「哥……我剛才翻相簿，我們小時候在舊家陽台那張合照怎麼突然糊掉了一半？我突然有點想不起來那天我們在笑什麼了。」",
+          time: addMinutes(gameState.currentTime, 1)
+        }],
+        options: [],
+        priority: "normal"
+      });
+    }
+
+    // T2 深層禁區裂縫殘影（T0 看不到，也是通往禁斷底牌 death_cert.jpg 的線索）
+    const crackCfg = DATA.causalFallout && DATA.causalFallout.t2CrackEcho;
+    if (!gameState.t2CrackEchoTriggered && crackCfg) {
+      gameState.t2CrackEchoTriggered = true;
+      addClue(crackCfg.clueId, crackCfg.clueTitle, crackCfg.clueText);
+      gameState.terminalLogs.push("[CRACK_T2] 2023/12/09 03:18 // ST_ANN_ER_DRAFT :: BUFFER_LEAK");
+      gameState.causalFalloutLog.push("T2 裂縫殘影敞開：釋出 2023/12/09 03:18 聖安醫院封存文件訊號。");
+    }
 
     const echo = DATA.causalFallout && DATA.causalFallout.t1t2DriftLogs[1];
     if (echo) addClue("clue_t2_echo", echo.clueTitle, echo.clueText);
-    gameState.causalFalloutLog.push("進入 T2 後現實穩定度劇降：證件照遭覆寫為變異版，且阿念的童年合照與記憶開始錯置。");
+    gameState.causalFalloutLog.push("進入 T2 後現實穩定度劇降：證件照強制變異為 idcard_mutated.jpg，人際歷史出現排異淡化。");
     gameState.terminalLogs.push("[LOG] CAUSAL_SHIFT: T1 -> T2 // STABILITY_CRITICAL");
     gameState.unreadBadges.gallery += 1;
     renderHomeBadges();
@@ -5292,71 +5610,99 @@
       if (typeof onFinished === "function") onFinished();
     };
 
+    const buttons = [
+      {
+        label: quotaCfg.optionA.label,
+        onClick: () => openBlindAnchorPicker(
+          dayNum,
+          markDoneAndProceed,
+          () => openNightActionQuota(dayNum, onFinished),
+          () => deferQuotaModal("night", dayNum)
+        )
+      },
+      {
+        label: quotaCfg.optionB.label,
+        onClick: () => {
+          const optB = quotaCfg.optionB;
+          recordNpcEngagement(optB.npcId, "nightActions");
+          applyEffects(optB.effects);
+          const bMsgs = [];
+          if (optB.photoUnlock) {
+            const ph = unlockExtraPhoto(optB.photoUnlock);
+            if (ph) bMsgs.push({ sender: "incoming", text: optB.clueTitle, photoId: ph.id, time: "22:15" });
+          }
+          bMsgs.push({ sender: "incoming", text: fmt(optB.npcReply), time: "22:16" });
+          enqueueChatScene(optB.npcId, { messages: bMsgs, options: [], priority: "normal" });
+          addClue(optB.clueId, optB.clueTitle, optB.clueText);
+          gameState.nightActionHistory.push(`Day ${dayNum} 晚：深入調查（${optB.clueTitle}）。`);
+          showSysModal({
+            title: "深夜調查完成",
+            body: fmt(optB.summary),
+            buttons: [{ label: "進入深夜 02:59", onClick: markDoneAndProceed }]
+          });
+        }
+      },
+      {
+        label: quotaCfg.optionC.label,
+        onClick: () => {
+          const optC = quotaCfg.optionC;
+          recordNpcEngagement(optC.npcId, "nightActions");
+          if (optC.npcId === "sister_nian") unlockChildhoodSecret();
+          applyEffects(optC.effects);
+          if (optC.effects && optC.effects.realityAnchorShield) {
+            gameState.realityAnchorShield += optC.effects.realityAnchorShield;
+          }
+          enqueueChatScene(optC.npcId, {
+            messages: [{ sender: "incoming", text: fmt(optC.npcReply), time: "22:20" }],
+            options: [],
+            priority: "normal"
+          });
+          gameState.nightActionHistory.push(`Day ${dayNum} 晚：維繫現實情感錨點（陪伴 ${DATA.npcs[optC.npcId].name}｜異常值 -20）。`);
+          showSysModal({
+            title: "現實錨點已穩固",
+            body: fmt(optC.summary),
+            buttons: [{ label: "進入深夜 02:59", onClick: markDoneAndProceed }]
+          });
+        }
+      }
+    ];
+
+    const inspectedList = Array.isArray(gameState.inspectedExifPhotos) ? gameState.inspectedExifPhotos : [];
+    const canDigDeathCert = Boolean(
+      !gameState.deathCertUnlocked &&
+      (inspectedList.includes("photo_hospital_corridor") || inspectedList.includes("photo_archive_1209"))
+    );
+    if (canDigDeathCert) {
+      buttons.push({
+        label: "【深挖 1209 封存病歷】放棄今晚陪朋友與安撫異常點，獨自潛查聖安醫院 2023/12/09 封存草稿",
+        danger: true,
+        onClick: () => {
+          gameState.pendingQuotaAction = null;
+          gameState.flags[`day${dayNum}NightActionDone`] = true;
+          gameState.canAdvance = true;
+          gameState.advanceLabel = `已完成 1209 病歷潛查，可進入 Day ${dayNum} 深夜 02:59`;
+          gameState.objectiveText = "你已取得 2023/12/09 聖安醫院封存死亡證草稿。可先於相簿檢視或核對，準備好再點擊下方按鈕進入深夜 02:59。";
+          adjustAnomalyLevel(10);
+          gameState.nightActionHistory.push(`Day ${dayNum} 晚：犧牲社交與安撫配額，潛查聖安醫院 2023/12/09 封存死亡證草稿（異常度 +10）。`);
+          syncPendingQuotaBanner();
+          renderHome();
+          saveGame();
+          unlockDeathCert("quota_dig", { onProceed: onFinished });
+        }
+      });
+    }
+
+    buttons.push({
+      label: "暫時收起，先查看訊息與備忘錄",
+      subtle: true,
+      onClick: () => deferQuotaModal("night", dayNum)
+    });
+
     showSysModal({
       title: quotaCfg.title,
       body: quotaCfg.prompt,
       vertical: true,
-      buttons: [
-        {
-          label: quotaCfg.optionA.label,
-          onClick: () => openBlindAnchorPicker(
-            dayNum,
-            markDoneAndProceed,
-            () => openNightActionQuota(dayNum, onFinished),
-            () => deferQuotaModal("night", dayNum)
-          )
-        },
-        {
-          label: quotaCfg.optionB.label,
-          onClick: () => {
-            const optB = quotaCfg.optionB;
-            recordNpcEngagement(optB.npcId, "nightActions");
-            applyEffects(optB.effects);
-            const bMsgs = [];
-            if (optB.photoUnlock) {
-              const ph = unlockExtraPhoto(optB.photoUnlock);
-              if (ph) bMsgs.push({ sender: "incoming", text: optB.clueTitle, photoId: ph.id, time: "22:15" });
-            }
-            bMsgs.push({ sender: "incoming", text: fmt(optB.npcReply), time: "22:16" });
-            enqueueChatScene(optB.npcId, { messages: bMsgs, options: [], priority: "normal" });
-            addClue(optB.clueId, optB.clueTitle, optB.clueText);
-            gameState.nightActionHistory.push(`Day ${dayNum} 晚：深入調查（${optB.clueTitle}）。`);
-            showSysModal({
-              title: "深夜調查完成",
-              body: fmt(optB.summary),
-              buttons: [{ label: "進入深夜 02:59", onClick: markDoneAndProceed }]
-            });
-          }
-        },
-        {
-          label: quotaCfg.optionC.label,
-          onClick: () => {
-            const optC = quotaCfg.optionC;
-            recordNpcEngagement(optC.npcId, "nightActions");
-            if (optC.npcId === "sister_nian") unlockChildhoodSecret();
-            applyEffects(optC.effects);
-            if (optC.effects && optC.effects.realityAnchorShield) {
-              gameState.realityAnchorShield += optC.effects.realityAnchorShield;
-            }
-            enqueueChatScene(optC.npcId, {
-              messages: [{ sender: "incoming", text: fmt(optC.npcReply), time: "22:20" }],
-              options: [],
-              priority: "normal"
-            });
-            gameState.nightActionHistory.push(`Day ${dayNum} 晚：維繫現實情感錨點（陪伴 ${DATA.npcs[optC.npcId].name}｜異常值 -20）。`);
-            showSysModal({
-              title: "現實錨點已穩固",
-              body: fmt(optC.summary),
-              buttons: [{ label: "進入深夜 02:59", onClick: markDoneAndProceed }]
-            });
-          }
-        },
-        {
-          label: "暫時收起，先查看訊息與備忘錄",
-          subtle: true,
-          onClick: () => deferQuotaModal("night", dayNum)
-        }
-      ]
+      buttons
     });
   }
 
@@ -5517,11 +5863,11 @@
       targetMsg.altered = true;
     }
 
-    const crisis = DATA.crises[gameState.truth.day7Crisis];
-    const futurePhoto = gameState.photos.find((p) => p.id === crisis.photoId);
+    const futurePhoto = gameState.photos.find((p) => p.id === "photo_day1_future" || p.scene === "identity_erasure");
     if (futurePhoto) {
+      const cMeta = DATA.crises[futurePhoto.scene] || DATA.crises.identity_erasure;
       futurePhoto.mutated = true;
-      futurePhoto.caption = fmt(crisis.mutatedCaption);
+      futurePhoto.caption = fmt(cMeta.mutatedCaption);
     }
   }
 
@@ -5536,11 +5882,12 @@
   }
 
   /* ========================================================================
-     15. 動態異常事件卡抽卡與渲染（12 張事件卡）
+     15. 動態異常事件卡抽卡與渲染（12 張事件卡；death_cert 已移至三重加鎖系統）
      ======================================================================== */
   function drawDynamicEventCard() {
     const day = gameState.day;
     const candidates = DATA.eventCards.filter((card) => {
+      if (card.manualOnly || card.id === "evt_death_cert") return false;
       if (gameState.usedEvents.includes(card.id)) return false;
       if (day < card.minDay || day > card.maxDay) return false;
       if (!card.requiresTruth) return true;
@@ -5804,16 +6151,41 @@
     });
   }
 
-  function hasPhotoIntelAccess() {
-    if (!gameState) return false;
-    const exifDone = Array.isArray(gameState.inspectedExifPhotos) && gameState.inspectedExifPhotos.length > 0;
-    const fwValid = gameState.forwardedPhotos && typeof gameState.forwardedPhotos === "object"
-      ? Object.values(gameState.forwardedPhotos).some((f) => f && f.validCheck)
-      : false;
-    return Boolean(exifDone || fwValid);
+  function hasTacticalPhotoBreakAccess() {
+    if (!gameState || gameState.photoBreakTrapUsed) return false;
+    return Boolean(
+      gameState.photoProofAllies &&
+      typeof gameState.photoProofAllies === "object" &&
+      Object.values(gameState.photoProofAllies).some(Boolean)
+    );
   }
+  const hasPhotoIntelAccess = hasTacticalPhotoBreakAccess;
 
   function buildPhotoExifData(photo) {
+    if (photo && photo.scene === "death_cert" && DATA.deathCertSystem) {
+      const decoded = isDeathCertDecoded();
+      const isT2 = Boolean(gameState && gameState.timeline === "T2");
+      const captureTime = isT2
+        ? "2023/12/09 ⇄ 2026/12/09（03:18 異常重影）"
+        : "2023/12/09 03:18（聖安醫院急診封存草稿）";
+      const device = "聖安醫院急診室內部掃描件 // 作廢／封存";
+      const coordNote = decoded
+        ? "【塗黑層已破譯】心跳停頓 18 分鐘後異常復甦 ／ 實習醫師私章（顧）"
+        : "臨床死因與簽章：[██████ 已塗黑封存]（需更高頻率共振或跨周目記憶方可穿透）";
+      const memoSummary = decoded
+        ? "封存死亡證明草稿塗黑層已破譯：姓名「{{playerName}}」，2023/12/09 03:18「心跳停頓 18 分鐘後異常復甦」，經手印記「實習醫師私章（顧）」。"
+        : "聖安醫院 2023/12/09 03:18 作廢死亡證明草稿，姓名欄為「{{playerName}}」，關鍵死因與經手簽章處仍為 [██████ 已塗黑封存]。";
+      return {
+        isAnomaly: true,
+        captureTime,
+        device,
+        coordNote: gameState && gameState.deathCertUsed
+          ? `${coordNote} ／ ${DATA.deathCertSystem.overloadNote}`
+          : coordNote,
+        memoSummary: fmt(memoSummary)
+      };
+    }
+
     const sys = DATA.photoIntelSystem || {};
     const sceneMeta = (sys.sceneExifMeta && sys.sceneExifMeta[photo.scene]) || {
       captureTime: photo.dateStamp || "未知",
@@ -5886,7 +6258,9 @@
     if (logged) {
       const b = document.createElement("div");
       b.className = "exif-logged-badge";
-      b.textContent = "✓ 已自動記進備忘錄（可用於核對深夜指令矛盾）";
+      b.textContent = photo.scene === "death_cert"
+        ? "✓ 已記進備忘錄（僅限單次轉傳，會觸發記憶防火牆反噬）"
+        : "✓ 已自動記進備忘錄（轉傳給對口專家核實後，可解鎖 Day 6 減免與 1 次戰術破局）";
       panel.appendChild(b);
     }
     panel.classList.remove("hidden");
@@ -5902,6 +6276,18 @@
       return;
     }
     btn.classList.remove("hidden");
+    btn.classList.remove("is-forwarded", "is-overloaded");
+    if (photo.scene === "death_cert") {
+      if (gameState.deathCertUsed) {
+        btn.textContent = "檔案已過載損毀（僅限單次使用）";
+        btn.disabled = true;
+        btn.classList.add("is-forwarded", "is-overloaded");
+      } else {
+        btn.textContent = "動用禁斷底牌：轉傳核對（限用 1 次）";
+        btn.disabled = false;
+      }
+      return;
+    }
     const rec = gameState.forwardedPhotos && gameState.forwardedPhotos[photo.id];
     if (rec && rec.targetName) {
       btn.textContent = `已轉傳給 ${rec.targetName}`;
@@ -5910,7 +6296,6 @@
     } else {
       btn.textContent = "轉傳給聯絡人核對";
       btn.disabled = false;
-      btn.classList.remove("is-forwarded");
     }
   }
 
@@ -5929,6 +6314,102 @@
     const outText = targetId === "unknown"
       ? `我剛在手機相簿翻到這張 ${photo.title}——為什麼會出現在我這裡？你最好解釋清楚。`
       : `幫我看一下這張照片（${photo.title}），這畫面跟我這幾天遇到的事有關，你覺得哪裡不對勁嗎？`;
+
+    // Lock 3：禁斷底牌 death_cert.jpg 專用單次過載損毀分支（強制 +15 異常度反噬，零洩漏未知聯絡人身份）
+    if (sceneKey === "death_cert") {
+      if (gameState.deathCertUsed) return;
+      const dcSys = DATA.deathCertSystem || {};
+      const dcReacts = dcSys.reactions || {};
+      const decoded = isDeathCertDecoded();
+      const idKey = (gameState.truth && gameState.truth.contactIdentity) || "future_self";
+
+      gameState.deathCertUsed = true;
+      gameState.deathCertTargetName = targetName;
+      photo.mutated = true;
+
+      adjustAnomalyLevel(15);
+      SoundEngine.playHeartbeat(0.75);
+      triggerGlitchBurst(true);
+      showToast("記憶防火牆反噬", "異常值 +15，死亡證檔案已過載損毀", true);
+
+      let dcReply = "";
+      let dcValid = true;
+      let dcExpertProof = false;
+      let dcOutcome = "death_cert_overload";
+      if (targetId === "dr_gu") {
+        dcExpertProof = true;
+        gameState.photoProofAllies.dr_gu = true;
+        if (decoded) {
+          dcOutcome = "death_cert_gu_decoded";
+          dcReply = fmt(dcReacts.dr_gu_decoded || dcReacts.dr_gu_run1 || "");
+          if (!metaState.discoveredSins || typeof metaState.discoveredSins !== "object") metaState.discoveredSins = {};
+          metaState.discoveredSins.dr_gu = true;
+          saveMeta(metaState);
+          addClue("clue_death_cert_gu_decoded", "【原罪拼圖】顧沉認出 03:18 作廢死亡證與 18 分鐘停跳", "顧沉確認 2023/12/09 03:18 死亡證草稿右下角正是自己的實習醫師私章，坦承當晚見證你心跳停頓 18 分鐘並與兒科 402 號病房共振（Day 6 攤牌門檻 75→65 且免反噬）。");
+          gameState.photoBreakthroughs.push(`動用禁斷底牌 death_cert.jpg（已破譯）→ 顧沉：逼出 18 分鐘停跳與 402 病房供詞，取得 Day 6 物證減免（異常值 +15）`);
+        } else {
+          dcOutcome = "death_cert_gu_run1";
+          dcReply = fmt(dcReacts.dr_gu_run1 || "");
+          addClue("clue_death_cert_gu_run1", "顧沉確認聖安 2023 舊作廢草稿格式", "顧沉認出這份 2023/12/09 03:18 文件確為聖安醫院內部作廢草稿，動搖了對主角焦慮的懷疑（Day 6 攤牌門檻 75→65 且免反噬）。");
+          gameState.photoBreakthroughs.push(`動用禁斷底牌 death_cert.jpg → 顧沉：確認舊院作廢草稿格式，取得 Day 6 物證減免（異常值 +15）`);
+        }
+      } else if (targetId === "unknown") {
+        dcOutcome = "death_cert_unknown";
+        const unkMap = dcReacts.unknown || {};
+        dcReply = fmt(unkMap[idKey] || unkMap.future_self || "「別抓著三年前的廢紙不放。」");
+        addClue("clue_death_cert_unknown", "對質 03:00：2023/12/09 03:18 死亡證草稿", `你將封存死亡證草稿傳給未知聯絡人對質，檔案隨即過載損毀。對方回應：${dcReply}`);
+        gameState.photoBreakthroughs.push(`動用禁斷底牌 death_cert.jpg → 未知聯絡人（03:00）：獲得模糊反應並觸發檔案過載損毀（異常值 +15）`);
+      } else if (targetId === "sister_nian") {
+        dcOutcome = "death_cert_nian_panic";
+        if (gameState.npcs.sister_nian) {
+          gameState.npcs.sister_nian.trust = clamp(gameState.npcs.sister_nian.trust - 10, 0, 100);
+        }
+        dcReply = fmt(dcReacts.sister_nian || "");
+        gameState.photoBreakthroughs.push(`動用禁斷底牌 death_cert.jpg → 阿念：引發極度恐慌崩潰（信任 -10，異常值 +15）`);
+      } else if (targetId === "lin_zhixia") {
+        dcOutcome = "death_cert_lin_slip";
+        dcReply = fmt(dcReacts.lin_zhixia || "");
+        addClue("clue_death_cert_lin_slip", "林知夏的異常停頓：「怎麼又是十二月九號」", "看到 2023/12/09 03:18 作廢死亡證草稿時，林知夏下意識脫口說出「怎麼又是十二月九號」，隨即強行轉開話題。");
+        gameState.photoBreakthroughs.push(`動用禁斷底牌 death_cert.jpg → 林知夏：觸發微細口誤後轉開話題（異常值 +15）`);
+      } else {
+        dcValid = false;
+        dcOutcome = "death_cert_other_shock";
+        dcReply = fmt(dcReacts[targetId] || "「……這份文件剛傳過來就損毀了，你先冷靜點。」");
+        gameState.photoBreakthroughs.push(`動用禁斷底牌 death_cert.jpg → ${targetName}：檔案過載損毀，未獲實質物證（異常值 +15）`);
+      }
+
+      gameState.forwardedPhotos[photo.id] = {
+        targetId,
+        targetName,
+        day: gameState.day,
+        validCheck: dcValid,
+        isExpertProof: dcExpertProof,
+        isDeathCert: true,
+        outcome: dcOutcome
+      };
+
+      pushMessage(targetId, {
+        sender: "outgoing",
+        text: targetId === "unknown"
+          ? `我翻到這份 2023/12/09 03:18 聖安醫院的作廢死亡證明草稿（${photo.title}）——這到底是怎麼回事？`
+          : `幫我看一下這份檔案（${photo.title}），上面印著我的名字和 2023/12/09 03:18……`,
+        photoId: photo.id,
+        time: gameState.currentTime
+      });
+      syncLightboxForwardButton(photo);
+      closeLightbox();
+      openApp("messages");
+      openChatRoom(targetId);
+
+      sendDelayedIncoming(targetId, dcReply, { suspense: true, glitch: true }, () => {
+        pushMessage(targetId, { sender: "system", text: dcSys.overloadNote || "【檔案已過載損毀】無法再次轉傳。" });
+        renderChatOptions(targetId);
+        renderHome();
+        saveGame();
+      });
+      saveGame();
+      return;
+    }
 
     const highShockScenes = ["death_cert", "sleeping_profile", "stalker_street", "identity_erasure"];
     const specRule = sys.specialistRules && sys.specialistRules[targetId];
@@ -6065,6 +6546,10 @@
 
   function openPhotoForwardPicker(photo) {
     if (!photo || !gameState || gameState.isEnded) return;
+    if (photo.scene === "death_cert" && gameState.deathCertUsed) {
+      showToast("檔案已過載損毀", "此死亡證草稿已單次使用並過載損毀，無法再次轉傳。", true);
+      return;
+    }
     if (gameState.forwardedPhotos && gameState.forwardedPhotos[photo.id]) {
       showToast("已轉傳", `此相片已轉傳給 ${gameState.forwardedPhotos[photo.id].targetName}（每張限轉傳 1 次）。`, false);
       return;
@@ -6080,9 +6565,13 @@
     });
     buttons.push({ label: "取消", subtle: true });
 
+    const isDeathCert = photo.scene === "death_cert";
     showSysModal({
-      title: `轉傳核對：${photo.title}`,
-      body: "每張異常相片最多只能轉傳 1 次。\n交給對口對象可取得 Day 6 物證效力；亂傳衝擊相片可能引發恐慌或猜疑：",
+      title: isDeathCert ? `⚠ 禁斷底牌：${photo.title}` : `轉傳核對：${photo.title}`,
+      body: isDeathCert
+        ? "警告：此份 2023/12/09 03:18 封存死亡證明草稿僅限單次使用。\n一旦轉傳給任何對象，檔案將立即過載損毀並強制觸發記憶防火牆反噬（異常值 +15）。"
+        : "每張異常相片最多只能轉傳 1 次。\n交給對口對象可取得 Day 6 物證效力與 1 次戰術破局機會；亂傳衝擊相片可能引發恐慌或猜疑：",
+      danger: isDeathCert,
       vertical: true,
       buttons
     });
@@ -6104,17 +6593,28 @@
     const isAnomaly = photo.category === "anomaly" || isChildhoodUnstable;
     const isMutated = Boolean(photo.mutated) || isChildhoodUnstable;
 
+    const isDeathCert = photo.scene === "death_cert";
+    const isT2DeathCert = isDeathCert && gameState && gameState.timeline === "T2";
+    const metaEl = $("lightbox-meta");
     $("lightbox-title").textContent = photo.title;
-    $("lightbox-meta").textContent = isChildhoodUnstable ? "拍攝日期：記憶紀錄異常" : `拍攝日期：${photo.dateStamp}`;
-    $("lightbox-caption").textContent = isChildhoodUnstable && photo.unstableCaption ? fmt(photo.unstableCaption) : fmt(photo.caption);
-    // death_cert.jpg 底圖已印有 2026年12月09日，僅疊加玩家姓名而不重覆疊加日期浮水印
-    $("lightbox-watermark").textContent = photo.scene === "death_cert"
+    if (metaEl) {
+      metaEl.classList.toggle("t2-date-flicker", Boolean(isT2DeathCert));
+      metaEl.textContent = isDeathCert
+        ? (isT2DeathCert ? "文件日期：2023/12/09 ⇄ 2026/12/09（異常重影）" : "文件日期：2023/12/09 03:18（封存作廢）")
+        : (isChildhoodUnstable ? "拍攝日期：記憶紀錄異常" : `拍攝日期：${photo.dateStamp}`);
+    }
+    $("lightbox-caption").textContent = isDeathCert
+      ? getDeathCertDynamicCaption(photo)
+      : (isChildhoodUnstable && photo.unstableCaption ? fmt(photo.unstableCaption) : fmt(photo.caption));
+    // death_cert.jpg 底圖已印有日期欄位，僅疊加玩家姓名而不重覆疊加日期浮水印
+    $("lightbox-watermark").textContent = isDeathCert
       ? ""
       : (isAnomaly ? `${photo.dateStamp}  // 03:00` : photo.dateStamp);
 
     const frame = $("lightbox-photo-frame");
     frame.classList.toggle("is-anomaly", isAnomaly);
     frame.classList.toggle("is-mutated", isMutated);
+    frame.classList.toggle("photo-frame-overloaded", Boolean(isDeathCert && gameState && gameState.deathCertUsed));
     frame.classList.remove("glitch-inspect", "ritual-clear");
 
     const footerEl = document.querySelector(".lightbox-footer");
@@ -7140,7 +7640,7 @@
       d1Msgs.push({ sender: "system", text: djLine, time: "03:00", ngPlusHighlight: tier >= 2, ngBadge: tier >= 2 ? "殘留日誌" : "" });
     }
 
-    const crisis = DATA.crises[gameState.truth.day7Crisis];
+    const crisis = DATA.crises.identity_erasure;
 
     d1.openingMessages.forEach((m) => d1Msgs.push({ id: m.id, sender: "incoming", text: fmt(m.text), time: "03:00" }));
 
@@ -7377,6 +7877,7 @@
     const ngSys = DATA.ngPlusSystem || {};
     const dt = DATA.days[2].daytime;
     gameState.objectiveText = dt.objective;
+    flushPendingNextDayFallouts(2);
 
     // 預言核實（同步推進手機時鐘至實際查證時間，絕不出現未來時間戳）
     const identity = DATA.contactIdentities[gameState.truth.contactIdentity];
@@ -7579,15 +8080,13 @@
       }
       const directive = dn.directiveByIdentity[identityId];
       msgs.push({ sender: "incoming", text: fmt(directive), time: "03:00" });
-      if (identityId === "desperate_shifter") {
-        const ph = unlockExtraPhoto("hospital_corridor");
-        if (ph) msgs.push({ sender: "incoming", text: "03:00 聖安醫院深夜走廊", photoId: ph.id, time: "03:00" });
-      } else if (identityId === "guilty_insider") {
-        const ph = unlockExtraPhoto("archive_1209");
-        if (ph) msgs.push({ sender: "incoming", text: "1209 封存卷宗外洩影本", photoId: ph.id, time: "03:00" });
-      } else if (!gameState.photos.some((p) => p.id === "photo_stalker_street")) {
-        const ph = unlockExtraPhoto("stalker_street");
-        if (ph) msgs.push({ sender: "incoming", text: "剛才在樓下街口拍到的畫面", photoId: ph.id, time: "03:00" });
+      const arcMeta5 = getActiveArcMeta(gameState);
+      if (arcMeta5 && arcMeta5.eventPhotoScene) {
+        const expectedMeta = DATA.extraPhotos && DATA.extraPhotos[arcMeta5.eventPhotoScene];
+        if (expectedMeta && !gameState.photos.some((p) => p.id === expectedMeta.id)) {
+          const ph = unlockExtraPhoto(arcMeta5.eventPhotoScene);
+          if (ph) msgs.push({ sender: "incoming", text: fmt(arcMeta5.eventPhotoCaption || expectedMeta.title), photoId: ph.id, time: "03:00" });
+        }
       }
       const tx = dn.txHijack;
       msgs.push({ sender: "tx-hijack", text: `${tx.senderName}：${tx.garbledText}`, time: "03:01" });
@@ -7627,7 +8126,7 @@
           });
           gameState.terminalLogs.push("[LOCK_A] ECHO_UNLOCKED // 1209 BOOT ORDER MOUNTED");
         }
-      } else if ((identityId === "desperate_shifter" || arc.id === "arc_blackout_2h" || gameState.truth.day7Crisis === "hospital_er") && DATA.storyLocks && DATA.storyLocks.lockB) {
+      } else if ((identityId === "desperate_shifter" || arc.id === "arc_blackout_2h") && DATA.storyLocks && DATA.storyLocks.lockB) {
         if (!metaState.unlockedStoryLocks.lockB) {
           gameState.activeStoryLock = "lockB";
           gameState.storyLockTriggered.lockB = "locked";
@@ -7891,6 +8390,7 @@
     const pen = pool[penaltyKey] || pool.police_detained;
     if (!pen) return;
 
+    const tlBefore = gameState.timeline;
     gameState.skipNextNightAction = true;
     gameState.skipNightActionReason = pen.title;
     adjustAnomalyLevel(15);
@@ -7898,7 +8398,10 @@
     if (relatedNpcId && gameState.npcs[relatedNpcId]) {
       gameState.npcs[relatedNpcId].trust = clamp(gameState.npcs[relatedNpcId].trust - 12, 0, 100);
     }
-    advanceTimelineStage(`Day ${gameState.day} 盲目違抗／踩雷（${arcTitle}）：${pen.title}`);
+    syncTimelineWithStability(`Day ${gameState.day} 盲目違抗／踩雷（${arcTitle}）：${pen.title}`);
+    if (gameState.timeline === tlBefore) {
+      advanceTimelineStage(`Day ${gameState.day} 盲目違抗／踩雷（${arcTitle}）：${pen.title}`);
+    }
     addClue(`clue_penalty_${pen.id}_${gameState.day}`, pen.clueTitle, pen.clueText);
     gameState.causalFalloutLog.push(`Day ${gameState.day} 踩雷重罰：${pen.title}（沒收當晚自由行動配額，異常度 +15）。`);
     triggerGlitchBurst(true);
@@ -8178,7 +8681,11 @@
 
     const dt = DATA.days[4].daytime;
     gameState.objectiveText = dt.objective;
-    if (gameState.anomalyStatus === "ignored") { gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100); }
+    if (gameState.anomalyStatus === "ignored") {
+      gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100);
+      syncTimelineWithStability("Day 4：長期未處置異常點，穩定度持續流失。");
+    }
+    flushPendingNextDayFallouts(4);
     const d4OffsetTag = {
       future_self: "SRC_OFFSET: +168H // SELF_SIGNATURE_MATCH",
       alt_lover: "SRC_OFFSET: -26280H // BRANCH_ARCHIVE_2023",
@@ -8263,8 +8770,11 @@
     try { sessionStorage.removeItem(SS_ACTIVE_0300_KEY); } catch (_) {}
 
     const dt = DATA.days[5].daytime;
-    const crisis = DATA.crises[gameState.truth.day7Crisis];
-    if (gameState.anomalyStatus === "ignored") { gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100); }
+    const arcMeta = getActiveArcMeta(gameState);
+    if (gameState.anomalyStatus === "ignored") {
+      gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100);
+      syncTimelineWithStability("Day 5：長期未處置異常點，穩定度持續流失。");
+    }
     gameState.objectiveText = fmt(dt.objective);
 
     const storm = DATA.day5SocialStormPool.find((s) => s.id === gameState.truth.day5StormId) || DATA.day5SocialStormPool[0];
@@ -8290,7 +8800,7 @@
     } else {
       let stormPhotoId = null;
       if (storm.id === "storm_fake_account") {
-        const sp = unlockExtraPhoto("stalker_street");
+        const sp = unlockExtraPhoto(arcMeta.eventPhotoScene || "stalker_street");
         if (sp) stormPhotoId = sp.id;
       }
       gameState.socialPosts.unshift({
@@ -8298,7 +8808,7 @@
         author: fmt(storm.author),
         handle: storm.handle,
         time: storm.time,
-        body: storm.useCrisisPost ? fmt(crisis.day5AnonPost) : fmt(storm.body),
+        body: storm.useCrisisPost ? fmt(arcMeta.day5AnonPost) : fmt(storm.body),
         photoId: stormPhotoId,
         likes: storm.likes || 200,
         comments: storm.comments,
@@ -8345,6 +8855,7 @@
     flushPendingNextDayFallouts(5);
     drawDynamicEventCard();
     showScreen("screen-home");
+    maybeTriggerDeathCertPathA();
     saveGame();
   }
 
@@ -8359,7 +8870,11 @@
 
     const dt = DATA.days[6].daytime;
     gameState.objectiveText = dt.objective;
-    if (gameState.anomalyStatus === "ignored") { gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100); }
+    if (gameState.anomalyStatus === "ignored") {
+      gameState.timelineStability = clamp(gameState.timelineStability - 8, 0, 100);
+      syncTimelineWithStability("Day 6：長期未處置異常點，穩定度持續流失。");
+    }
+    flushPendingNextDayFallouts(6);
     const rawSigByIdentity = {
       future_self: "[DEEP] [LOG] ECHO_LOOP_COUNT: " + metaState.attemptCount + " // ORIGIN: SELF_RING",
       alt_lover: "[DEEP] [SIG] PHASE_DRIFT: -36M // FORK_2023 [BLIND_ZONE_READY]",
@@ -8503,15 +9018,15 @@
     SoundEngine.playHeartbeat();
     triggerGlitchBurst(true);
 
-    const crisis = DATA.crises[gameState.truth.day7Crisis];
+    const arcMeta = getActiveArcMeta(gameState);
     const climaxScene = gameState.isOriginRoute ? {
       meta: "DAY 7 ・ 第 0 次連線 ・ 1209 零點收束",
       character: gameState.player.name,
       text: fmt(DATA.originRoute.day7ClimaxText)
     } : {
-      meta: `DAY 7 ・ 終局收束 ・ ${crisis.name}`,
+      meta: `DAY 7 ・ 終局收束 ・ ${arcMeta.displayTitle}`,
       character: gameState.player.name,
-      text: fmt(crisis.day7ClimaxText)
+      text: fmt(arcMeta.day7ClimaxText)
     };
 
     const prevMode = gameState.viewMode;
@@ -8564,6 +9079,7 @@
         gameState.flags.day4CallDone = true;
         syncFourthWallTitle();
         saveGame();
+        maybeTriggerDeathCertPathA();
       }
     };
 
@@ -8867,6 +9383,16 @@
       return byId("ending_new_keeper");
     }
 
+    const hasT2EmotionalBloodAnchor = Boolean(
+      hasAlly("lin_zhixia") ||
+      hasAlly("sister_nian") ||
+      (lin && lin.trust >= 75 && !(backlash && backlash.linHeartbroken)) ||
+      (gameState.npcs.sister_nian && gameState.npcs.sister_nian.trust >= 75)
+    );
+    const isAttemptingProtocolStabilize =
+      decisionId === "execute_protocol" ||
+      (id === "guilty_insider" && decisionId === "accept_override");
+
     // 1. 吹哨者／誤判盟友路線（guilty_insider）：優先判定誤判為 imposter 或強行封鎖
     if (id === "guilty_insider") {
       if (decisionId === "cut_connection" || (gameState.flags.misjudgedInsiderAsImposter && decisionId !== "send_back_signal")) {
@@ -8886,6 +9412,9 @@
           };
         }
         if (solved) {
+          if (gameState.timeline === "T2" && !hasT2EmotionalBloodAnchor) {
+            return byId("ending_7_bitter");
+          }
           if (hasAlly("reporter_song") || (xuTechValid && gameState.fieldEvidence)) {
             return byId("ending_whistleblower");
           }
@@ -8897,9 +9426,6 @@
 
     // 1.5 Day 7 頻率同化危機（anomalyLevel >= 90 且缺少林知夏或阿念作為精神現實錨點）
     const hasMentalAnchor = hasAlly("lin_zhixia") || hasAlly("sister_nian");
-    const isAttemptingProtocolStabilize =
-      decisionId === "execute_protocol" ||
-      (id === "guilty_insider" && decisionId === "accept_override");
     if (anom >= 90 && !hasMentalAnchor && isAttemptingProtocolStabilize) {
       gameState.flags.day7AssimilationOverload = true;
       const baseNext = byId("ending_6_next0300");
@@ -8911,6 +9437,11 @@
           "耳膜被尖銳的 55Hz 電流聲撕裂，視野在執行協議前夕劇烈重影——身邊既沒有林知夏緊握住你的體溫，也沒有阿念把你從記憶崩潰裡叫醒的聲音。你的手指失去控制，在終端確認鍵落下前便被 03:00 頻率反客為主地完全同化。\n\n" +
           baseNext.epilogue
       };
+    }
+
+    // 1.6 T2 異變線統一現實錨點檢定：缺乏高信任情感／血緣錨點（林知夏或阿念）時，即使猜中真相也無法安全回到原世界
+    if (gameState.timeline === "T2" && isAttemptingProtocolStabilize && !hasT2EmotionalBloodAnchor) {
+      return byId("ending_7_bitter");
     }
 
     // 2. 取代者路線（imposter）：交出金鑰（accept_override）必定被取代；正面抵抗需許嘉言（未毀日誌）或周予安（物理破局）
@@ -8959,8 +9490,8 @@
       return buildIsolatedFailureEnding("alt_lover_no_anchor");
     }
 
-    // 6. 抵抗 T2 / 低穩定度苦澀代價：若無阿念（血緣定錨）或未成功安撫異常點，T2 或穩定度過低將無法抵銷現實遺忘代價
-    if (decisionId === "execute_protocol" && (gameState.timeline === "T2" || stab < 45) && !hasForgetShield) {
+    // 6. 低穩定度苦澀代價：穩定度過低（< 45）仍須阿念或已定錨異常點護盾
+    if (decisionId === "execute_protocol" && stab < 45 && !hasForgetShield) {
       return byId("ending_7_bitter");
     }
 
@@ -8969,15 +9500,18 @@
       return byId("ending_2_sweet_reality");
     }
 
-    // 8. 【選項 1】隱藏二周目真結局・跳出第十九次輪迴（已解鎖過一次後，非 future_self 身分讓位給「裂縫修復」）
+    // 8. 【選項 1】隱藏二周目真結局・跳出第十九次輪迴（T2 鎖死無損完美修復；已解鎖過一次後，非 future_self 身分讓位給「裂縫修復」）
     const breakLoopUnlocked = Array.isArray(metaState.completedEndings) && metaState.completedEndings.includes("ending_1_break_loop");
-    if (metaState.attemptCount >= 20 && solved && stab >= 55 && allies.length >= 1 && decisionId === "execute_protocol" && (!breakLoopUnlocked || id === "future_self")) {
+    if (gameState.timeline !== "T2" && metaState.attemptCount >= 20 && solved && stab >= 55 && allies.length >= 1 && decisionId === "execute_protocol" && (!breakLoopUnlocked || id === "future_self")) {
       return byId("ending_1_break_loop");
     }
 
-    // 9. 真結局・裂縫修復（穩定度門檻 45% 與低穩定度 7 號結局無縫銜接）
-    if (solved && stab >= 45 && allies.length >= 1 && decisionId === "execute_protocol") {
+    // 9. 真結局・裂縫修復（T2 鎖死普通完好修復結局；穩定度門檻 45% 與低穩定度 7 號結局無縫銜接）
+    if (gameState.timeline !== "T2" && solved && stab >= 45 && allies.length >= 1 && decisionId === "execute_protocol") {
       return byId("ending_3_crack_fixed");
+    }
+    if (gameState.timeline === "T2" && solved && decisionId === "execute_protocol") {
+      return byId("ending_7_bitter");
     }
 
     // 10. 執念結局・跨越時間線
@@ -9008,6 +9542,7 @@
     gameState.isEnded = true;
     gameState.currentEndingId = ending.id;
     gameState.finalTheme = ending.finalPhoneState.theme;
+    gameState.finalTimelineAtDecision = gameState.timeline || "T0";
     gameState.timeline = ending.finalPhoneState.statusTimeline;
     gameState.currentTime = ending.finalPhoneState.statusTime || gameState.currentTime || "03:00";
     if (ending.id === "ending_dawn_0301") {
@@ -9067,6 +9602,7 @@
       decisionId: decisionId || null,
       attemptCount: thisAttempt,
       nextAttemptCount: metaState.attemptCount,
+      finalTimelineAtDecision: gameState.finalTimelineAtDecision,
       isolatedFailureInfo: gameState.isolatedFailureInfo ? { ...gameState.isolatedFailureInfo } : null,
       ending: {
         id: ending.id,
@@ -9111,19 +9647,30 @@
     $("ending-code").textContent = ending.code;
     $("ending-title").textContent = ending.title;
 
+    const identityObj = DATA.contactIdentities[gameState.truth.contactIdentity];
+    const anchorObj = DATA.npcs[gameState.truth.anomalyNPC];
+    const arcMeta = getActiveArcMeta(gameState);
+    const predObj = DATA.predictions[gameState.truth.testPrediction];
+    const finalTl = gameState.finalTimelineAtDecision || gameState.timeline || "T0";
+
     let epilogueText = ending.epilogue
       .replace(/\{\{attemptCount\}\}/g, String(thisAttempt))
       .replace(/\{\{attemptCountPlus1\}\}/g, String(thisAttempt + 1));
     const survivalEndings = ["ending_whistleblower", "ending_1_break_loop", "ending_2_sweet_reality", "ending_3_crack_fixed", "ending_guilt_survivor"];
-    if (gameState.anomalyStatus === "anchored" && survivalEndings.includes(ending.id)) {
+    const isSurvivalEnding = survivalEndings.includes(ending.id);
+    if (gameState.anomalyStatus === "anchored" && isSurvivalEnding) {
       epilogueText += DATA.anomalyStatusPayloads.anchoredEndingBonusParagraph;
     }
+    if (!gameState.isOriginRoute && arcMeta && arcMeta.endingClosure) {
+      epilogueText += "\n\n" + (isSurvivalEnding ? arcMeta.endingClosure.survival : arcMeta.endingClosure.tragic);
+    }
+    const tlCodas = DATA.causalFallout && DATA.causalFallout.timelineEndingCodas;
+    if (!gameState.isOriginRoute && isSurvivalEnding && tlCodas) {
+      if (finalTl === "T0" && tlCodas.T0_spotless) epilogueText += tlCodas.T0_spotless;
+      else if (finalTl === "T1" && tlCodas.T1_bitter) epilogueText += tlCodas.T1_bitter;
+      else if (finalTl === "T2" && tlCodas.T2_scarred) epilogueText += tlCodas.T2_scarred;
+    }
     $("ending-epilogue").textContent = fmt(epilogueText);
-
-    const identityObj = DATA.contactIdentities[gameState.truth.contactIdentity];
-    const anchorObj = DATA.npcs[gameState.truth.anomalyNPC];
-    const crisisObj = DATA.crises[gameState.truth.day7Crisis];
-    const predObj = DATA.predictions[gameState.truth.testPrediction];
 
     // 機密檔案結算卡（視覺排版 ＋ 截圖分享卡）
     const dossierCard = $("ending-dossier-card");
@@ -9157,7 +9704,7 @@
     if ($("dossier-holder") && gameState.player) {
       $("dossier-holder").textContent = `檔案持有人：${gameState.player.name} ・ ${gameState.player.city}`;
     }
-    if ($("dossier-stat-timeline")) $("dossier-stat-timeline").textContent = gameState.timeline || "T0";
+    if ($("dossier-stat-timeline")) $("dossier-stat-timeline").textContent = finalTl;
     if ($("dossier-stat-stability")) $("dossier-stat-stability").textContent = `${clamp(Math.round(gameState.timelineStability || 0), 0, 100)}%`;
     if ($("dossier-stat-anomaly")) $("dossier-stat-anomaly").textContent = `${clamp(Math.round(gameState.anomalyLevel || 0), 0, 100)}%`;
     if ($("dossier-stat-collection")) $("dossier-stat-collection").textContent = `${officialCount} / 14`;
@@ -9176,7 +9723,11 @@
         metaTagsEl.appendChild(sp);
       };
       addTag(`來源：${identityObj ? identityObj.name : gameState.truth.contactIdentity}`, "dossier-tag tag-accent");
-      addTag(`事件：${crisisObj ? crisisObj.name : "1209 靜默閉環"}`, "dossier-tag");
+      addTag(`事件：${arcMeta.displayTitle}`, "dossier-tag");
+      if (!gameState.isOriginRoute && isSurvivalEnding) {
+        const tlLabel = finalTl === "T0" ? "T0 無損修復" : (finalTl === "T1" ? "T1 苦澀偏移" : "T2 裂縫生還");
+        addTag(tlLabel, "dossier-tag");
+      }
       if (gameState.isOriginRoute) {
         addTag(`${(gameState.awakenedAllies || []).length} / 6 覺醒同伴`, "dossier-tag tag-chip");
       } else if (Array.isArray(gameState.activeRealityChips) && gameState.activeRealityChips.length) {
@@ -9257,11 +9808,17 @@
             ? "強行拆穿擊潰（獲得跨時間線閃回碎片但失去支援）"
             : "未處理放置（記憶遭覆寫失效）"
       }`,
-      `・第七日終局危機：${crisisObj.name}（${crisisObj.code}）`,
-      `・本局主線事件鏈：${(DATA.storyArcs[gameState.truth.storyArc] || DATA.storyArcs.arc_bistro).title}`,
+      `・本局主線事件鏈：${arcMeta.displayTitle}`,
       `・測試預言事件：${predObj.title}（${identityObj.predictionAccurate ? "精準命中" : "偏移偏差"}）`,
-      `・最終數值：時間線 ${gameState.timeline} ｜ 穩定度 ${gameState.timelineStability}% ｜ 異常度 ${gameState.anomalyLevel}%`,
+      `・決斷時時間線：${finalTl} ｜ 穩定度 ${gameState.timelineStability}% ｜ 異常度 ${gameState.anomalyLevel}%`,
       `・精神共振紀錄：最高異常值 ${maxAnom}% ｜ 狀態：${resonanceStateLabel}（主動降溫 ${rStats.groundingUsedCount || 0} 次）`,
+      ``,
+      `【時間線蝴蝶效應與因果紀錄】`,
+      `  - 最終停留時間線：${finalTl}${isSurvivalEnding ? (finalTl === "T0" ? "（無損修復・零篡改零替死）" : (finalTl === "T1" ? "（苦澀偏移・現實留有不可逆錯位）" : "（裂縫強拽生還・靠高信任錨點拉回原世界）")) : ""}`,
+      `  - T1 新聞替死效應：${gameState.t1NewsScapegoatFired ? "已觸發（" + (gameState.t1ScapegoatHeadline || "陌生路人承接意外") + "）" : "未觸發"}`,
+      `  - T1 舊紀錄曼德拉倒寫：${gameState.t1MandelaRewritten ? "已觸發（" + (gameState.t1MandelaSummary || "Day 1 消費紀錄遭倒寫") + "）" : "未觸發"}`,
+      `  - T2 歷史淡化排異：${gameState.t2FadedNpcId ? ("已觸發 — 對象：" + (gameState.t2FadedNpcName || (DATA.npcs[gameState.t2FadedNpcId] ? DATA.npcs[gameState.t2FadedNpcId].name : gameState.t2FadedNpcId)) + "（信任 -10）") : "未觸發"}`,
+      `  - T2 深層 1209 裂縫殘影：${gameState.t2CrackEchoTriggered ? "已釋出（2023/12/09 03:18 殘影）" : "未觸發"}`,
       ``,
       `【Day 6 雙軸盲測復盤】`,
       trapAnalysis,
@@ -9291,8 +9848,10 @@
         : []),
       `  - 六位角色最終信任度：${ALL_NPC_IDS.map((nid) => `${DATA.npcs[nid].name} ${gameState.npcs[nid].trust}`).join(" ｜ ")}`,
       ``,
-      `【相片物證查核紀錄】`,
+      `【相片物證與死亡證查核紀錄】`,
       `  - 已查閱 EXIF 異常相片：${(gameState.inspectedExifPhotos || []).length} 張`,
+      `  - 單次戰術破局（第三選項）：${gameState.photoBreakTrapUsed ? "已動用（限用 1 次）" : "未動用"}`,
+      `  - 禁斷底牌 death_cert.jpg：${gameState.deathCertUnlocked ? ("已取得（來源：" + (gameState.deathCertSource === "t2_abyss" ? "T2 高共振裂縫滲出" : "犧牲夜間配額潛查 1209 病歷") + "）｜使用狀態：" + (gameState.deathCertUsed ? ("已單次動用並過載損毀 → 對象：" + (gameState.deathCertTargetName || "已轉傳")) : "保留未使用")) : "未取得"}`,
       ...(() => {
         const fwEntries = gameState.forwardedPhotos ? Object.entries(gameState.forwardedPhotos) : [];
         const proofIds = gameState.photoProofAllies ? Object.keys(gameState.photoProofAllies).filter((k) => gameState.photoProofAllies[k]) : [];
@@ -10352,7 +10911,7 @@
             SoundEngine.playConfirmPing();
             addClue(`clue_exif_${photo.id}`, `EXIF 詳情：${photo.title}`, exif.memoSummary);
             if (!Array.isArray(gameState.photoBreakthroughs)) gameState.photoBreakthroughs = [];
-            gameState.photoBreakthroughs.push(`查閱異常相片 EXIF：${photo.title}（已記進備忘錄並解鎖物證破局選項）`);
+            gameState.photoBreakthroughs.push(`查閱異常相片 EXIF：${photo.title}（已記進備忘錄，轉傳對口專家核實可解鎖破局與減免）`);
             saveGame();
           } else {
             SoundEngine.playTypingTick();
@@ -10377,6 +10936,28 @@
       if (!photo) return;
       // 觸發 RGB 色差 Glitch 掃描效果
       triggerLightboxGlitch();
+
+      if (photo.scene === "death_cert" && DATA.deathCertSystem) {
+        const decoded = isDeathCertDecoded();
+        const modalText = decoded
+          ? DATA.deathCertSystem.decodedDetailModal
+          : DATA.deathCertSystem.redactedDetailModal;
+        const extra = gameState.deathCertUsed
+          ? `\n\n${DATA.deathCertSystem.overloadNote}`
+          : (gameState.timeline === "T2" ? `\n\n${DATA.deathCertSystem.t2FlickerNote}` : "");
+        addClue(
+          decoded ? "clue_death_cert_decoded_detail" : "clue_death_cert_acquired",
+          decoded ? "聖安 1209 死亡證草稿：塗黑層已破譯" : "聖安 1209 死亡證草稿（封存作廢）",
+          fmt(modalText)
+        );
+        showSysModal({
+          title: decoded ? "塗黑墨層已穿透" : "封存文件細節檢視",
+          body: fmt(modalText) + extra,
+          danger: true,
+          buttons: [{ label: "記進備忘錄" }]
+        });
+        return;
+      }
 
       if (photo.eventCardId) {
         const card = DATA.eventCards.find((c) => c.id === photo.eventCardId);

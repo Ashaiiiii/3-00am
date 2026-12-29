@@ -2149,6 +2149,40 @@ body.theme-day .screen-home {
   cursor: default;
 }
 
+#btn-forward-photo.is-overloaded {
+  opacity: 0.78;
+  cursor: not-allowed;
+  color: rgba(255, 130, 140, 0.9);
+  border-color: rgba(210, 60, 75, 0.45);
+  background: rgba(60, 14, 20, 0.55);
+}
+
+@keyframes t2DateFlicker {
+  0%, 42%, 100% {
+    color: rgba(255, 120, 132, 0.95);
+    opacity: 1;
+    text-shadow: 0 0 8px rgba(220, 50, 70, 0.45);
+  }
+  45%, 52% {
+    color: rgba(255, 255, 255, 0.95);
+    opacity: 0.52;
+    text-shadow: -1px 0 rgba(255, 60, 80, 0.65), 1px 0 rgba(100, 220, 255, 0.55);
+  }
+  56%, 80% {
+    color: rgba(255, 145, 155, 0.92);
+    opacity: 0.95;
+    text-shadow: 0 0 5px rgba(220, 50, 70, 0.3);
+  }
+}
+
+.lightbox-meta.t2-date-flicker {
+  animation: t2DateFlicker 2.8s steps(2, end) infinite;
+}
+
+.lightbox-photo-frame.photo-frame-overloaded .lightbox-img {
+  filter: grayscale(1) contrast(1.25) brightness(0.62) blur(0.4px);
+}
+
 /* ==========================================================================
    APP 3：動態與新聞
    ========================================================================== */
