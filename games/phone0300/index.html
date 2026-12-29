@@ -223,6 +223,7 @@
              畫面 2：擬真鎖屏畫面（02:59 → 03:00）
              ========================================================= -->
         <section id="screen-lock" class="screen screen-lock" aria-label="手機鎖定畫面">
+          <div id="lock-t2-wallpaper" class="lock-t2-wallpaper" aria-hidden="true"></div>
           <div class="lock-top">
             <div class="lock-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -643,6 +644,9 @@
 
                 <div class="list-section-label">已收集真相碎片</div>
                 <div id="notes-clues-list" class="notes-card-list"></div>
+
+                <div class="list-section-label">加密檔案（密碼保險庫）</div>
+                <div id="notes-locked-list" class="notes-card-list"></div>
               </div>
 
               <!-- 分頁 2：時間線分歧 -->
@@ -698,6 +702,30 @@
                   <span id="term-wave-status" class="term-live-badge">LIVE</span>
                 </div>
                 <canvas id="anomaly-waveform-canvas" width="330" height="120"></canvas>
+              </div>
+
+              <!-- 異常截獲音檔：倒帶／調速解碼互動 -->
+              <div id="term-audio-card" class="term-audio-card">
+                <div class="term-wave-head">
+                  <span>異常截獲音檔：REC_1209_CORRUPT.WAV</span>
+                  <span id="term-audio-badge" class="term-audio-badge">CORRUPTED</span>
+                </div>
+                <canvas id="term-audio-canvas" width="320" height="62"></canvas>
+                <div class="term-audio-lock-track" aria-hidden="true">
+                  <div id="term-audio-lock-fill" class="term-audio-lock-fill"></div>
+                </div>
+                <div class="term-audio-ctrl-row">
+                  <button type="button" id="btn-term-audio-play" class="btn-term-audio-play">▶ 播放音檔</button>
+                  <span id="term-audio-rate-val" class="term-audio-rate">+1.00x</span>
+                </div>
+                <input type="range" id="term-audio-slider" class="term-audio-slider" min="-1.5" max="1.5" step="0.05" value="1.0" aria-label="錄音播放速度與倒帶方向" />
+                <div class="term-audio-scale" aria-hidden="true">
+                  <span>-1.5x 倒播</span>
+                  <span>0x</span>
+                  <span>+1.5x 順播</span>
+                </div>
+                <p id="term-audio-hint" class="term-audio-hint">拖動調速與倒帶滑桿以校正失真頻段</p>
+                <div id="term-audio-transcript" class="term-audio-transcript hidden" aria-live="polite"></div>
               </div>
 
               <!-- 攔截日誌終端機輸出 -->
@@ -842,10 +870,17 @@
                       <div class="photo-fx-vignette" aria-hidden="true"></div>
                       <div id="lightbox-fx-glitch" class="photo-fx-glitch" aria-hidden="true"></div>
                       <span id="lightbox-watermark" class="photo-fx-timestamp"></span>
+                      <div id="lightbox-hotspot-layer" class="photo-hotspot-layer" data-hotspot-layer="1">
+                        <div id="lightbox-hotspot-hint" class="hotspot-hint-ring hidden" aria-hidden="true"></div>
+                        <div id="lightbox-hotspot-reticle" class="hotspot-reticle hidden" aria-hidden="true">
+                          <span id="lightbox-hotspot-label" class="hotspot-reticle-label"></span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
                 <div class="lightbox-footer">
+                  <div id="lightbox-hotspot-bar" class="lightbox-hotspot-bar hidden" aria-live="polite"></div>
                   <div id="lightbox-exif-panel" class="lightbox-exif-panel hidden" aria-live="polite"></div>
                   <p id="lightbox-caption" class="lightbox-caption"></p>
                   <div class="lightbox-actions">
@@ -1015,6 +1050,47 @@
                 <button type="button" id="btn-cloud-switch-player" class="btn cloud-switch-player-btn">🔄 切換玩家／開全新紀錄（不刪除雲端）</button>
                 <p class="cloud-security-tip">請妥善保管你的存檔編號，切勿公開分享。</p>
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 備忘錄加密檔案：擬真 4 位數密碼鎖鍵盤 -->
+        <div id="memo-passcode-overlay" class="memo-passcode-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="passcode-title">
+          <div class="passcode-card">
+            <button type="button" id="btn-close-passcode" class="btn-close-icon passcode-close-btn" aria-label="關閉密碼鎖">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+            <div class="passcode-lock-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+              </svg>
+            </div>
+            <h3 id="passcode-title" class="passcode-title">輸入密碼</h3>
+            <p id="passcode-hint" class="passcode-hint"></p>
+            <div id="passcode-dots" class="passcode-dots" aria-label="已輸入位數">
+              <span class="passcode-dot"></span>
+              <span class="passcode-dot"></span>
+              <span class="passcode-dot"></span>
+              <span class="passcode-dot"></span>
+            </div>
+            <div id="passcode-error" class="passcode-error" aria-live="polite"></div>
+            <div id="passcode-keypad" class="passcode-keypad" role="group" aria-label="數字鍵盤">
+              <button type="button" class="passcode-key" data-pass-key="1">1</button>
+              <button type="button" class="passcode-key" data-pass-key="2">2</button>
+              <button type="button" class="passcode-key" data-pass-key="3">3</button>
+              <button type="button" class="passcode-key" data-pass-key="4">4</button>
+              <button type="button" class="passcode-key" data-pass-key="5">5</button>
+              <button type="button" class="passcode-key" data-pass-key="6">6</button>
+              <button type="button" class="passcode-key" data-pass-key="7">7</button>
+              <button type="button" class="passcode-key" data-pass-key="8">8</button>
+              <button type="button" class="passcode-key" data-pass-key="9">9</button>
+              <button type="button" class="passcode-key passcode-key-action" data-pass-key="cancel">取消</button>
+              <button type="button" class="passcode-key" data-pass-key="0">0</button>
+              <button type="button" class="passcode-key passcode-key-action" data-pass-key="back" aria-label="退格">⌫</button>
             </div>
           </div>
         </div>

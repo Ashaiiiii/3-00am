@@ -193,6 +193,19 @@
   let isIncomingCallActive = false;
   let anomalyInterval = null;
   let titleRestoreTimer = null;
+  let hotspotSearchActive = false;
+  let hotspotMissCount = 0;
+  let currentPasscodeMemoId = null;
+  let currentPasscodeDigits = "";
+  let passcodeLockedInput = false;
+  let passcodeErrorTimer = null;
+  let termAudioPlaying = false;
+  let termAudioRate = 1.0;
+  let termAudioHoldMs = 0;
+  let termAudioRAF = null;
+  let termAudioLastTs = 0;
+  let termAudioTypeTimers = [];
+  let termAudioDecoding = false;
 
   /* 統一單局計時器註冊表（重啟輪迴／讀檔／匯入／雲端同步／切換玩家時一次清空） */
   let runSessionId = 0;
@@ -284,6 +297,8 @@
     clearAllRetractTimers();
     clearAllCallTimers();
     clearAllPhaseTimers({ keepRitual: false });
+    if (typeof stopTerminalCorruptAudio === "function") stopTerminalCorruptAudio();
+    if (typeof closeMemoPasscodeModal === "function") closeMemoPasscodeModal();
     if (cinemaTimer) {
       cancelRunTimer(cinemaTimer);
       cinemaTimer = null;
@@ -505,6 +520,7 @@
         this.stopHeartbeat();
         this.stopRingtone();
         this.stopCallStatic();
+        this.stopCorruptAudio();
       } else {
         if (playConfirm) this.playConfirmPing();
         if (gameState && (gameState.phase === "night" || document.body.classList.contains("theme-corrupted"))) {
@@ -1076,6 +1092,141 @@
         osc.start(t0);
         osc.stop(t0 + 2.45);
       });
+    },
+
+    /* Phase 1：備忘錄密碼鎖錯誤低頻否定雙音 */
+    playPasscodeError() {
+      if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
+      const now = this.ctx.currentTime;
+      [
+        { t: 0, fStart: 165, fEnd: 132, dur: 0.14 },
+        { t: 0.13, fStart: 138, fEnd: 110, dur: 0.18 }
+      ].forEach((b) => {
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(b.fStart, now + b.t);
+        osc.frequency.exponentialRampToValueAtTime(b.fEnd, now + b.t + b.dur);
+        g.gain.setValueAtTime(0.0001, now + b.t);
+        g.gain.linearRampToValueAtTime(0.11, now + b.t + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + b.t + b.dur);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now + b.t);
+        osc.stop(now + b.t + b.dur + 0.02);
+      });
+    },
+
+    _corruptAudio: null,
+
+    /* Phase 1：03:00 終端機倒帶／調速失真音檔合成器（純 Web Audio） */
+    startCorruptAudio(rate = 1.0) {
+      this.stopCorruptAudio();
+      if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
+      try {
+        const now = this.ctx.currentTime;
+        const sr = this.ctx.sampleRate;
+        const dur = 2.4;
+        const len = Math.max(1, Math.floor(sr * dur));
+        const buf = this.ctx.createBuffer(1, len, sr);
+        const data = buf.getChannelData(0);
+        // 模擬倒轉語音音節包絡 + 磁帶底噪（反轉聽感更具心理壓迫）
+        for (let i = 0; i < len; i++) {
+          const t = i / sr;
+          const syll = 0.25 + 0.75 * Math.pow(Math.max(0, Math.sin(t * 7.8 + Math.sin(t * 2.1))), 2);
+          const voiceWave = Math.sin(t * 2 * Math.PI * 192) * 0.45 + Math.sin(t * 2 * Math.PI * 340) * 0.28 + Math.sin(t * 2 * Math.PI * 610) * 0.14;
+          const grit = (Math.random() * 2 - 1) * 0.38;
+          data[i] = clamp((voiceWave * syll * 0.65 + grit * 0.55) * 0.7, -1, 1);
+        }
+
+        const tapeSrc = this.ctx.createBufferSource();
+        tapeSrc.buffer = buf;
+        tapeSrc.loop = true;
+        tapeSrc.playbackRate.value = Math.max(0.18, Math.abs(rate));
+
+        const tapeFilt = this.ctx.createBiquadFilter();
+        tapeFilt.type = "bandpass";
+        tapeFilt.frequency.setValueAtTime(1050, now);
+        tapeFilt.Q.value = 1.6;
+
+        const tapeGain = this.ctx.createGain();
+        tapeGain.gain.setValueAtTime(0.0001, now);
+
+        tapeSrc.connect(tapeFilt);
+        tapeFilt.connect(tapeGain);
+        tapeGain.connect(this.masterGain);
+        tapeSrc.start(now);
+
+        // 目標清晰頻段浮現的詭異共振人聲感通道（240Hz / 520Hz / 880Hz）
+        const clearGain = this.ctx.createGain();
+        clearGain.gain.setValueAtTime(0.0001, now);
+        const clearLfo = this.ctx.createOscillator();
+        const clearLfoDepth = this.ctx.createGain();
+        clearLfo.type = "sine";
+        clearLfo.frequency.setValueAtTime(3.6, now);
+        clearLfoDepth.gain.setValueAtTime(0.025, now);
+        clearLfo.connect(clearLfoDepth);
+
+        const voiceOscs = [240, 520, 880].map((f, idx) => {
+          const osc = this.ctx.createOscillator();
+          const og = this.ctx.createGain();
+          osc.type = idx === 0 ? "triangle" : "sine";
+          osc.frequency.setValueAtTime(f, now);
+          og.gain.setValueAtTime(idx === 0 ? 0.52 : (idx === 1 ? 0.34 : 0.2), now);
+          osc.connect(og);
+          og.connect(clearGain);
+          osc.start(now);
+          return osc;
+        });
+        clearLfoDepth.connect(clearGain.gain);
+        clearLfo.start(now);
+        clearGain.connect(this.masterGain);
+
+        this._corruptAudio = { tapeSrc, tapeFilt, tapeGain, clearGain, clearLfo, voiceOscs };
+        this.updateCorruptAudio(rate, getTerminalAudioProximity(rate));
+      } catch (_) {}
+    },
+
+    updateCorruptAudio(rate = 1.0, proximity = 0) {
+      if (!this._corruptAudio || !this.ctx || !this.enabled) return;
+      const a = this._corruptAudio;
+      const now = this.ctx.currentTime;
+      const absRate = Math.abs(rate || 0);
+      const p = clamp(proximity || 0, 0, 1);
+
+      if (absRate < 0.04) {
+        a.tapeGain.gain.cancelScheduledValues(now);
+        a.tapeGain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
+        a.clearGain.gain.cancelScheduledValues(now);
+        a.clearGain.gain.linearRampToValueAtTime(0.0001, now + 0.08);
+        return;
+      }
+
+      a.tapeSrc.playbackRate.setTargetAtTime(clamp(absRate, 0.22, 1.85), now, 0.04);
+      const tapeFreq = rate < 0 ? (680 + p * 340) : (1200 + absRate * 650);
+      a.tapeFilt.frequency.setTargetAtTime(tapeFreq, now, 0.06);
+
+      const noiseVol = 0.085 * (1 - p * 0.78);
+      const clearVol = p > 0.25 ? (0.048 * Math.pow(p, 1.4)) : 0.0001;
+      a.tapeGain.gain.cancelScheduledValues(now);
+      a.tapeGain.gain.linearRampToValueAtTime(Math.max(0.0001, noiseVol), now + 0.08);
+      a.clearGain.gain.cancelScheduledValues(now);
+      a.clearGain.gain.linearRampToValueAtTime(Math.max(0.0001, clearVol), now + 0.09);
+    },
+
+    stopCorruptAudio() {
+      if (!this._corruptAudio) return;
+      const a = this._corruptAudio;
+      this._corruptAudio = null;
+      try { a.tapeSrc.stop(); } catch (_) {}
+      try { a.clearLfo.stop(); } catch (_) {}
+      (a.voiceOscs || []).forEach((o) => {
+        try { o.stop(); } catch (_) {}
+      });
+      try { a.tapeGain.disconnect(); } catch (_) {}
+      try { a.clearGain.disconnect(); } catch (_) {}
     }
   };
 
@@ -1438,6 +1589,7 @@
       antiRefreshTriggered: false,
       acceptedDay3Date: true,
       ghostDraftShown: false,
+      ghostTypingShown: false,
       arcObeyedDirective: null,
       temporalCodeAdvantage: false,
       temporalFullCodeUsed: false,
@@ -1619,6 +1771,9 @@
       childhoodSecretUnlocked: false,
       day6RevealedNpcId: null,
       inspectedExifPhotos: [],
+      inspectedHotspots: [],
+      unlockedMemoLocks: [],
+      decodedAudioLog: null,
       forwardedPhotos: {},
       photoProofAllies: {},
       photoBreakthroughs: [],
@@ -2048,6 +2203,10 @@
     if (!state.storyLockTriggered || typeof state.storyLockTriggered !== "object") state.storyLockTriggered = {};
     if (typeof state.activeStoryLock === "undefined") state.activeStoryLock = null;
     if (typeof state.flags.ghostDraftShown !== "boolean") state.flags.ghostDraftShown = false;
+    if (typeof state.flags.ghostTypingShown !== "boolean") state.flags.ghostTypingShown = false;
+    if (!Array.isArray(state.inspectedHotspots)) state.inspectedHotspots = [];
+    if (!Array.isArray(state.unlockedMemoLocks)) state.unlockedMemoLocks = [];
+    if (typeof state.decodedAudioLog === "undefined") state.decodedAudioLog = null;
     if (typeof state.flags.arcObeyedDirective === "undefined") state.flags.arcObeyedDirective = null;
     if (typeof state.flags.temporalCodeAdvantage !== "boolean") state.flags.temporalCodeAdvantage = false;
     if (typeof state.flags.temporalFullCodeUsed !== "boolean") state.flags.temporalFullCodeUsed = false;
@@ -2199,6 +2358,14 @@
     if (!s.tamperedNotes || typeof s.tamperedNotes !== "object") s.tamperedNotes = {};
     if (!Array.isArray(s.usedTemporalCodes)) s.usedTemporalCodes = [];
     if (!Array.isArray(s.inspectedExifPhotos)) s.inspectedExifPhotos = [];
+    if (!Array.isArray(s.inspectedHotspots)) s.inspectedHotspots = [];
+    if (!Array.isArray(s.unlockedMemoLocks)) s.unlockedMemoLocks = [];
+    if (s.decodedAudioLog === true) {
+      const cfg = getTerminalAudioConfig();
+      s.decodedAudioLog = { decoded: true, file: cfg.fileName, text: (cfg.lines || []).join("\n"), day: s.day || 4 };
+    } else if (!s.decodedAudioLog || typeof s.decodedAudioLog !== "object" || Array.isArray(s.decodedAudioLog)) {
+      s.decodedAudioLog = null;
+    }
     if (!Array.isArray(s.photoBreakthroughs)) s.photoBreakthroughs = [];
     if (!s.forwardedPhotos || typeof s.forwardedPhotos !== "object" || Array.isArray(s.forwardedPhotos)) s.forwardedPhotos = {};
     if (!s.photoProofAllies || typeof s.photoProofAllies !== "object" || Array.isArray(s.photoProofAllies)) s.photoProofAllies = {};
@@ -2219,9 +2386,17 @@
       : ((s.isEnded && s.endingSnapshot && typeof s.endingSnapshot.finalTimelineAtDecision === "string" && s.endingSnapshot.finalTimelineAtDecision)
         ? s.endingSnapshot.finalTimelineAtDecision
         : null);
-    if (s.timeline === "T2" && Array.isArray(s.photos)) {
+    if (Array.isArray(s.photos) && DATA.crises && DATA.crises.identity_erasure) {
+      const idCrisis = DATA.crises.identity_erasure;
       s.photos.forEach((p) => {
-        if (p && p.scene === "identity_erasure") p.mutated = true;
+        if (!p || p.scene !== "identity_erasure") return;
+        if (s.timeline === "T2") {
+          p.mutated = true;
+          p.caption = idCrisis.mutatedCaption;
+        } else {
+          p.mutated = false;
+          p.caption = idCrisis.originalCaption;
+        }
       });
     }
     if (!s.revelationShownKeys || typeof s.revelationShownKeys !== "object") s.revelationShownKeys = {};
@@ -2400,16 +2575,23 @@
   }
 
   function closeLightbox() {
+    exitHotspotSearchMode();
     const lb = $("gallery-lightbox");
     if (lb) lb.classList.add("hidden");
     document.body.classList.remove("lightbox-active");
   }
 
   function showScreen(screenId) {
+    if (screenId !== "screen-lock") {
+      const t2Wp = $("lock-t2-wallpaper");
+      if (t2Wp) t2Wp.classList.remove("is-active");
+    }
     if (screenId !== "app-container") {
       clearAllRetractTimers();
       clearAllPhaseTimers({ keepRitual: true });
+      closeMemoPasscodeModal();
       closeLightbox();
+      stopTerminalCorruptAudio();
     }
     document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
     const target = $(screenId);
@@ -2439,6 +2621,12 @@
     if (!gameState) return;
     if (appName === "anomaly" && !gameState.app0300Unlocked && !gameState.anomalyAppUnlocked) return;
     SoundEngine.playTypingTick();
+    if (appName !== "anomaly") {
+      stopTerminalCorruptAudio();
+    }
+    if (appName !== "notes") {
+      closeMemoPasscodeModal();
+    }
 
     if (isNightPhase(gameState) && (appName === "feed" || appName === "finance")) {
       showSysModal({
@@ -2555,6 +2743,8 @@
     const clockEl = $("lock-clock");
     const notifBox = $("lock-notifications");
     const easterEl = $("lock-realtime-easter-egg");
+    const t2Wp = $("lock-t2-wallpaper");
+    if (t2Wp) t2Wp.classList.remove("is-active");
     notifBox.innerHTML = "";
     easterEl.classList.add("hidden");
 
@@ -2579,6 +2769,12 @@
       syncGameClock("03:00", { force: true });
       SoundEngine.play0300Chime();
       SoundEngine.playDrone(gameState.anomalyLevel);
+
+      if (t2Wp && gameState && gameState.timeline === "T2" && !gameState.isEnded) {
+        t2Wp.classList.remove("is-active");
+        void t2Wp.offsetWidth;
+        t2Wp.classList.add("is-active");
+      }
 
       // 現實時間 02:00–04:00 彩蛋
       const realHour = new Date().getHours();
@@ -3290,9 +3486,12 @@
 
     if (isCollapse) {
       triggerCollapseRoomCascade();
-    } else if (!isUnknown) {
-      maybePlayGhostDraft(chatId);
-      maybePlayRevelationDraft(chatId);
+    } else {
+      const ghostTyped = maybePlayGhostTyping(chatId);
+      if (!isUnknown && !ghostTyped) {
+        maybePlayGhostDraft(chatId);
+        maybePlayRevelationDraft(chatId);
+      }
     }
 
     if (isUnknown && gameState.silentMutated && !gameState.flags.discoveredMandela) {
@@ -3811,7 +4010,7 @@
       activeGhostDraftTimers.forEach((t) => cancelRunTimer(t));
       activeGhostDraftTimers = [];
       const iph = $("chat-input-placeholder");
-      if (iph) iph.classList.remove("ghost-draft-active");
+      if (iph) iph.classList.remove("ghost-draft-active", "ghost-typing-creep");
     }
     SoundEngine.playTypingTick();
     const chat = gameState.chats[chatId];
@@ -5913,7 +6112,7 @@
     }
 
     const futurePhoto = gameState.photos.find((p) => p.id === "photo_day1_future" || p.scene === "identity_erasure");
-    if (futurePhoto) {
+    if (futurePhoto && (futurePhoto.scene !== "identity_erasure" || gameState.timeline === "T2")) {
       const cMeta = DATA.crises[futurePhoto.scene] || DATA.crises.identity_erasure;
       futurePhoto.mutated = true;
       futurePhoto.caption = fmt(cMeta.mutatedCaption);
@@ -6624,6 +6823,279 @@
     });
   }
 
+  function getPhotoHotspotKey(photo) {
+    if (!photo) return "";
+    if (photo.scene === "identity_erasure" && photo.mutated) {
+      return `${photo.id}:mutated`;
+    }
+    return photo.id;
+  }
+
+  function getPhotoHotspotSpec(photo) {
+    if (!photo || !DATA.photoHotspots) return null;
+    if (photo.scene === "identity_erasure" && photo.mutated && DATA.photoHotspots.identity_erasure_mutated) {
+      return DATA.photoHotspots.identity_erasure_mutated;
+    }
+    return DATA.photoHotspots[photo.scene] || null;
+  }
+
+  function isPhotoHotspotFound(photo) {
+    if (!photo || !gameState) return false;
+    const list = Array.isArray(gameState.inspectedHotspots) ? gameState.inspectedHotspots : [];
+    const key = getPhotoHotspotKey(photo);
+    return list.includes(key);
+  }
+
+  function positionHotspotEl(el, hs, { withAlign = false } = {}) {
+    if (!el || !hs) return;
+    el.style.left = `${hs.x}%`;
+    el.style.top = `${hs.y}%`;
+    if (withAlign) {
+      el.classList.remove("align-left", "align-right", "align-below");
+      if (hs.x >= 62) el.classList.add("align-right");
+      else if (hs.x <= 32) el.classList.add("align-left");
+      if (hs.y <= 24) el.classList.add("align-below");
+    }
+  }
+
+  function setHotspotBar(text, variant = "") {
+    const bar = $("lightbox-hotspot-bar");
+    if (!bar) return;
+    bar.classList.remove("hidden", "is-miss", "is-found");
+    if (!text) {
+      bar.classList.add("hidden");
+      bar.textContent = "";
+      return;
+    }
+    if (variant) bar.classList.add(variant);
+    bar.textContent = text;
+  }
+
+  function exitHotspotSearchMode() {
+    hotspotSearchActive = false;
+    hotspotMissCount = 0;
+    const frame = $("lightbox-photo-frame");
+    if (frame) frame.classList.remove("hotspot-mode");
+    const hint = $("lightbox-hotspot-hint");
+    if (hint) hint.classList.add("hidden");
+    const layer = $("lightbox-hotspot-layer");
+    if (layer && layer.querySelectorAll) {
+      layer.querySelectorAll(".hotspot-miss-ping").forEach((n) => n.remove());
+    }
+    const photo = gameState && gameState.photos.find((p) => p.id === currentLightboxPhotoId);
+    const found = Boolean(photo && isPhotoHotspotFound(photo));
+    const btn = $("btn-inspect-photo");
+    if (btn && photo) {
+      btn.textContent = found
+        ? (photo.eventCardId ? "檢視異常事件細節" : "查看已鎖定異常細節")
+        : (photo.eventCardId ? "檢視異常事件細節" : "放大檢視異常細節");
+    }
+    if (found && photo) {
+      const hs = getPhotoHotspotSpec(photo);
+      setHotspotBar(hs ? `已鎖定異常點：${hs.label}` : "已鎖定異常點", "is-found");
+    } else {
+      setHotspotBar("");
+    }
+  }
+
+  function renderLightboxHotspotState(photo) {
+    hotspotSearchActive = false;
+    hotspotMissCount = 0;
+    const frame = $("lightbox-photo-frame");
+    const hint = $("lightbox-hotspot-hint");
+    const reticle = $("lightbox-hotspot-reticle");
+    const labelEl = $("lightbox-hotspot-label");
+    const layer = $("lightbox-hotspot-layer");
+    if (frame) frame.classList.remove("hotspot-mode");
+    if (hint) hint.classList.add("hidden");
+    if (layer && layer.querySelectorAll) {
+      layer.querySelectorAll(".hotspot-miss-ping").forEach((n) => n.remove());
+    }
+
+    const hs = getPhotoHotspotSpec(photo);
+    const found = Boolean(hs && isPhotoHotspotFound(photo));
+    if (reticle) {
+      if (found && hs) {
+        positionHotspotEl(reticle, hs, { withAlign: true });
+        if (labelEl) labelEl.textContent = hs.label || "異常鎖定";
+        reticle.classList.remove("hidden");
+      } else {
+        reticle.classList.add("hidden");
+      }
+    }
+    if (found && hs) {
+      setHotspotBar(`已鎖定異常點：${hs.label}`, "is-found");
+    } else {
+      setHotspotBar("");
+    }
+  }
+
+  function enterHotspotSearchMode(photo) {
+    const hs = getPhotoHotspotSpec(photo);
+    if (!hs) return;
+    hotspotSearchActive = true;
+    hotspotMissCount = 0;
+    const frame = $("lightbox-photo-frame");
+    if (frame) frame.classList.add("hotspot-mode");
+    const btn = $("btn-inspect-photo");
+    if (btn) btn.textContent = "結束搜證模式";
+    setHotspotBar("搜證模式已開啟：請直接點擊照片中可疑的異常區域。");
+  }
+
+  function recordHotspotClue(photo, hs) {
+    if (!photo || !gameState) return;
+    if (photo.scene === "death_cert" && DATA.deathCertSystem) {
+      const decoded = isDeathCertDecoded();
+      const modalText = decoded
+        ? DATA.deathCertSystem.decodedDetailModal
+        : DATA.deathCertSystem.redactedDetailModal;
+      addClue(
+        decoded ? "clue_death_cert_decoded_detail" : "clue_death_cert_acquired",
+        decoded ? "聖安 1209 死亡證草稿：塗黑層已破譯" : "聖安 1209 死亡證草稿（封存作廢）",
+        fmt(modalText)
+      );
+      return;
+    }
+    const clueText = (photo.scene === "identity_erasure" && photo.mutated && hs && hs.mutatedInspectClue)
+      ? hs.mutatedInspectClue
+      : (photo.inspectClue || (hs ? hs.label : ""));
+    if (clueText) {
+      const suffix = (photo.scene === "identity_erasure" && photo.mutated) ? "_mutated" : "";
+      addClue(
+        `clue_hotspot_${photo.id}${suffix}`,
+        `照片搜證：${photo.title}`,
+        fmt(clueText)
+      );
+    }
+  }
+
+  function openPhotoInspectResultModal(photo) {
+    if (!photo || !gameState) return;
+    const hs = getPhotoHotspotSpec(photo);
+    if (photo.scene === "death_cert" && DATA.deathCertSystem) {
+      const decoded = isDeathCertDecoded();
+      const modalText = decoded
+        ? DATA.deathCertSystem.decodedDetailModal
+        : DATA.deathCertSystem.redactedDetailModal;
+      const extra = gameState.deathCertUsed
+        ? `\n\n${DATA.deathCertSystem.overloadNote}`
+        : (gameState.timeline === "T2" ? `\n\n${DATA.deathCertSystem.t2FlickerNote}` : "");
+      recordHotspotClue(photo, hs);
+      showSysModal({
+        title: decoded ? "塗黑墨層已穿透" : "封存文件細節檢視",
+        body: fmt(modalText) + extra,
+        danger: true,
+        buttons: [{ label: "記進備忘錄" }]
+      });
+      return;
+    }
+
+    if (photo.eventCardId) {
+      const card = DATA.eventCards.find((c) => c.id === photo.eventCardId);
+      const inst = gameState.activeEventCards.find((e) => e.id === photo.eventCardId);
+      if (card && inst && !inst.resolved) {
+        showSysModal({
+          title: card.title,
+          body: fmt(photo.caption),
+          danger: true,
+          buttons: card.choices.map((ch) => ({
+            label: ch.label,
+            danger: true,
+            onClick: () => resolveEventChoice(card.id, ch)
+          }))
+        });
+        return;
+      }
+    }
+
+    const clueText = (photo.scene === "identity_erasure" && photo.mutated && hs && hs.mutatedInspectClue)
+      ? hs.mutatedInspectClue
+      : (photo.inspectClue || (hs ? `發現異常區域：${hs.label}` : ""));
+    if (clueText) {
+      recordHotspotClue(photo, hs);
+      showSysModal({
+        title: hs ? `發現異常：${hs.label}` : "照片細節檢視",
+        body: fmt(clueText),
+        danger: true,
+        buttons: [{ label: "記進備忘錄" }]
+      });
+    }
+  }
+
+  function handleHotspotLayerClick(ev) {
+    if (!hotspotSearchActive || !gameState || !currentLightboxPhotoId) return;
+    const layer = $("lightbox-hotspot-layer");
+    const photo = gameState.photos.find((p) => p.id === currentLightboxPhotoId);
+    const hs = getPhotoHotspotSpec(photo);
+    if (!layer || !photo || !hs) return;
+
+    const rect = layer.getBoundingClientRect();
+    const w = rect.width || 1;
+    const h = rect.height || 1;
+    const px = clamp(((ev.clientX - rect.left) / w) * 100, 0, 100);
+    const py = clamp(((ev.clientY - rect.top) / h) * 100, 0, 100);
+    const dist = Math.hypot(px - hs.x, py - hs.y);
+
+    if (dist <= (hs.radius || 16)) {
+      hotspotSearchActive = false;
+      hotspotMissCount = 0;
+      const frame = $("lightbox-photo-frame");
+      if (frame) frame.classList.remove("hotspot-mode");
+      const hint = $("lightbox-hotspot-hint");
+      if (hint) hint.classList.add("hidden");
+
+      if (!Array.isArray(gameState.inspectedHotspots)) gameState.inspectedHotspots = [];
+      const key = getPhotoHotspotKey(photo);
+      if (!gameState.inspectedHotspots.includes(key)) gameState.inspectedHotspots.push(key);
+      if (!gameState.inspectedHotspots.includes(photo.id)) gameState.inspectedHotspots.push(photo.id);
+      photo.inspected = true;
+
+      recordHotspotClue(photo, hs);
+      saveGame();
+      triggerLightboxGlitch();
+
+      const reticle = $("lightbox-hotspot-reticle");
+      const labelEl = $("lightbox-hotspot-label");
+      if (reticle) {
+        positionHotspotEl(reticle, hs, { withAlign: true });
+        if (labelEl) labelEl.textContent = hs.label || "異常鎖定";
+        reticle.classList.remove("hidden");
+      }
+      const btn = $("btn-inspect-photo");
+      if (btn) btn.textContent = photo.eventCardId ? "檢視異常事件細節" : "查看已鎖定異常細節";
+      setHotspotBar(`已鎖定異常點：${hs.label}`, "is-found");
+
+      scheduleRunTimer(() => {
+        if (currentLightboxPhotoId === photo.id) {
+          openPhotoInspectResultModal(photo);
+        }
+      }, 480);
+      return;
+    }
+
+    hotspotMissCount += 1;
+    SoundEngine.playTap();
+    const ping = document.createElement("span");
+    ping.className = "hotspot-miss-ping";
+    ping.style.left = `${px}%`;
+    ping.style.top = `${py}%`;
+    layer.appendChild(ping);
+    scheduleRunTimer(() => {
+      if (ping.parentNode) ping.parentNode.removeChild(ping);
+    }, 560);
+
+    if (hotspotMissCount >= 3) {
+      const hint = $("lightbox-hotspot-hint");
+      if (hint) {
+        positionHotspotEl(hint, hs);
+        hint.classList.remove("hidden");
+      }
+      setHotspotBar("此處無明顯異常（畫面某處浮現微弱紅圈）", "is-miss");
+    } else {
+      setHotspotBar(`此處無明顯異常（已點擊 ${hotspotMissCount} 次）`, "is-miss");
+    }
+  }
+
   function openLightbox(photoId) {
     const photo = gameState.photos.find((p) => p.id === photoId);
     if (!photo) return;
@@ -6634,6 +7106,7 @@
     if (lbBody) lbBody.scrollTop = 0;
     renderLightboxExifPanel(photo, false);
     syncLightboxForwardButton(photo);
+    renderLightboxHotspotState(photo);
 
     const imgPath = PhotoAssets.getImagePath(photo);
     const isChildhoodUnstable = photo.scene === "childhood_photo" && (gameState.timelineStability < 50 || (gameState.truth.anomalyNPC === "sister_nian" && gameState.day >= 5));
@@ -6688,7 +7161,10 @@
     const inspectBtn = $("btn-inspect-photo");
     if (isAnomaly) {
       inspectBtn.classList.remove("hidden");
-      inspectBtn.textContent = photo.eventCardId ? "檢視異常事件細節" : "放大檢視異常細節";
+      const found = isPhotoHotspotFound(photo);
+      inspectBtn.textContent = found
+        ? (photo.eventCardId ? "檢視異常事件細節" : "查看已鎖定異常細節")
+        : (photo.eventCardId ? "檢視異常事件細節" : "放大檢視異常細節");
     } else {
       inspectBtn.classList.add("hidden");
     }
@@ -7020,6 +7496,181 @@
       `;
       profBox.appendChild(card);
     });
+
+    renderLockedMemosList();
+  }
+
+  function renderLockedMemosList() {
+    const box = $("notes-locked-list");
+    if (!box || !gameState) return;
+    box.innerHTML = "";
+    const list = Array.isArray(DATA.encryptedMemos) ? DATA.encryptedMemos : [];
+    const unlocked = Array.isArray(gameState.unlockedMemoLocks) ? gameState.unlockedMemoLocks : [];
+    if (!list.length) {
+      box.innerHTML = `<div class="note-card"><div class="note-body">尚無加密檔案。</div></div>`;
+      return;
+    }
+    list.forEach((m) => {
+      const isOpen = unlocked.includes(m.id);
+      if (isOpen) {
+        const card = document.createElement("div");
+        card.className = "note-card note-card-unlocked";
+        const head = document.createElement("div");
+        head.className = "note-card-head";
+        const title = document.createElement("span");
+        title.className = "note-title";
+        title.textContent = m.unlockedTitle;
+        const pill = document.createElement("span");
+        pill.className = "status-pill status-verified";
+        pill.textContent = "已解密";
+        head.appendChild(title);
+        head.appendChild(pill);
+        const body = document.createElement("div");
+        body.className = "note-body";
+        body.style.whiteSpace = "pre-wrap";
+        body.textContent = fmt(m.unlockedText);
+        card.appendChild(head);
+        card.appendChild(body);
+        box.appendChild(card);
+      } else {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "note-card note-card-locked";
+        btn.dataset.memoLockId = m.id;
+        btn.innerHTML = `
+          <div class="note-card-head">
+            <span class="note-locked-title-wrap">
+              <svg class="note-lock-svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="5" y="11" width="14" height="10" rx="2"></rect>
+                <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
+              </svg>
+              <span class="note-title">${m.lockedTitle}</span>
+            </span>
+            <span class="status-pill status-debunked">點擊解鎖</span>
+          </div>
+          <div class="note-body">${m.hint}</div>
+        `;
+        btn.addEventListener("click", () => {
+          SoundEngine.playTypingTick();
+          openMemoPasscodeModal(m.id);
+        });
+        box.appendChild(btn);
+      }
+    });
+  }
+
+  function syncPasscodeDots(stateClass = "") {
+    const wrap = $("passcode-dots");
+    if (!wrap) return;
+    wrap.classList.remove("is-shake", "is-success");
+    if (stateClass) {
+      void wrap.offsetWidth;
+      wrap.classList.add(stateClass);
+    }
+    const dots = wrap.querySelectorAll(".passcode-dot");
+    dots.forEach((d, idx) => {
+      d.classList.toggle("is-filled", idx < currentPasscodeDigits.length);
+    });
+  }
+
+  function openMemoPasscodeModal(memoId) {
+    if (!gameState) return;
+    const list = Array.isArray(DATA.encryptedMemos) ? DATA.encryptedMemos : [];
+    const memo = list.find((m) => m.id === memoId);
+    if (!memo) return;
+    if (passcodeErrorTimer) {
+      clearTimeout(passcodeErrorTimer);
+      passcodeErrorTimer = null;
+    }
+    currentPasscodeMemoId = memoId;
+    currentPasscodeDigits = "";
+    passcodeLockedInput = false;
+
+    const titleEl = $("passcode-title");
+    const hintEl = $("passcode-hint");
+    const errEl = $("passcode-error");
+    if (titleEl) titleEl.textContent = memo.lockedTitle;
+    if (hintEl) hintEl.textContent = memo.hint;
+    if (errEl) errEl.textContent = "";
+    syncPasscodeDots("");
+
+    setSysDrawerOpen(false);
+    document.body.classList.add("passcode-modal-active");
+    const ov = $("memo-passcode-overlay");
+    if (ov) ov.classList.remove("hidden");
+  }
+
+  function closeMemoPasscodeModal() {
+    if (passcodeErrorTimer) {
+      clearTimeout(passcodeErrorTimer);
+      passcodeErrorTimer = null;
+    }
+    currentPasscodeMemoId = null;
+    currentPasscodeDigits = "";
+    passcodeLockedInput = false;
+    const ov = $("memo-passcode-overlay");
+    if (ov) ov.classList.add("hidden");
+    document.body.classList.remove("passcode-modal-active");
+  }
+
+  function verifyMemoPasscode() {
+    if (!gameState || !currentPasscodeMemoId) return;
+    const list = Array.isArray(DATA.encryptedMemos) ? DATA.encryptedMemos : [];
+    const memo = list.find((m) => m.id === currentPasscodeMemoId);
+    if (!memo) return;
+    const errEl = $("passcode-error");
+    if (currentPasscodeDigits === String(memo.code)) {
+      passcodeLockedInput = true;
+      syncPasscodeDots("is-success");
+      if (errEl) errEl.textContent = "";
+      SoundEngine.playConfirmPing();
+      if (!Array.isArray(gameState.unlockedMemoLocks)) gameState.unlockedMemoLocks = [];
+      if (!gameState.unlockedMemoLocks.includes(memo.id)) {
+        gameState.unlockedMemoLocks.push(memo.id);
+      }
+      saveGame();
+      renderNotes();
+      passcodeErrorTimer = setTimeout(() => {
+        passcodeErrorTimer = null;
+        closeMemoPasscodeModal();
+        showToast("加密檔案已解鎖", memo.unlockedTitle, false);
+      }, 280);
+    } else {
+      passcodeLockedInput = true;
+      syncPasscodeDots("is-shake");
+      if (errEl) errEl.textContent = "密碼錯誤，請重新輸入";
+      SoundEngine.playPasscodeError();
+      if (navigator.vibrate) {
+        try { navigator.vibrate([45, 35, 45]); } catch (_) {}
+      }
+      passcodeErrorTimer = setTimeout(() => {
+        passcodeErrorTimer = null;
+        currentPasscodeDigits = "";
+        passcodeLockedInput = false;
+        syncPasscodeDots("");
+      }, 450);
+    }
+  }
+
+  function handlePasscodeDigit(digit) {
+    if (!currentPasscodeMemoId || passcodeLockedInput) return;
+    if (currentPasscodeDigits.length >= 4) return;
+    SoundEngine.playTap();
+    currentPasscodeDigits += String(digit);
+    const errEl = $("passcode-error");
+    if (errEl) errEl.textContent = "";
+    syncPasscodeDots("");
+    if (currentPasscodeDigits.length === 4) {
+      verifyMemoPasscode();
+    }
+  }
+
+  function handlePasscodeBackspace() {
+    if (!currentPasscodeMemoId || passcodeLockedInput) return;
+    if (currentPasscodeDigits.length === 0) return;
+    SoundEngine.playTap();
+    currentPasscodeDigits = currentPasscodeDigits.slice(0, -1);
+    syncPasscodeDots("");
   }
 
   function appendEventButtonsToCard(container, cardId) {
@@ -7358,6 +8009,7 @@
       $("term-decision-hint").textContent = "// OVERRIDE_LOCKED :: 訊號監測模式";
     }
 
+    renderTerminalAudioCard();
     startWaveformLoop();
   }
 
@@ -7403,6 +8055,271 @@
       waveformRAF = requestAnimationFrame(draw);
     }
     draw();
+  }
+
+  /* ========================================================================
+     17之二、03:00 終端機異常錄音倒帶／調速解碼互動
+     ======================================================================== */
+  function getTerminalAudioConfig() {
+    return (DATA && DATA.terminalCorruptAudio) || {
+      fileName: "REC_1209_CORRUPT.WAV",
+      targetMin: -0.6,
+      targetMax: -0.4,
+      holdMs: 1200,
+      clueId: "clue_decoded_audio_1209",
+      clueTitle: "解碼音檔：REC_1209_CORRUPT.WAV",
+      lines: [
+        "……（倒帶雜訊漸清，背景傳來雨夜電流低鳴與急促心電儀長音）",
+        "「……他的心跳停了！把十二月九號這十八分鐘往後推三年，用這支終端當安全閥——」"
+      ]
+    };
+  }
+
+  function getTerminalAudioProximity(rate) {
+    const cfg = getTerminalAudioConfig();
+    const min = typeof cfg.targetMin === "number" ? cfg.targetMin : -0.6;
+    const max = typeof cfg.targetMax === "number" ? cfg.targetMax : -0.4;
+    if (rate >= min && rate <= max) return 1;
+    const dist = rate < min ? min - rate : rate - max;
+    return clamp(1 - dist / 0.55, 0, 1);
+  }
+
+  function clearTermAudioTypeTimers() {
+    termAudioTypeTimers.forEach((t) => cancelRunTimer(t));
+    termAudioTypeTimers = [];
+  }
+
+  function drawTerminalAudioCanvas(proximity, progressRatio, isDecoded) {
+    const canvas = $("term-audio-canvas");
+    if (!canvas || typeof canvas.getContext !== "function") return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const w = canvas.width || 320;
+    const h = canvas.height || 62;
+    ctx.fillStyle = isDecoded ? "#020b0f" : "#030102";
+    ctx.fillRect(0, 0, w, h);
+
+    // 網格底線
+    ctx.strokeStyle = isDecoded ? "rgba(34, 211, 238, 0.12)" : "rgba(239, 68, 68, 0.12)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, h / 2);
+    ctx.lineTo(w, h / 2);
+    ctx.stroke();
+
+    const tShift = ((typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000) * (termAudioPlaying ? (Math.abs(termAudioRate) * 4.2 + 0.6) : 0.4) * (termAudioRate < 0 ? -1 : 1);
+    const barCount = 44;
+    const barW = w / barCount;
+    const locked = Boolean(isDecoded || progressRatio >= 1);
+    const blend = locked ? 1 : clamp(proximity * 0.7 + progressRatio * 0.45, 0, 1);
+    const r = Math.round(239 + (34 - 239) * blend);
+    const g = Math.round(68 + (211 - 68) * blend);
+    const b = Math.round(68 + (238 - 68) * blend);
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${locked ? 0.92 : (0.55 + proximity * 0.4)})`;
+
+    for (let i = 0; i < barCount; i++) {
+      const waveA = Math.sin(i * 0.34 + tShift);
+      const waveB = Math.cos(i * 0.19 - tShift * 1.45);
+      const jitter = locked ? 0 : (1 - proximity) * (Math.random() - 0.5) * 0.95;
+      const ampNorm = clamp(0.22 + Math.abs(waveA * 0.42 + waveB * 0.28) + jitter, 0.12, 0.96);
+      const bh = ampNorm * (h - 10);
+      const x = i * barW + 1.5;
+      const y = (h - bh) / 2;
+      ctx.fillRect(x, y, Math.max(2, barW - 3), bh);
+    }
+  }
+
+  function renderTerminalAudioCard() {
+    const card = $("term-audio-card");
+    if (!card || !gameState) return;
+    const cfg = getTerminalAudioConfig();
+    const isDecoded = Boolean(gameState.decodedAudioLog && gameState.decodedAudioLog.decoded);
+    const badge = $("term-audio-badge");
+    const fill = $("term-audio-lock-fill");
+    const hint = $("term-audio-hint");
+    const trans = $("term-audio-transcript");
+    const slider = $("term-audio-slider");
+    const rateLbl = $("term-audio-rate-val");
+    const playBtn = $("btn-term-audio-play");
+
+    card.classList.toggle("is-decoded", isDecoded);
+    if (badge) badge.textContent = isDecoded ? "DECODED" : (termAudioPlaying ? "SCANNING" : "CORRUPTED");
+    if (slider && !termAudioPlaying) {
+      slider.value = String(termAudioRate);
+    }
+    if (rateLbl) {
+      rateLbl.textContent = `${termAudioRate > 0 ? "+" : ""}${termAudioRate.toFixed(2)}x`;
+    }
+    if (playBtn) {
+      playBtn.classList.toggle("is-playing", termAudioPlaying);
+      playBtn.textContent = termAudioPlaying ? "■ 停止播放" : "▶ 播放音檔";
+    }
+    const holdRatio = isDecoded ? 1 : clamp(termAudioHoldMs / (cfg.holdMs || 1200), 0, 1);
+    if (fill) fill.style.width = `${Math.round(holdRatio * 100)}%`;
+
+    if (hint) {
+      hint.textContent = isDecoded
+        ? "✔ 隱藏音軌已鎖定解碼，完整內容已同步寫入備忘錄。"
+        : "拖動調速與倒帶滑桿，找出清晰頻段並穩定維持約 1.2 秒。";
+    }
+    if (trans) {
+      if (isDecoded && !termAudioDecoding) {
+        clearTermAudioTypeTimers();
+        trans.classList.remove("hidden");
+        trans.textContent = gameState.decodedAudioLog.text || (cfg.lines || []).join("\n");
+      } else if (!isDecoded && !termAudioDecoding) {
+        trans.classList.add("hidden");
+        trans.textContent = "";
+      }
+    }
+    drawTerminalAudioCanvas(getTerminalAudioProximity(termAudioRate), holdRatio, isDecoded);
+  }
+
+  function revealDecodedAudioText(fullText) {
+    const trans = $("term-audio-transcript");
+    if (!trans) return;
+    clearTermAudioTypeTimers();
+    trans.classList.remove("hidden");
+    trans.textContent = "";
+    termAudioDecoding = true;
+    let idx = 0;
+    const tId = scheduleRunInterval(() => {
+      idx += 2;
+      if (idx >= fullText.length) {
+        trans.textContent = fullText;
+        cancelRunTimer(tId);
+        termAudioDecoding = false;
+        return;
+      }
+      trans.textContent = fullText.slice(0, idx);
+    }, 28);
+    termAudioTypeTimers.push(tId);
+  }
+
+  function onTerminalAudioDecoded() {
+    if (!gameState) return;
+    if (gameState.decodedAudioLog && gameState.decodedAudioLog.decoded) return;
+    const cfg = getTerminalAudioConfig();
+    const fullText = (cfg.lines || []).join("\n");
+    gameState.decodedAudioLog = {
+      decoded: true,
+      file: cfg.fileName,
+      text: fullText,
+      day: gameState.day
+    };
+    SoundEngine.playConfirmPing();
+    addClue(cfg.clueId, cfg.clueTitle, fullText);
+    if (Array.isArray(gameState.terminalLogs)) {
+      gameState.terminalLogs.push(`[DECODED] ${cfg.fileName} // REVERSE_SYNC @ ${termAudioRate.toFixed(2)}x`);
+    }
+    saveGame();
+
+    const card = $("term-audio-card");
+    const badge = $("term-audio-badge");
+    const fill = $("term-audio-lock-fill");
+    const hint = $("term-audio-hint");
+    if (card) card.classList.add("is-decoded");
+    if (badge) badge.textContent = "DECODED";
+    if (fill) fill.style.width = "100%";
+    if (hint) hint.textContent = "✔ 隱藏音軌已鎖定解碼，完整內容已同步寫入備忘錄。";
+    drawTerminalAudioCanvas(1, 1, true);
+    revealDecodedAudioText(fullText);
+    showToast("音檔解碼完成", `已還原 ${cfg.fileName} 隱藏殘句並記進備忘錄。`, false);
+  }
+
+  function stepTerminalAudioFrame(dtMs) {
+    if (!termAudioPlaying) return;
+    const cfg = getTerminalAudioConfig();
+    const holdTarget = cfg.holdMs || 1200;
+    const prox = getTerminalAudioProximity(termAudioRate);
+    const isDecoded = Boolean(gameState && gameState.decodedAudioLog && gameState.decodedAudioLog.decoded);
+
+    if (!isDecoded) {
+      if (prox >= 1) {
+        termAudioHoldMs = Math.min(holdTarget, termAudioHoldMs + dtMs);
+      } else {
+        termAudioHoldMs = Math.max(0, termAudioHoldMs - dtMs * 0.6);
+      }
+    }
+
+    const ratio = isDecoded ? 1 : clamp(termAudioHoldMs / holdTarget, 0, 1);
+    const fill = $("term-audio-lock-fill");
+    if (fill) fill.style.width = `${Math.round(ratio * 100)}%`;
+    const badge = $("term-audio-badge");
+    if (badge && !isDecoded) {
+      badge.textContent = prox >= 1 ? "LOCKING..." : (prox >= 0.45 ? "SIGNAL NEAR" : "SCANNING");
+    }
+
+    SoundEngine.updateCorruptAudio(termAudioRate, prox);
+    drawTerminalAudioCanvas(prox, ratio, isDecoded);
+
+    if (!isDecoded && termAudioHoldMs >= holdTarget) {
+      onTerminalAudioDecoded();
+    }
+  }
+
+  function startTerminalCorruptAudio() {
+    if (!gameState || termAudioPlaying) return;
+    const slider = $("term-audio-slider");
+    if (slider) {
+      const val = parseFloat(slider.value);
+      termAudioRate = Number.isFinite(val) ? clamp(val, -1.5, 1.5) : termAudioRate;
+    }
+    termAudioPlaying = true;
+    termAudioLastTs = (typeof performance !== "undefined" ? performance.now() : Date.now());
+    SoundEngine.startCorruptAudio(termAudioRate);
+
+    const playBtn = $("btn-term-audio-play");
+    if (playBtn) {
+      playBtn.classList.add("is-playing");
+      playBtn.textContent = "■ 停止播放";
+    }
+    const badge = $("term-audio-badge");
+    if (badge && !(gameState.decodedAudioLog && gameState.decodedAudioLog.decoded)) {
+      badge.textContent = "SCANNING";
+    }
+
+    const tick = (nowTs) => {
+      if (!termAudioPlaying) {
+        termAudioRAF = null;
+        return;
+      }
+      const ts = typeof nowTs === "number" ? nowTs : (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const dt = clamp(ts - termAudioLastTs, 0, 120);
+      termAudioLastTs = ts;
+      stepTerminalAudioFrame(dt);
+      if (typeof requestAnimationFrame === "function") {
+        termAudioRAF = requestAnimationFrame(tick);
+      }
+    };
+    if (typeof requestAnimationFrame === "function") {
+      termAudioRAF = requestAnimationFrame(tick);
+    }
+  }
+
+  function stopTerminalCorruptAudio() {
+    termAudioPlaying = false;
+    if (termAudioRAF && typeof cancelAnimationFrame === "function") {
+      cancelAnimationFrame(termAudioRAF);
+    }
+    termAudioRAF = null;
+    clearTermAudioTypeTimers();
+    termAudioDecoding = false;
+    SoundEngine.stopCorruptAudio();
+    const playBtn = $("btn-term-audio-play");
+    if (playBtn) {
+      playBtn.classList.remove("is-playing");
+      playBtn.textContent = "▶ 播放音檔";
+    }
+    const isDecoded = Boolean(gameState && gameState.decodedAudioLog && gameState.decodedAudioLog.decoded);
+    if (!isDecoded) {
+      termAudioHoldMs = 0;
+      const fill = $("term-audio-lock-fill");
+      if (fill) fill.style.width = "0%";
+      const badge = $("term-audio-badge");
+      if (badge) badge.textContent = "CORRUPTED";
+    }
+    drawTerminalAudioCanvas(getTerminalAudioProximity(termAudioRate), isDecoded ? 1 : 0, isDecoded);
   }
 
   /* ========================================================================
@@ -9682,6 +10599,7 @@
 
     syncRevelationUI();
     clearAllPhaseTimers();
+    stopTerminalCorruptAudio();
     syncOriginRitualBar();
 
     SoundEngine.stopHeartbeat();
@@ -10009,8 +10927,8 @@
     activeHijackTimers.forEach((t) => cancelRunTimer(t));
     activeHijackTimers = [];
     const inputPh = $("chat-input-placeholder");
-    if (inputPh && inputPh.classList.contains("ghost-draft-active")) {
-      inputPh.classList.remove("ghost-draft-active");
+    if (inputPh && (inputPh.classList.contains("ghost-draft-active") || inputPh.classList.contains("ghost-typing-creep"))) {
+      inputPh.classList.remove("ghost-draft-active", "ghost-typing-creep");
       if (gameState && currentChatId && gameState.chats[currentChatId]) {
         const hasOpts = (gameState.chats[currentChatId].pendingOptions || []).length > 0;
         inputPh.textContent = hasOpts
@@ -10091,6 +11009,78 @@
       tamperedAtDay: gameState.day
     };
     target.text = "你確定三年前躺在聖安醫院 00 號床的人，不是你自己嗎？";
+  }
+
+  function maybePlayGhostTyping(chatId) {
+    if (!gameState || gameState.isOriginRoute || gameState.isEnded || !gameState.flags) return false;
+    if (gameState.flags.ghostTypingShown) return false;
+    if (chatId === "collapse_room") return false;
+    if ((gameState.day !== 3 && gameState.day !== 4) || !isNightPhase(gameState)) return false;
+    const chat = gameState.chats && gameState.chats[chatId];
+    if (!chat) return false;
+    const inputPh = $("chat-input-placeholder");
+    if (!inputPh) return false;
+
+    gameState.flags.ghostTypingShown = true;
+    saveGame();
+
+    const phrases = ["不要回頭", "窗外有人在看你"];
+    const targetText = phrases[Math.floor(Math.random() * phrases.length)];
+    let idx = 0;
+
+    const restorePlaceholder = () => {
+      inputPh.classList.remove("ghost-draft-active", "ghost-typing-creep");
+      if (!gameState || !gameState.chats || !gameState.chats[chatId]) {
+        inputPh.textContent = "請選擇回覆或提問…";
+        return;
+      }
+      const hasOpts = (gameState.chats[chatId].pendingOptions || []).length > 0;
+      inputPh.textContent = hasOpts
+        ? "請點擊上方回覆或提問…"
+        : (chatId === "unknown" && gameState.phase === "day" ? "訊號已斷開，等待下次 03:00…" : "目前沒有可回覆的選項");
+    };
+
+    const startDelay = scheduleRunTimer(() => {
+      if (currentChatId !== chatId) return;
+      inputPh.classList.add("ghost-draft-active", "ghost-typing-creep");
+      inputPh.textContent = " ";
+
+      const typeTimer = scheduleRunInterval(() => {
+        if (currentChatId !== chatId) {
+          cancelRunTimer(typeTimer);
+          return;
+        }
+        idx += 1;
+        inputPh.textContent = targetText.slice(0, idx);
+        SoundEngine.playTap();
+        if (idx >= targetText.length) {
+          cancelRunTimer(typeTimer);
+          const pauseTimer = scheduleRunTimer(() => {
+            if (currentChatId !== chatId) return;
+            let remaining = targetText;
+            const delTimer = scheduleRunInterval(() => {
+              if (currentChatId !== chatId) {
+                cancelRunTimer(delTimer);
+                return;
+              }
+              remaining = remaining.slice(0, -1);
+              if (remaining.length <= 0) {
+                cancelRunTimer(delTimer);
+                restorePlaceholder();
+                return;
+              }
+              inputPh.textContent = remaining;
+              SoundEngine.playTap();
+            }, 95);
+            activeGhostDraftTimers.push(delTimer);
+          }, 800);
+          activeGhostDraftTimers.push(pauseTimer);
+        }
+      }, 165);
+      activeGhostDraftTimers.push(typeTimer);
+    }, 650);
+    activeGhostDraftTimers.push(startDelay);
+    return true;
   }
 
   function maybePlayGhostDraft(chatId) {
@@ -10985,58 +11975,19 @@
       });
     }
     $("btn-inspect-photo").addEventListener("click", () => {
-      const photo = gameState.photos.find((p) => p.id === currentLightboxPhotoId);
+      const photo = gameState && gameState.photos.find((p) => p.id === currentLightboxPhotoId);
       if (!photo) return;
-      // 觸發 RGB 色差 Glitch 掃描效果
-      triggerLightboxGlitch();
-
-      if (photo.scene === "death_cert" && DATA.deathCertSystem) {
-        const decoded = isDeathCertDecoded();
-        const modalText = decoded
-          ? DATA.deathCertSystem.decodedDetailModal
-          : DATA.deathCertSystem.redactedDetailModal;
-        const extra = gameState.deathCertUsed
-          ? `\n\n${DATA.deathCertSystem.overloadNote}`
-          : (gameState.timeline === "T2" ? `\n\n${DATA.deathCertSystem.t2FlickerNote}` : "");
-        addClue(
-          decoded ? "clue_death_cert_decoded_detail" : "clue_death_cert_acquired",
-          decoded ? "聖安 1209 死亡證草稿：塗黑層已破譯" : "聖安 1209 死亡證草稿（封存作廢）",
-          fmt(modalText)
-        );
-        showSysModal({
-          title: decoded ? "塗黑墨層已穿透" : "封存文件細節檢視",
-          body: fmt(modalText) + extra,
-          danger: true,
-          buttons: [{ label: "記進備忘錄" }]
-        });
+      const hs = getPhotoHotspotSpec(photo);
+      if (!hs || isPhotoHotspotFound(photo)) {
+        triggerLightboxGlitch();
+        openPhotoInspectResultModal(photo);
         return;
       }
-
-      if (photo.eventCardId) {
-        const card = DATA.eventCards.find((c) => c.id === photo.eventCardId);
-        const inst = gameState.activeEventCards.find((e) => e.id === photo.eventCardId);
-        if (card && inst && !inst.resolved) {
-          showSysModal({
-            title: card.title,
-            body: fmt(photo.caption),
-            danger: true,
-            buttons: card.choices.map((ch) => ({
-              label: ch.label,
-              danger: true,
-              onClick: () => resolveEventChoice(card.id, ch)
-            }))
-          });
-          return;
-        }
-      }
-      if (photo.inspectClue) {
-        addClue("clue_photo_inspect", "未來照片細節", photo.inspectClue);
-        showSysModal({
-          title: "照片細節檢視",
-          body: fmt(photo.inspectClue),
-          danger: true,
-          buttons: [{ label: "記進備忘錄" }]
-        });
+      SoundEngine.playTypingTick();
+      if (hotspotSearchActive) {
+        exitHotspotSearchMode();
+      } else {
+        enterHotspotSearchMode(photo);
       }
     });
 
@@ -11336,12 +12287,88 @@
       drawerBackdrop.addEventListener("click", () => setSysDrawerOpen(false));
     }
     document.addEventListener("keydown", (ev) => {
+      if (currentPasscodeMemoId) {
+        if (ev.key >= "0" && ev.key <= "9") {
+          ev.preventDefault();
+          handlePasscodeDigit(ev.key);
+          return;
+        }
+        if (ev.key === "Backspace") {
+          ev.preventDefault();
+          handlePasscodeBackspace();
+          return;
+        }
+        if (ev.key === "Escape") {
+          ev.preventDefault();
+          closeMemoPasscodeModal();
+          return;
+        }
+      }
       if (ev.key === "Escape") {
         setSysDrawerOpen(false);
         closeCloudSaveModal();
+        closeMemoPasscodeModal();
         closeLightbox();
       }
     });
+    const btnClosePasscode = $("btn-close-passcode");
+    if (btnClosePasscode) {
+      btnClosePasscode.addEventListener("click", () => {
+        SoundEngine.playTypingTick();
+        closeMemoPasscodeModal();
+      });
+    }
+    const passcodeKeypad = $("passcode-keypad");
+    if (passcodeKeypad) {
+      passcodeKeypad.addEventListener("click", (ev) => {
+        const keyBtn = ev.target && ev.target.closest ? ev.target.closest("[data-pass-key]") : null;
+        if (!keyBtn) return;
+        const val = keyBtn.dataset.passKey;
+        if (val === "cancel") {
+          SoundEngine.playTypingTick();
+          closeMemoPasscodeModal();
+        } else if (val === "back") {
+          handlePasscodeBackspace();
+        } else if (/^[0-9]$/.test(val)) {
+          handlePasscodeDigit(val);
+        }
+      });
+    }
+    const hotspotLayer = $("lightbox-hotspot-layer");
+    if (hotspotLayer) {
+      hotspotLayer.addEventListener("click", handleHotspotLayerClick);
+    }
+    const btnTermAudioPlay = $("btn-term-audio-play");
+    if (btnTermAudioPlay) {
+      btnTermAudioPlay.addEventListener("click", () => {
+        SoundEngine.unlock();
+        if (termAudioPlaying) {
+          SoundEngine.playTypingTick();
+          stopTerminalCorruptAudio();
+        } else {
+          startTerminalCorruptAudio();
+        }
+      });
+    }
+    const termAudioSlider = $("term-audio-slider");
+    if (termAudioSlider) {
+      termAudioSlider.addEventListener("input", () => {
+        const val = parseFloat(termAudioSlider.value);
+        termAudioRate = Number.isFinite(val) ? clamp(val, -1.5, 1.5) : 0;
+        const rateLbl = $("term-audio-rate-val");
+        if (rateLbl) {
+          rateLbl.textContent = `${termAudioRate > 0 ? "+" : ""}${termAudioRate.toFixed(2)}x`;
+        }
+        const prox = getTerminalAudioProximity(termAudioRate);
+        if (termAudioPlaying) {
+          SoundEngine.updateCorruptAudio(termAudioRate, prox);
+        }
+        if (!termAudioPlaying) {
+          const isDecoded = Boolean(gameState && gameState.decodedAudioLog && gameState.decodedAudioLog.decoded);
+          drawTerminalAudioCanvas(prox, isDecoded ? 1 : 0, isDecoded);
+        }
+      });
+    }
     ["btn-toggle-view-mode", "btn-toggle-revelation", "btn-open-archive", "btn-open-cloud-save", "btn-restart-loop"].forEach((bid) => {
       const bEl = $(bid);
       if (bEl) bEl.addEventListener("click", () => setSysDrawerOpen(false));
@@ -11529,7 +12556,7 @@
   /* iPhone / iPad 手勢縮放與橡皮筋拖動鎖定（僅放行內部捲動容器） */
   function initMobileViewportLock() {
     const SCROLLABLE_SEL = ".app-scroll, .chat-messages, .reply-options, .init-scroll, .ending-scroll, .archive-modal-body, .cloud-modal-body, .lightbox-body, .sys-modal-card, .sys-modal-actions.actions-vertical, .term-log-output, .side-console";
-    const INTERACTIVE_SEL = "input, textarea, select, label, button, a, summary, [role='button'], [role='tab']";
+    const INTERACTIVE_SEL = "input, textarea, select, label, button, a, summary, [role='button'], [role='tab'], [data-hotspot-layer], .passcode-key, input[type='range']";
     let touchStartY = 0;
     let lastTouchEndTime = 0;
     let lastTouchEndX = 0;
@@ -11557,6 +12584,9 @@
         return;
       }
       const target = e.target;
+      if (target && target.closest && target.closest("input[type='range']")) {
+        return;
+      }
       const scroller = target && target.closest ? target.closest(SCROLLABLE_SEL) : null;
       if (!scroller || scroller.scrollHeight <= scroller.clientHeight + 1) {
         e.preventDefault();
@@ -11822,6 +12852,10 @@
     if (!rawRun || typeof rawRun !== "object") return null;
 
     clearAllRunTimers();
+    closeMemoPasscodeModal();
+    stopTerminalCorruptAudio();
+    const t2Wp = $("lock-t2-wallpaper");
+    if (t2Wp) t2Wp.classList.remove("is-active");
     SoundEngine.stopHeartbeat();
     SoundEngine.stopRingtone();
     SoundEngine.stopCallStatic();
@@ -11993,6 +13027,8 @@
   /* 第 5 節：切換玩家／借機開新紀錄（嚴禁刪除 Firebase 雲端節點） */
   function executeLocalSwitchPlayerReset() {
     clearAllRunTimers();
+    closeMemoPasscodeModal();
+    stopTerminalCorruptAudio();
     SoundEngine.stopHeartbeat();
     SoundEngine.stopRingtone();
     SoundEngine.stopCallStatic();
@@ -12067,7 +13103,11 @@
     isIncomingCallActive = false;
     setSysDrawerOpen(false);
     closeCloudSaveModal();
+    closeMemoPasscodeModal();
     closeLightbox();
+    stopTerminalCorruptAudio();
+    const t2Wp = $("lock-t2-wallpaper");
+    if (t2Wp) t2Wp.classList.remove("is-active");
     SoundEngine.stopHeartbeat();
     SoundEngine.stopRingtone();
     SoundEngine.stopCallStatic();
@@ -12087,7 +13127,7 @@
     gameState = null;
     currentChatId = null;
     document.title = ORIGINAL_TITLE;
-    document.body.classList.remove("theme-day", "theme-corrupted", "incoming-call-active", "archive-modal-active", "cloud-modal-active", "lightbox-active");
+    document.body.classList.remove("theme-day", "theme-corrupted", "incoming-call-active", "archive-modal-active", "cloud-modal-active", "lightbox-active", "passcode-modal-active");
     document.body.classList.add("theme-0300");
     $("init-attempt-badge").textContent = `CONNECTION ATTEMPT #${metaState.attemptCount}`;
     $("console-attempt-text").textContent = `ATTEMPT #${metaState.attemptCount}`;
