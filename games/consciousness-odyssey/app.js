@@ -1,6 +1,7 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261229c：
+   v20261229d：
+     - 大作化第二階段升級：雙刃劍命運遺物構築系統 × 5 組隱藏雙遺物共鳴 × 第三幕破局抉擇與生存籌碼
      - 大作化第一階段升級：前世殘影宿敵《鏡中殘影：前世的審判》× 逆命燃燒（焚牌改命／窺視天機）
      - 《Reigns》式雙向走鋼絲平衡：四維極端歸零／爆滿皆具致命風險、取消免費午餐與拉大抉擇代價
      - 選項懸停／長按圓點預告（中性大小圓點；窺視天機時顯示克制升跌箭頭）＋ 瀕危暗紅／幽藍呼吸邊緣
@@ -13,14 +14,17 @@ import {
   DESTINIES,
   DESTINIES_BY_ID,
   TAG_META,
+  FATE_RELICS_BY_TAG,
+  RELIC_SYNERGIES,
+  RELIC_SYNERGIES_BY_ID,
   IMPRINTS,
   IMPRINTS_BY_ID,
   TITLES,
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261229c";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229c";
+} from "./data-meta.js?v=20261229d";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229d";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -34,17 +38,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261229c";
-import { audio } from "./audio.js?v=20261229c";
-import { ParticleField } from "./particles.js?v=20261229c";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229c";
+} from "./cloud.js?v=20261229d";
+import { audio } from "./audio.js?v=20261229d";
+import { ParticleField } from "./particles.js?v=20261229d";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229d";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261229c";
+} from "./icons.js?v=20261229d";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -55,11 +59,14 @@ import {
   determineVisualTheme,
   evaluateDangerState,
   evaluateDestinies,
+  evaluateRelicSynergies,
   executeFateBurnInsight,
   executeFateBurnTear,
+  getActiveSynergies,
   getCurrentAct,
   getFateBurnStatus,
   getFateFlipChoice,
+  getMaxFateBurns,
   normalizeMeta,
   normalizeRun,
   peekFateFlip,
@@ -70,7 +77,7 @@ import {
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261229c";
+} from "./engine.js?v=20261229d";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -107,6 +114,7 @@ const state = {
   lastAddedImprints: [],
   lastUnlockedTitles: [],
   lastUnlockedDestinies: [],
+  lastActivatedSynergies: [],
   activePlate: "a",
   activeSceneId: "",
   activeEntityKey: "",
@@ -118,6 +126,10 @@ const state = {
   fateBurnTimer: null,
   fateRevealTimer: null,
   trumpTimer: null,
+  relicFeedbackTimer: null,
+  synergyBannerTimer: null,
+  synergyQueue: [],
+  synergyShowing: false,
   destinyQueue: [],
   destinyShowing: false,
   launching: false,
@@ -215,9 +227,10 @@ function getInfoHelpPayload(key) {
     }
     case "badge_tension": {
       const parts = [];
+      const hasRoyal = Array.isArray(r.tags) && r.tags.includes("#王權血脈");
       if ((Number(r.stats.power) || 0) >= 100) {
         parts.push("神忌反噬：鋒芒已滿溢至凡軀難載之境，隨時引來滅頂迴響。");
-      } else if ((Number(r.stats.power) || 0) >= 85) {
+      } else if ((Number(r.stats.power) || 0) >= 85 || (hasRoyal && (Number(r.stats.power) || 0) >= 78)) {
         parts.push("樹大招風：你的名聲與鋒芒已引起暗處注意。");
       }
       if ((Number(r.stats.karma) || 0) >= 60) {
@@ -257,14 +270,95 @@ function hideInfoPopover() {
   state.activeInfoPinned = false;
 }
 
-function showInfoPopover(anchorEl, title, body) {
+function buildRelicPopoverPayload(tag, run) {
+  const relic = FATE_RELICS_BY_TAG[tag];
+  if (!relic) {
+    const info = TAG_META[tag];
+    return {
+      title: tag,
+      body: (info && info.desc) || "你喺呢一世留低嘅命運狀態，可能暗中影響後續對話與抉擇。"
+    };
+  }
+  const title = tag === "#惡魔契約"
+    ? "命運遺物 · 猩紅血契（#惡魔契約）"
+    : `命運遺物 · ${relic.name}`;
+  let statusText = "狀態：被動規則生效中";
+  if (tag === "#星辰火種") {
+    statusText = run?.flags?.starSparkSpent
+      ? "狀態：已熄滅（本世已擋下一劫）"
+      : "狀態：微光燃燒中（尚可擋劫 1 次）";
+  } else if (tag === "#預知之眼") {
+    const fb = getFateBurnStatus(run);
+    statusText = fb.eyeFreeInsightAvailable
+      ? "本幕首次「窺視天機」：免耗意識"
+      : "本幕免費窺視天機：已動用";
+  } else if (tag === "#自由意志") {
+    statusText = `本世逆命燃燒上限：${getMaxFateBurns(run)} 次`;
+  }
+  return {
+    title,
+    body: "",
+    epithet: relic.epithet,
+    boon: relic.boon,
+    bane: relic.bane,
+    statusText
+  };
+}
+
+function buildSynergyPopoverPayload(synId, run) {
+  const syn = RELIC_SYNERGIES_BY_ID[synId];
+  if (!syn) return null;
+  const isAct3 = Boolean(run?.isImmortal || (Number(run?.step) || 1) >= 13);
+  const usedChoices = Array.isArray(run?.flags?.synergyChoicesUsed) ? run.flags.synergyChoicesUsed : [];
+  const usedShields = Array.isArray(run?.flags?.synergyShieldsUsed) ? run.flags.synergyShieldsUsed : [];
+  const choiceUsed = usedChoices.includes(synId);
+  const shieldUsed = usedShields.includes(synId);
+  let statusText = "狀態：第三幕共鳴待機中";
+  if (isAct3) {
+    statusText = `第三幕抉擇：${choiceUsed ? "已動用" : "可觸發"} · 保命籌碼：${shieldUsed ? "已消耗" : "待機中"}`;
+  }
+  return {
+    title: `隱藏共鳴 · ${syn.name}`,
+    body: syn.effectDesc,
+    epithet: syn.epithet,
+    boon: `共鳴印記：${syn.tags.join(" ＋ ")}`,
+    bane: "",
+    statusText
+  };
+}
+
+function showInfoPopover(anchorEl, titleOrPayload, bodyArg = "") {
   const pop = $("info-popover");
   const tEl = $("info-popover-title");
   const bEl = $("info-popover-body");
-  if (!pop || !anchorEl || !title) return;
+  const dEl = $("info-popover-details");
+  if (!pop || !anchorEl || !titleOrPayload) return;
+
+  const isObj = typeof titleOrPayload === "object";
+  const title = isObj ? titleOrPayload.title : String(titleOrPayload);
+  const body = isObj ? (titleOrPayload.body || "") : String(bodyArg || "");
+  if (!title) return;
 
   tEl.textContent = title;
-  bEl.textContent = body || "";
+  bEl.textContent = body;
+  bEl.classList.toggle("hidden", !body);
+
+  if (dEl) {
+    const hasDetails = isObj && Boolean(titleOrPayload.epithet || titleOrPayload.boon || titleOrPayload.bane || titleOrPayload.statusText);
+    if (hasDetails) {
+      const parts = [];
+      if (titleOrPayload.epithet) parts.push(`<div class="pop-epithet">「${escapeHtml(titleOrPayload.epithet)}」</div>`);
+      if (titleOrPayload.boon) parts.push(`<div class="pop-rule-row is-boon">＋ ${escapeHtml(titleOrPayload.boon)}</div>`);
+      if (titleOrPayload.bane) parts.push(`<div class="pop-rule-row is-bane">－ ${escapeHtml(titleOrPayload.bane)}</div>`);
+      if (titleOrPayload.statusText) parts.push(`<div class="pop-status-pill">${escapeHtml(titleOrPayload.statusText)}</div>`);
+      dEl.innerHTML = parts.join("");
+      dEl.classList.remove("hidden");
+    } else {
+      dEl.innerHTML = "";
+      dEl.classList.add("hidden");
+    }
+  }
+
   pop.classList.remove("hidden");
   state.activeInfoAnchor = anchorEl;
 
@@ -293,7 +387,7 @@ function bindInfoTrigger(el, getPayload) {
     if (!canHoverFine() || state.activeInfoPinned) return;
     const p = getPayload();
     if (p) {
-      showInfoPopover(el, p.title, p.body);
+      showInfoPopover(el, p);
       state.activeInfoPinned = false;
     }
   });
@@ -310,7 +404,7 @@ function bindInfoTrigger(el, getPayload) {
     if (isSamePinned) {
       hideInfoPopover();
     } else {
-      showInfoPopover(el, p.title, p.body);
+      showInfoPopover(el, p);
       state.activeInfoPinned = true;
     }
   });
@@ -320,13 +414,109 @@ function bindInfoTrigger(el, getPayload) {
       e.stopPropagation();
       const p = getPayload();
       if (p) {
-        showInfoPopover(el, p.title, p.body);
+        showInfoPopover(el, p);
         state.activeInfoPinned = true;
       }
     } else if (e.key === "Escape") {
       hideInfoPopover();
     }
   });
+}
+
+function clearRelicFeedback() {
+  if (state.relicFeedbackTimer) {
+    clearTimeout(state.relicFeedbackTimer);
+    state.relicFeedbackTimer = null;
+  }
+  const bar = $("relic-feedback-bar");
+  if (bar) {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+  }
+}
+
+function triggerRelicFeedback(events, { playSound = true } = {}) {
+  if (!Array.isArray(events) || events.length === 0) return;
+  const shown = events.slice(0, 2);
+  if (playSound) {
+    audio.playRelicPulse(shown[0].tone || "astral");
+  }
+  const tagsBar = $("active-tags-bar");
+  if (tagsBar) {
+    events.forEach((ev) => {
+      let target = null;
+      if (ev.synergyId) {
+        target = tagsBar.querySelector(`.synergy-chip[data-synergy-id="${CSS.escape(ev.synergyId)}"]`);
+      } else if (ev.tag) {
+        target = tagsBar.querySelector(`.relic-chip[data-relic-tag="${CSS.escape(ev.tag)}"]`);
+      }
+      if (target) {
+        target.classList.remove("is-relic-pulse");
+        void target.offsetWidth;
+        target.classList.add("is-relic-pulse");
+        setTimeout(() => target.classList.remove("is-relic-pulse"), 1400);
+      }
+    });
+  }
+  const bar = $("relic-feedback-bar");
+  if (!bar) return;
+  bar.innerHTML = shown
+    .map((ev) => {
+      const icoName = ev.synergyId
+        ? (RELIC_SYNERGIES_BY_ID[ev.synergyId]?.icon || "star")
+        : (FATE_RELICS_BY_TAG[ev.tag]?.icon || "spark");
+      return `<div class="relic-feedback-row tone-${escapeHtml(ev.tone || "gold")}">${svgIcon(icoName, 12, "icon-gold")}<span>${escapeHtml(ev.text)}</span></div>`;
+    })
+    .join("");
+  bar.classList.remove("hidden");
+  if (state.relicFeedbackTimer) clearTimeout(state.relicFeedbackTimer);
+  state.relicFeedbackTimer = setTimeout(() => {
+    bar.classList.add("hidden");
+    bar.innerHTML = "";
+    state.relicFeedbackTimer = null;
+  }, 4200);
+}
+
+function clearSynergyBanners() {
+  if (state.synergyBannerTimer) {
+    clearTimeout(state.synergyBannerTimer);
+    state.synergyBannerTimer = null;
+  }
+  state.synergyQueue = [];
+  state.synergyShowing = false;
+  const ov = $("synergy-awaken-overlay");
+  if (ov) ov.classList.add("hidden");
+}
+
+function processNextSynergyBanner() {
+  if (state.synergyShowing || state.synergyQueue.length === 0) return;
+  const syn = state.synergyQueue.shift();
+  const ov = $("synergy-awaken-overlay");
+  if (!ov || !syn) return;
+  state.synergyShowing = true;
+  ov.setAttribute("data-tone", syn.tone || "gold");
+  const ico = $("synergy-awaken-icon");
+  const nameEl = $("synergy-awaken-name");
+  const subEl = $("synergy-awaken-sub");
+  if (ico) ico.innerHTML = svgIcon(syn.icon || "star", 18, "icon-gold");
+  if (nameEl) nameEl.textContent = syn.name;
+  if (subEl) subEl.textContent = `${syn.tags.join(" ＋ ")} ・ ${syn.epithet || "第三幕將喚醒專屬抉擇與籌碼"}`;
+  ov.classList.add("hidden");
+  void ov.offsetWidth;
+  ov.classList.remove("hidden");
+  audio.playSynergyAwaken(syn.tone || "gold");
+  state.synergyBannerTimer = setTimeout(() => {
+    ov.classList.add("hidden");
+    state.synergyShowing = false;
+    state.synergyBannerTimer = null;
+    processNextSynergyBanner();
+  }, 2400);
+}
+
+function enqueueSynergyAwakenBanner(syn) {
+  if (!syn || !syn.id) return;
+  state.synergyQueue.push(syn);
+  processNextSynergyBanner();
 }
 
 function hydrateStaticIcons() {
@@ -1294,6 +1484,11 @@ function openFateBurnModal() {
     const ageStr = state.run.isImmortal ? `${status.age} 歲 / 永生` : `${status.age} / ${status.maxAge}`;
     metaEl.textContent = `剩餘 ${status.chargesLeft} 次 · 意識 ${status.mind} · 壽元 ${ageStr}`;
   }
+  const introEl = $("fate-burn-modal-intro");
+  if (introEl) {
+    const bonusNote = status.maxCharges > 2 ? "（自由意志加持）" : "";
+    introEl.textContent = `強行干涉命運軌跡必須付出沉重代價（每世限用 ${status.maxCharges} 次${bonusNote}）。請揀選要燃燒嘅手段：`;
+  }
   const tearBtn = $("btn-burn-tear");
   const tearHint = $("burn-tear-hint");
   if (tearBtn) tearBtn.disabled = !status.canTearCard;
@@ -1302,8 +1497,18 @@ function openFateBurnModal() {
     tearHint.textContent = status.canTearCard ? "" : status.tearBlockReason;
   }
   const insightBtn = $("btn-burn-insight");
+  const insightCost = $("burn-insight-cost");
   const insightHint = $("burn-insight-hint");
   if (insightBtn) insightBtn.disabled = !status.canPeekCard;
+  if (insightCost) {
+    if (status.eyeFreeInsightAvailable) {
+      insightCost.textContent = "代價：意識 0（預知之眼・本幕首次免費）";
+      insightCost.classList.add("is-free-cost");
+    } else {
+      insightCost.textContent = "代價：意識 -10";
+      insightCost.classList.remove("is-free-cost");
+    }
+  }
   if (insightHint) {
     insightHint.classList.toggle("hidden", status.canPeekCard);
     insightHint.textContent = status.canPeekCard ? "" : status.peekBlockReason;
@@ -1315,6 +1520,9 @@ function openFateBurnModal() {
 function showView(viewName) {
   hideInfoPopover();
   clearChoicePreviewDots();
+  if (viewName !== "play") {
+    clearRelicFeedback();
+  }
   document.body.setAttribute("data-mode", viewName);
   ["view-home", "view-play", "view-ending"].forEach((id) => {
     const el = $(id);
@@ -1325,6 +1533,7 @@ function showView(viewName) {
     if (edge) edge.setAttribute("data-danger", "none");
   }
   if (viewName === "home") {
+    clearSynergyBanners();
     renderEntityStage(null);
     document.body.setAttribute("data-theme", "mortal");
     particles.setTheme("mortal");
@@ -1418,6 +1627,9 @@ async function launchJourney() {
     state.lastAddedImprints = [];
     state.lastUnlockedTitles = [];
     state.lastUnlockedDestinies = [];
+    state.lastActivatedSynergies = [];
+    clearRelicFeedback();
+    clearSynergyBanners();
     state.nodeDepth = 1;
     state.run = startNewRun(activeDestinyId, state.meta, CARDS_ALL, CARDS_BY_ID);
     persistAll(false);
@@ -1483,8 +1695,9 @@ function renderHudAndLog() {
   const tensionBadge = $("hud-tension-badge");
   if (tensionBadge) {
     const flags = [];
+    const hasRoyal = Array.isArray(r.tags) && r.tags.includes("#王權血脈");
     if ((Number(r.stats.power) || 0) >= 100) flags.push("神忌反噬");
-    else if ((Number(r.stats.power) || 0) >= 85) flags.push("樹大招風");
+    else if ((Number(r.stats.power) || 0) >= 85 || (hasRoyal && (Number(r.stats.power) || 0) >= 78)) flags.push("樹大招風");
     if ((Number(r.stats.karma) || 0) >= 60) flags.push("暗影窺伺");
     else if ((Number(r.stats.karma) || 0) <= -55) flags.push("聖光通緝");
     if (flags.length > 0) {
@@ -1554,7 +1767,35 @@ function renderHudAndLog() {
 
   const tagsBar = $("active-tags-bar");
   tagsBar.innerHTML = "";
+  // 1) 已覺醒的隱藏雙遺物共鳴
+  getActiveSynergies(r).forEach((syn) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `synergy-chip tone-${syn.tone} inline-svg-wrap`;
+    chip.setAttribute("data-synergy-id", syn.id);
+    chip.innerHTML = `${svgIcon(syn.icon || "star", 11, "icon-gold")}<span>共鳴·${escapeHtml(syn.name)}</span>`;
+    bindInfoTrigger(chip, () => buildSynergyPopoverPayload(syn.id, state.run));
+    tagsBar.appendChild(chip);
+  });
+  // 2) 核心雙刃劍命運遺物（含 #星辰火種 熄滅狀態）
+  const regularTags = [];
   r.tags.forEach((tag) => {
+    const relic = FATE_RELICS_BY_TAG[tag];
+    if (!relic) {
+      regularTags.push(tag);
+      return;
+    }
+    const isSpent = tag === "#星辰火種" && Boolean(r.flags && r.flags.starSparkSpent);
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `relic-chip tone-${relic.tone} ${isSpent ? "is-spent" : ""} inline-svg-wrap`;
+    chip.setAttribute("data-relic-tag", tag);
+    chip.innerHTML = `${svgIcon(relic.icon || "spark", 11, isSpent ? "" : "icon-gold")}<span>${escapeHtml(relic.shortName || relic.name)}${isSpent ? "（熄）" : ""}</span>`;
+    bindInfoTrigger(chip, () => buildRelicPopoverPayload(tag, state.run));
+    tagsBar.appendChild(chip);
+  });
+  // 3) 其他一般標籤
+  regularTags.forEach((tag) => {
     const chip = document.createElement("button");
     chip.type = "button";
     const info = TAG_META[tag];
@@ -1566,6 +1807,7 @@ function renderHudAndLog() {
     }));
     tagsBar.appendChild(chip);
   });
+  // 4) 跨世印記
   state.meta.imprints.forEach((impId) => {
     const imp = IMPRINTS_BY_ID[impId];
     if (!imp) return;
@@ -1655,6 +1897,17 @@ function renderPlay({ playEntitySound = false } = {}) {
       reuBanner.innerHTML = `${svgIcon("reunion", 14, "icon-gold")}<span>同世重逢：${escapeHtml(reu.npcName)}（第 ${reu.count} 次相見 · ${escapeHtml(reu.stanceLabel)}）</span>`;
     } else {
       reuBanner.classList.add("hidden");
+    }
+  }
+
+  const insightBanner = $("card-relic-insight");
+  if (insightBanner) {
+    if (cardView.relicInsight) {
+      insightBanner.classList.remove("hidden");
+      insightBanner.innerHTML = `${svgIcon("book", 13, "icon-gold")}<span>${escapeHtml(cardView.relicInsight)}</span>`;
+    } else {
+      insightBanner.classList.add("hidden");
+      insightBanner.innerHTML = "";
     }
   }
 
@@ -1991,6 +2244,15 @@ function applyChoiceResolution(res) {
     });
     renderHome();
   }
+  const hasNewSynergy = Array.isArray(res.newlyActivatedSynergies) && res.newlyActivatedSynergies.length > 0;
+  if (hasNewSynergy) {
+    res.newlyActivatedSynergies.forEach((syn) => {
+      if (!state.lastActivatedSynergies.some((x) => x.id === syn.id)) {
+        state.lastActivatedSynergies.push(syn);
+      }
+      enqueueSynergyAwakenBanner(syn);
+    });
+  }
   if (Array.isArray(res.unlockedTitles) && res.unlockedTitles.length > 0) {
     res.unlockedTitles.forEach((t) => {
       if (!state.lastUnlockedTitles.some((x) => x.id === t.id)) state.lastUnlockedTitles.push(t);
@@ -1999,8 +2261,11 @@ function applyChoiceResolution(res) {
   }
 
   // 兩段式結局：即使已觸發終局，亦先停留於結果卡展示最後一幕敘事與警訊，待玩家撳「見證最終結局 →」
-  persistAll(false, { immediate: unlockedDestinyNow || Boolean(res.awaitingEnding || res.endingId) });
+  persistAll(false, { immediate: unlockedDestinyNow || hasNewSynergy || Boolean(res.awaitingEnding || res.endingId) });
   renderPlay();
+  if (Array.isArray(res.relicEvents) && res.relicEvents.length > 0) {
+    triggerRelicFeedback(res.relicEvents, { playSound: !unlockedDestinyNow && !hasNewSynergy && !res.trumpTriggered });
+  }
 }
 
 function handleChoice(choiceId) {
@@ -2017,6 +2282,7 @@ function handleChoice(choiceId) {
 function handleNextStep() {
   if (state.traveling || state.burningFate) return;
   audio.unlock();
+  clearRelicFeedback();
 
   // 若正等待玩家確認最終結局，於此正式結算寫入雲端並切換結局頁
   if (state.run.pendingEnding || (state.run.pendingOutcome && state.run.pendingOutcome.endingId)) {
@@ -2149,16 +2415,32 @@ function renderEnding(endingId, analysisArg = null) {
   const fTagsEl = $("ending-final-tags");
   if (fTagsEl) {
     fTagsEl.innerHTML = "";
-    (snap.tags || []).forEach((tag) => {
-      const info = TAG_META[tag];
+    getActiveSynergies(r).forEach((syn) => {
       const chip = document.createElement("button");
       chip.type = "button";
-      chip.className = `tag-chip tone-${info ? info.tone : "neutral"}`;
-      chip.textContent = tag;
-      bindInfoTrigger(chip, () => ({
-        title: tag,
-        body: (info && info.desc) || "終局時身上仍帶著的命運標籤。"
-      }));
+      chip.className = `synergy-chip tone-${syn.tone} inline-svg-wrap`;
+      chip.innerHTML = `${svgIcon(syn.icon || "star", 11, "icon-gold")}<span>共鳴·${escapeHtml(syn.name)}</span>`;
+      bindInfoTrigger(chip, () => buildSynergyPopoverPayload(syn.id, r));
+      fTagsEl.appendChild(chip);
+    });
+    (snap.tags || []).forEach((tag) => {
+      const relic = FATE_RELICS_BY_TAG[tag];
+      const chip = document.createElement("button");
+      chip.type = "button";
+      if (relic) {
+        const isSpent = tag === "#星辰火種" && Boolean(r.flags && r.flags.starSparkSpent);
+        chip.className = `relic-chip tone-${relic.tone} ${isSpent ? "is-spent" : ""} inline-svg-wrap`;
+        chip.innerHTML = `${svgIcon(relic.icon || "spark", 11, isSpent ? "" : "icon-gold")}<span>${escapeHtml(relic.shortName || relic.name)}${isSpent ? "（熄）" : ""}</span>`;
+        bindInfoTrigger(chip, () => buildRelicPopoverPayload(tag, r));
+      } else {
+        const info = TAG_META[tag];
+        chip.className = `tag-chip tone-${info ? info.tone : "neutral"}`;
+        chip.textContent = tag;
+        bindInfoTrigger(chip, () => ({
+          title: tag,
+          body: (info && info.desc) || "終局時身上仍帶著的命運標籤。"
+        }));
+      }
       fTagsEl.appendChild(chip);
     });
   }
@@ -2191,11 +2473,18 @@ function renderEnding(endingId, analysisArg = null) {
     }
   }
 
-  // 獨立徽章卡片：本世解鎖（前世宿命／永久稱號／跨世印記）連具體獲得原因
+  // 獨立徽章卡片：本世解鎖（前世宿命／遺物共鳴／永久稱號／跨世印記）連具體獲得原因
   const unlockReasons = (m && m.unlockReasons && typeof m.unlockReasons === "object") ? m.unlockReasons : {};
   const titleReasons = unlockReasons.titles && typeof unlockReasons.titles === "object" ? unlockReasons.titles : {};
   const destinyReasons = unlockReasons.destinies && typeof unlockReasons.destinies === "object" ? unlockReasons.destinies : {};
   const unlockPills = [];
+  getActiveSynergies(r).forEach((syn) => {
+    unlockPills.push(`
+      <div class="unlock-pill-card is-synergy">
+        <div class="unlock-pill-head">${svgIcon(syn.icon || "star", 13, "icon-gold")}<span>遺物共鳴：${escapeHtml(syn.name)}</span></div>
+        <div class="unlock-reason">共鳴印記：${escapeHtml(syn.tags.join(" ＋ "))}</div>
+      </div>`);
+  });
   state.lastUnlockedDestinies.forEach((d) => {
     const reason = d.reason || destinyReasons[d.id] || d.unlockHint || "達成對應命運考驗";
     unlockPills.push(`
@@ -2630,7 +2919,31 @@ function renderArchiveModal() {
     });
   }
 
-  // 分頁二：12 跨世印記
+  // 分頁二：已發掘隱藏遺物共鳴（未發掘絕不劇透配方）與 12 跨世印記
+  const synBox = $("archive-synergies-box");
+  if (synBox) {
+    const discoveredIds = Array.isArray(m.discoveredSynergies) ? m.discoveredSynergies : [];
+    const discoveredList = discoveredIds.map((id) => RELIC_SYNERGIES_BY_ID[id]).filter(Boolean);
+    if (discoveredList.length === 0) {
+      synBox.classList.add("hidden");
+      synBox.innerHTML = "";
+    } else {
+      synBox.classList.remove("hidden");
+      synBox.innerHTML = `
+        <div class="archive-synergies-head inline-svg-wrap">${svgIcon("star", 13, "icon-gold")}<span>已發掘隱藏遺物共鳴 ${discoveredList.length} / ${RELIC_SYNERGIES.length}</span></div>
+        <div class="archive-synergies-list">
+          ${discoveredList
+            .map(
+              (syn) => `
+                <div class="archive-syn-card">
+                  <div class="archive-syn-name inline-svg-wrap">${svgIcon(syn.icon || "star", 12, "icon-gold")}<span>${escapeHtml(syn.name)}</span></div>
+                  <div class="archive-syn-desc">${escapeHtml(syn.tags.join(" ＋ "))} · ${escapeHtml(syn.epithet)}</div>
+                </div>`
+            )
+            .join("")}
+        </div>`;
+    }
+  }
   $("imprints-grid").innerHTML = IMPRINTS.map((imp) => {
     const active = m.imprints.includes(imp.id);
     return `
@@ -2870,6 +3183,8 @@ function bindEvents() {
     state.traveling = false;
     state.burningFate = false;
     hideInfoPopover();
+    clearRelicFeedback();
+    clearSynergyBanners();
     document.body.classList.remove("is-traveling", "is-ambush-hit");
     const ambOv = $("ambush-fx-overlay");
     if (ambOv) ambOv.classList.add("hidden");
@@ -2913,6 +3228,7 @@ function bindEvents() {
     state.meta = normalizeMeta(res.meta);
     state.meta.cloudLastSyncedAt = res.updatedAt || Date.now();
     state.run = normalizeRun(res.run);
+    evaluateRelicSynergies(state.run, state.meta);
     reconcileDestinies({ notify: false, sync: false });
     saveLocal(state.saveCode, state.run, state.meta);
     $("input-load-code").value = "";
@@ -2955,6 +3271,8 @@ function bindEvents() {
     state.traveling = false;
     state.burningFate = false;
     hideInfoPopover();
+    clearRelicFeedback();
+    clearSynergyBanners();
     renderEntityStage(null);
     document.body.classList.remove("is-traveling", "is-ambush-hit");
     const ambOv = $("ambush-fx-overlay");
@@ -3103,7 +3421,14 @@ function bindEvents() {
       audio.playFateInsight();
       persistAll(false);
       renderPlay();
-      showToast(`天機已開（意識 ${res.mindDelta} · 剩餘 ${res.chargesLeft} 次）：懸停選項可窺見升跌方向`);
+      if (Array.isArray(res.relicEvents) && res.relicEvents.length > 0) {
+        triggerRelicFeedback(res.relicEvents, { playSound: false });
+      }
+      if (res.eyeFreeUsed) {
+        showToast(`預知之眼亮起：本幕首次窺視天機免耗意識！（剩餘 ${res.chargesLeft} 次）`);
+      } else {
+        showToast(`天機已開（意識 ${res.mindDelta} · 剩餘 ${res.chargesLeft} 次）：懸停選項可窺見升跌方向`);
+      }
     });
   }
 }
@@ -3118,6 +3443,9 @@ function boot() {
   state.saveCode = local.saveCode || generateSaveCode();
   state.meta = normalizeMeta(local.meta);
   state.run = normalizeRun(local.run);
+  if (state.run && state.run.active) {
+    evaluateRelicSynergies(state.run, state.meta);
+  }
   const retro = reconcileDestinies({ notify: false, sync: false });
   saveLocal(state.saveCode, state.run, state.meta);
 

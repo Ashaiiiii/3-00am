@@ -4,7 +4,7 @@
 
 export const GAME_ID = "consciousness-odyssey";
 export const GAME_VERSION = "1.0";
-export const ASSET_VERSION = "20261229c";
+export const ASSET_VERSION = "20261229d";
 
 export const DESTINY_TAG_IDS = [
   "#王權血脈",
@@ -556,3 +556,228 @@ export const REINCARNATION_TRUTH_CLUES = [
   "「你身上每一道跨世印記，都唔係恩賜，而係你留俾下一世嘅求救暗號。」",
   "「當一個意識同時記得自己點死、又敢親手燒毀命運牌嗰一刻，觀察者先至會真正望向你。」"
 ];
+
+// ---------- 雙刃劍命運遺物（核心印記升級為規則改寫系統） ----------
+export const FATE_RELICS = [
+  {
+    tag: "#星辰火種",
+    name: "星辰火種",
+    shortName: "星辰火種",
+    icon: "spark",
+    tone: "astral",
+    category: "destiny",
+    epithet: "遺落於凡軀內的異界微光，脆弱卻熾烈。",
+    boon: "每世限一次：抵擋心智歸零或滿溢崩解，將意識拉回安全邊緣後熄滅。",
+    bane: "未熄滅時星光易惹暗處矚目（殺機增幅略升）；擋劫碎裂時將反噬鋒芒與光陰。"
+  },
+  {
+    tag: "#預知之眼",
+    name: "預知之眼",
+    shortName: "預知之眼",
+    icon: "eye",
+    tone: "astral",
+    category: "destiny",
+    epithet: "裂開時間微縫的第三重瞳，看得越清，代價越沉。",
+    boon: "每幕首次點擊「窺視天機」免消耗意識；翻牌試煉時可偷窺一張底牌。",
+    bane: "面對禁忌與異象事件時，精神衝擊與意識扣減顯著加重。"
+  },
+  {
+    tag: "#王權血脈",
+    name: "王權血脈",
+    shortName: "王權血脈",
+    icon: "crown",
+    tone: "gold",
+    category: "destiny",
+    epithet: "流淌於血脈裡的舊朝餘燼，能號令眾人，亦招來利刃。",
+    boon: "所有業力變動幅度放大 1.3 倍；在王城與權貴交涉時更具話語權。",
+    bane: "鋒芒更難掩藏，權能稍高便會提前引動暗處忌憚與額外殺機。"
+  },
+  {
+    tag: "#惡魔契約",
+    name: "猩紅血契",
+    shortName: "血契",
+    icon: "drop",
+    tone: "danger",
+    category: "pact",
+    epithet: "以紅墨寫於靈魂背面的借據，力量唾手可得，血債如影隨形。",
+    boon: "所有正面權能增益放大 1.3 倍，助你更快撬動凡人難敵之勢。",
+    bane: "今世殺機極難自然下降，一切平息敵意的手段效果大幅受抑。"
+  },
+  {
+    tag: "#自由意志",
+    name: "自由意志",
+    shortName: "自由意志",
+    icon: "feather",
+    tone: "astral",
+    category: "destiny",
+    epithet: "撕毀既定詩章的叛逆信念，無人能替你執筆，亦無人替你擋刀。",
+    boon: "今世「逆命燃燒」上限額外 +1 次；降低被強行鎖入單一勢力圍剿路線的機率。",
+    bane: "孤身行走難得權貴與教會庇護，陣營善意與緩和敵意的效果減弱。"
+  },
+  {
+    tag: "#秘術感知",
+    name: "秘術感知",
+    shortName: "秘術感知",
+    icon: "book",
+    tone: "arcane",
+    category: "destiny",
+    epithet: "偷看禁頁一角後留下的感官裂縫，能聽懂符文低語，卻時刻被其反噬。",
+    boon: "於秘術與異界事件中解鎖深層異界視界並提升檢定勝算。",
+    bane: "每踏出一段路程，理智或光陰皆會承受輕微的禁忌侵蝕。"
+  },
+  {
+    tag: "#白塔公敵",
+    name: "白塔公敵",
+    shortName: "白塔公敵",
+    icon: "tower",
+    tone: "danger",
+    category: "curse",
+    epithet: "刻於審判庭黑名單首頁的異端烙印，絕境中反而激出亡命鋒芒。",
+    boon: "面對高壓圍剿與武力檢定時戰意昂揚，勝算與權能斬獲略增。",
+    bane: "世俗正業力難以積累，且更易在半路遭遇審判勢力攔截。"
+  },
+  {
+    tag: "#法老印記",
+    name: "法老印記",
+    shortName: "法老印記",
+    icon: "hourglass",
+    tone: "danger",
+    category: "curse",
+    epithet: "吞下古墓紅心後烙於胸口的沙金咒紋，黃金與腐朽同行。",
+    boon: "險境與交鋒中的權能攫取顯著提升，助你以暴制暴破局。",
+    bane: "古咒持續抽乾凡軀光陰，每段路程皆會加速老化並牽動殺機。"
+  }
+];
+
+export const FATE_RELICS_BY_TAG = Object.fromEntries(FATE_RELICS.map((r) => [r.tag, r]));
+
+// ---------- 隱藏雙遺物共鳴（平時不預先劇透配方） ----------
+export const RELIC_SYNERGIES = [
+  {
+    id: "dawn_lone_star",
+    name: "破曉孤星",
+    tags: ["#星辰火種", "#自由意志"],
+    tone: "gold",
+    icon: "star",
+    epithet: "拒絕一切枷鎖的微光，縱使獨行於長夜亦不熄滅。",
+    effectDesc: "雙遺物共鳴：踏入第三幕將解鎖專屬破局抉擇；於第三幕遭致命殺機圍剿時，可抵禦一次並回穩心神（每世限一次）。",
+    act3Choice: {
+      id: "syn_act3_dawn_lone_star",
+      synergyId: "dawn_lone_star",
+      label: "引燃破曉孤星：以孤身星火硬撕眼前困局（捨棄鋒芒換取絕境生機）",
+      outcome: {
+        text: "胸口星辰火種與自由意志同時共鳴，一道孤絕嘅金白星弧劃破長夜，將逼近嘅困局硬生生撕開缺口——代價係你嘅鋒芒與氣力亦幾乎燃盡。",
+        effects: {
+          threat: -26,
+          consciousness: 14,
+          power: -18,
+          karma: 10,
+          consumeSynergyChoice: "dawn_lone_star"
+        },
+        sound: "immortal"
+      }
+    }
+  },
+  {
+    id: "blood_crown",
+    name: "染血冠冕",
+    tags: ["#惡魔契約", "#王權血脈"],
+    tone: "crimson",
+    icon: "crown",
+    epithet: "以深淵血墨重鑄的殘破王冠，越是萬夫所指，越見鐵腕威勢。",
+    effectDesc: "雙遺物共鳴：踏入第三幕將解鎖專屬鐵腕抉擇；於第三幕權能滿溢引動神忌反噬時，可強行壓制一次（每世限一次）。",
+    act3Choice: {
+      id: "syn_act3_blood_crown",
+      synergyId: "blood_crown",
+      label: "戴上染血冠冕：以血契與王脈強行鎮壓全場（大漲鋒芒卻激怒蒼生）",
+      outcome: {
+        text: "你以舊朝王血催動掌心紅字血契，猩紅與暗金交織成無形冠冕壓向四方——無人敢再直視你，但空氣裡嘅恨意與代價亦隨之沉重。",
+        effects: {
+          power: 22,
+          threat: -14,
+          karma: -22,
+          consciousness: -10,
+          consumeSynergyChoice: "blood_crown"
+        },
+        sound: "demon"
+      }
+    }
+  },
+  {
+    id: "abyss_prophet",
+    name: "深淵先知",
+    tags: ["#預知之眼", "#秘術感知"],
+    tone: "astral",
+    icon: "eye",
+    epithet: "雙目同時望進時間與禁書的裂縫，在崩潰邊緣看穿萬物破綻。",
+    effectDesc: "雙遺物共鳴：踏入第三幕將解鎖專屬洞悉抉擇；於第三幕面臨意識極端異變時，可強行錨定神智一次（每世限一次）。",
+    act3Choice: {
+      id: "syn_act3_abyss_prophet",
+      synergyId: "abyss_prophet",
+      label: "展開深淵先知視界：預讀此局破綻並借力脫身（折損光陰換取破局）",
+      outcome: {
+        text: "預知之眼與秘術感知喺你眉心交匯，無數符文軌跡喺半空定格。你精準踏出唯一生路，卻感到數載光陰喺一瞬之間化作塵埃。",
+        effects: {
+          threat: -18,
+          power: 14,
+          ageDelta: 6,
+          consciousness: -8,
+          consumeSynergyChoice: "abyss_prophet"
+        },
+        sound: "choice"
+      }
+    }
+  },
+  {
+    id: "heretic_pharaoh",
+    name: "禁忌法老",
+    tags: ["#白塔公敵", "#法老印記"],
+    tone: "crimson",
+    icon: "skull",
+    epithet: "為聖光所棄、受黃沙所咒的雙重異端，以古墓餘燼反噬一切審判。",
+    effectDesc: "雙遺物共鳴：踏入第三幕將解鎖專屬反殺抉擇；於第三幕身陷圍剿或力竭絕境時，可喚起古咒沙暴硬抗一次（每世限一次）。",
+    act3Choice: {
+      id: "syn_act3_heretic_pharaoh",
+      synergyId: "heretic_pharaoh",
+      label: "喚起禁忌法老沙暴：以異端惡名與古墓紅心反吞追兵（重創壽元與業力）",
+      outcome: {
+        text: "胸口嘅法老紅心與異端烙印同時熾燒，暗金沙暴自腳下翻湧而出，將追兵與旗幟一併捲碎——只係你嘅凡軀亦隨風沙急速枯朽。",
+        effects: {
+          power: 20,
+          threat: -22,
+          ageDelta: 7,
+          karma: -16,
+          consumeSynergyChoice: "heretic_pharaoh"
+        },
+        sound: "demon"
+      }
+    }
+  },
+  {
+    id: "exiled_heretic",
+    name: "逆教孤王",
+    tags: ["#王權血脈", "#白塔公敵"],
+    tone: "gold",
+    icon: "blade",
+    epithet: "背離聖座的流亡王血，寧以劍鋒重劃秩序，也不俯首稱臣。",
+    effectDesc: "雙遺物共鳴：踏入第三幕將解鎖專屬破序抉擇；於第三幕業力滑向極端時，可憑孤王傲骨穩住一次（每世限一次）。",
+    act3Choice: {
+      id: "syn_act3_exiled_heretic",
+      synergyId: "exiled_heretic",
+      label: "宣告逆教孤王法令：以流亡王脈號令邊境反制聖座（拉升殺機換取大勢）",
+      outcome: {
+        text: "你撕碎異端通緝令，亮出舊王朝王血印記。邊境騎士與流民紛紛響應，局勢瞬間翻盤，但天下追殺亦隨之升級。",
+        effects: {
+          power: 18,
+          karma: 18,
+          threat: 16,
+          consciousness: -6,
+          consumeSynergyChoice: "exiled_heretic"
+        },
+        sound: "choice"
+      }
+    }
+  }
+];
+
+export const RELIC_SYNERGIES_BY_ID = Object.fromEntries(RELIC_SYNERGIES.map((s) => [s.id, s]));

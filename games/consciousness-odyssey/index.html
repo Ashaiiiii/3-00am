@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261229c" />
+  <link rel="stylesheet" href="./style.css?v=20261229d" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229c" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229c" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229d" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229d" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -48,7 +48,7 @@
   <!-- 第 0 幕：迷霧引路互動式教學（首次遊玩自動啟動，老手右上角一鍵跳過） -->
   <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
     <div class="tut-backdrop" aria-hidden="true">
-      <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229c" alt="" decoding="async" />
+      <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229d" alt="" decoding="async" />
       <div class="tut-bg-vignette"></div>
       <div class="awakening-mist"></div>
     </div>
@@ -135,6 +135,18 @@
     </div>
   </div>
 
+  <!-- 隱藏遺物共鳴覺醒儀式提示（低調浮層，不遮擋操作） -->
+  <div id="synergy-awaken-overlay" class="synergy-awaken-overlay hidden" data-tone="gold" aria-live="polite">
+    <div class="synergy-awaken-card">
+      <span id="synergy-awaken-icon" class="synergy-awaken-icon"></span>
+      <div class="synergy-awaken-copy">
+        <div class="synergy-awaken-kicker">隱藏遺物共鳴覺醒</div>
+        <div id="synergy-awaken-name" class="synergy-awaken-name">破曉孤星</div>
+        <div id="synergy-awaken-sub" class="synergy-awaken-sub"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- 半路突襲緊急警戒浮層 -->
   <div id="ambush-fx-overlay" class="ambush-fx-overlay hidden" aria-hidden="true">
     <div class="ambush-vignette"></div>
@@ -173,10 +185,11 @@
   <!-- 浮動訊息通知 -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
-  <!-- 數值／狀態／標籤說明浮窗（支援電腦懸停與手機點擊） -->
+  <!-- 數值／狀態／標籤／遺物說明浮窗（支援電腦懸停與手機點擊） -->
   <div id="info-popover" class="info-popover hidden" role="tooltip" aria-live="polite">
     <div id="info-popover-title" class="info-popover-title"></div>
     <div id="info-popover-body" class="info-popover-body"></div>
+    <div id="info-popover-details" class="info-popover-details hidden"></div>
   </div>
 
   <div class="app-shell">
@@ -369,6 +382,7 @@
           </div>
 
           <div id="active-tags-bar" class="tags-bar"></div>
+          <div id="relic-feedback-bar" class="relic-feedback-bar hidden" role="status" aria-live="polite"></div>
         </div>
 
         <!-- 中央開闊第一人稱視野：真實感生物／角色登場舞台 + 行進過場 -->
@@ -408,6 +422,7 @@
 
             <div id="card-mutation-banner" class="mutation-banner hidden"></div>
             <div id="card-reunion-banner" class="reunion-banner hidden"></div>
+            <div id="card-relic-insight" class="relic-insight-banner hidden"></div>
 
             <h2 id="card-title" class="card-title">墜落星輝的岔路</h2>
 
@@ -684,6 +699,7 @@
           <div id="destinies-grid" class="destinies-grid"></div>
         </div>
         <div id="imprints-pane" class="hidden">
+          <div id="archive-synergies-box" class="archive-synergies-box hidden"></div>
           <div id="imprints-grid" class="imprints-grid"></div>
         </div>
         <div id="history-pane" class="hidden">
@@ -753,7 +769,7 @@
         </button>
       </div>
       <div class="modal-body fate-burn-modal-body">
-        <p class="dim-text" style="margin:0;">強行干涉命運軌跡必須付出沉重代價（每世限用 2 次）。請揀選要燃燒嘅手段：</p>
+        <p id="fate-burn-modal-intro" class="dim-text" style="margin:0;">強行干涉命運軌跡必須付出沉重代價（每世限用 2 次）。請揀選要燃燒嘅手段：</p>
         <div class="fate-burn-options">
           <button type="button" id="btn-burn-tear" class="fate-burn-opt-btn">
             <div class="fate-burn-opt-head inline-svg-wrap"><span data-svg-icon="flame"></span><span>焚牌改命（撕毀此卡）</span></div>
@@ -764,7 +780,7 @@
           <button type="button" id="btn-burn-insight" class="fate-burn-opt-btn is-insight">
             <div class="fate-burn-opt-head inline-svg-wrap"><span data-svg-icon="eye"></span><span>窺視天機（洞悉此局）</span></div>
             <div class="fate-burn-opt-desc">短暫看穿此張卡片各選項嘅升跌方向（僅以微綠／暗紅箭頭提示，唔顯示數字，過卡即復原）。</div>
-            <div class="fate-burn-opt-cost">代價：意識 -10</div>
+            <div id="burn-insight-cost" class="fate-burn-opt-cost">代價：意識 -10</div>
             <div id="burn-insight-hint" class="fate-burn-opt-lock hidden"></div>
           </button>
         </div>
@@ -773,6 +789,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261229c"></script>
+  <script type="module" src="./app.js?v=20261229d"></script>
 </body>
 </html>
