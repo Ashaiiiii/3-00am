@@ -1,6 +1,6 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261229f：
+   v20261229g：
      - 大作化第四階段升級：實體卡牌物理滑動手感（Reigns 級左右拖曳、傾斜阻尼、浮水印標籤、預告圓點連動、回彈與觸覺微震）× 商業級雙軌音檔與實錄 SFX 支援系統（附靜默降級與獨立音量滑桿）× 畫面張力微震／暗角閃爍與減少動態效果開關
      - 大作化第三階段升級：四大核心靈魂角色跨世記憶 × 輪迴真相碎片與「真相星盤」 × 終極隱藏真結局 E21–E22
      - 大作化第二階段升級：雙刃劍命運遺物構築系統 × 5 組隱藏雙遺物共鳴 × 第三幕破局抉擇與生存籌碼
@@ -28,8 +28,8 @@ import {
   SOUL_CHARACTERS,
   TRUTH_FRAGMENTS,
   TRUTH_FRAGMENTS_BY_ID
-} from "./data-meta.js?v=20261229f";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229f";
+} from "./data-meta.js?v=20261229g";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229g";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -43,17 +43,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261229f";
-import { audio } from "./audio.js?v=20261229f";
-import { ParticleField } from "./particles.js?v=20261229f";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229f";
+} from "./cloud.js?v=20261229g";
+import { audio } from "./audio.js?v=20261229g";
+import { ParticleField } from "./particles.js?v=20261229g";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229g";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261229f";
+} from "./icons.js?v=20261229g";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -83,7 +83,7 @@ import {
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261229f";
+} from "./engine.js?v=20261229g";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -2402,7 +2402,7 @@ function renderPlay({ playEntitySound = false } = {}) {
     clearChoicePreviewDots();
     outcomeEl.classList.add("hidden");
     if (fateEl) fateEl.classList.add("hidden");
-    choicesEl.classList.remove("hidden");
+    choicesEl.classList.remove("hidden", "is-committing");
     choicesEl.innerHTML = "";
     const visibleChoices = node.choices || [];
     const insightActive = Boolean(r.fateInsightCardId && r.fateInsightCardId === r.currentCardId);
@@ -2484,9 +2484,11 @@ function renderPlay({ playEntitySound = false } = {}) {
           triggerHaptic(10);
           if (delayMs > 0) {
             state.choiceCommitting = true;
+            choicesEl.classList.add("is-committing");
             btn.classList.add("is-choice-committing");
             setTimeout(() => {
               state.choiceCommitting = false;
+              choicesEl.classList.remove("is-committing");
               btn.classList.remove("is-choice-committing");
               handleChoice(ch.id);
             }, delayMs);
@@ -3190,6 +3192,14 @@ function renderSettingsModal() {
   $("modal-sync-time").textContent = formatSyncTime(state.meta.cloudLastSyncedAt);
   setCloudModalMsg("");
   syncAudioButtons();
+
+  const abandonBtn = $("btn-abandon-run");
+  if (abandonBtn) {
+    const canAbandon = Boolean(state.run && state.run.active && document.body.getAttribute("data-mode") === "play");
+    abandonBtn.classList.toggle("hidden", !canAbandon);
+    const grid = abandonBtn.closest(".btn-grid-2");
+    if (grid) grid.classList.toggle("is-single-col", !canAbandon);
+  }
 }
 
 function renderTitlesModal() {

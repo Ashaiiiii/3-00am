@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261229f" />
+  <link rel="stylesheet" href="./style.css?v=20261229g" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229f" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229f" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229g" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229g" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -52,7 +52,7 @@
   <!-- 第 0 幕：迷霧引路互動式教學（首次遊玩自動啟動，老手右上角一鍵跳過） -->
   <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
     <div class="tut-backdrop" aria-hidden="true">
-      <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229f" alt="" decoding="async" />
+      <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229g" alt="" decoding="async" />
       <div class="tut-bg-vignette"></div>
       <div class="awakening-mist"></div>
     </div>
@@ -453,18 +453,6 @@
 
             <div id="card-body-text" class="card-body-text"></div>
 
-            <!-- 逆命燃燒主動工具列（第 0 幕教學、翻牌與結局不顯示） -->
-            <div id="fate-burn-bar" class="fate-burn-bar hidden">
-              <span id="fate-insight-pill" class="fate-insight-pill hidden">
-                <span data-svg-icon="eye"></span>
-                <span>天機已開・懸停選項窺見升跌方向</span>
-              </span>
-              <button type="button" id="btn-fate-burn" class="btn-fate-burn">
-                <span data-svg-icon="flame"></span>
-                <span id="fate-burn-label">逆命燃燒（剩餘 2 次）</span>
-              </button>
-            </div>
-
             <div id="card-swipe-hint" class="card-swipe-hint hidden" aria-hidden="true">
               <span>← 按住牌面左滑選 I · 右滑選 II →</span>
             </div>
@@ -498,6 +486,18 @@
               <button type="button" id="btn-next-step" class="btn btn-primary btn-block">繼續前行 →</button>
             </div>
           </article>
+
+          <!-- 逆命燃燒主動工具列（獨立於事件卡外，拖曳傾斜／焚牌時不隨牌面裁切） -->
+          <div id="fate-burn-bar" class="fate-burn-bar hidden">
+            <span id="fate-insight-pill" class="fate-insight-pill hidden">
+              <span data-svg-icon="eye"></span>
+              <span>天機已開・懸停選項窺見升跌方向</span>
+            </span>
+            <button type="button" id="btn-fate-burn" class="btn-fate-burn">
+              <span data-svg-icon="flame"></span>
+              <span id="fate-burn-label">逆命燃燒（剩餘 2 次）</span>
+            </button>
+          </div>
 
           <!-- 今世軌跡折疊區 -->
           <details id="journey-log-wrap" class="log-panel glass-panel">
@@ -847,7 +847,7 @@
           </button>
           <button type="button" id="btn-burn-insight" class="fate-burn-opt-btn is-insight">
             <div class="fate-burn-opt-head inline-svg-wrap"><span data-svg-icon="eye"></span><span>窺視天機（洞悉此局）</span></div>
-            <div class="fate-burn-opt-desc">短暫看穿此張卡片各選項嘅升跌方向（僅以微綠／暗紅箭頭提示，唔顯示數字，過卡即復原）。</div>
+            <div class="fate-burn-opt-desc">短暫看穿此張卡片各選項嘅升跌方向（僅以中性暗金箭頭標示方向、不暗示吉凶，亦唔顯示數字，過卡即復原）。</div>
             <div id="burn-insight-cost" class="fate-burn-opt-cost">代價：意識 -10</div>
             <div id="burn-insight-hint" class="fate-burn-opt-lock hidden"></div>
           </button>
@@ -857,6 +857,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261229f"></script>
+  <script type="module" src="./app.js?v=20261229g"></script>
 </body>
 </html>

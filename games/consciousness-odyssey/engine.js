@@ -20,9 +20,9 @@ import {
   SOUL_CHARACTERS_BY_ID,
   TRUTH_FRAGMENTS,
   TRUTH_FRAGMENTS_BY_ID
-} from "./data-meta.js?v=20261229f";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261229f";
-import { CARD_VISUALS } from "./visuals.js?v=20261229f";
+} from "./data-meta.js?v=20261229g";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261229g";
+import { CARD_VISUALS } from "./visuals.js?v=20261229g";
 
 // ---------- 樹大招風 & 極端業力針對卡池 ----------
 const TALL_POPPY_CARDS = new Set(["C024", "C027", "C061", "C063", "C069", "C092", "C094", "C106"]);

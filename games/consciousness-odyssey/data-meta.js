@@ -4,7 +4,7 @@
 
 export const GAME_ID = "consciousness-odyssey";
 export const GAME_VERSION = "1.0";
-export const ASSET_VERSION = "20261229f";
+export const ASSET_VERSION = "20261229g";
 
 export const DESTINY_TAG_IDS = [
   "#王權血脈",
@@ -556,7 +556,7 @@ export const ENDINGS = [
     isGrandTrueEnd: true,
     icon: "flame",
     epilogue: "你將所有殘留嘅記憶與不甘一併擲入織機核心。銀線寸寸崩斷，白塔與深淵嘅虛影喺烈焰裡無聲瓦解。你再冇讀檔、亦冇轉生，只係踏出碎裂嘅霧門，第一次呼吸到冇劇本嘅風——真實得會痛，卻真正屬於你。",
-    hint: "當足夠碎片在星盤上呼應，第三幕盡頭將浮現一道問句。"
+    hint: "當星盤碎片全數回響，若你敢在第三幕盡頭擲火焚斷銀線，霧門之外或有真正屬於你的風。"
   },
   {
     id: "E22",
@@ -568,7 +568,7 @@ export const ENDINGS = [
     isGrandTrueEnd: true,
     icon: "galaxy",
     epilogue: "你接過逐漸冷卻嘅織梭，將自己嘅意識熔鑄成橫亙萬世嘅星軌。從此白塔聖女、惡魔、將軍同審判庭長皆按你嘅新律呼吸，無數迷霧中醒來嘅凡人會聽見你嘅低語——只係再無人記得，你曾經都只係一粒行喺石路上嘅微塵。",
-    hint: "當足夠碎片在星盤上呼應，第三幕盡頭將浮現一道問句。"
+    hint: "當星盤碎片全數回響，若你在第三幕盡頭伸手接過冰冷織梭，萬世命途將隨你的低語流轉。"
   }
 ];
 

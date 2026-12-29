@@ -89,7 +89,7 @@ body {
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.55;
-  overflow-x: hidden;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
   user-select: none;
   -webkit-user-select: none;
@@ -715,7 +715,7 @@ body[data-theme="demon"] .era-pill {
   50% { transform: scale(1.18); opacity: 0.82; }
 }
 
-/* 窺視天機發動時：僅顯示克制微綠／暗紅升跌箭頭，絕不洩露具體數字 */
+/* 窺視天機發動時：統一以中性暗金色箭頭標示升跌方向（不暗示吉凶），絕不洩露具體數字 */
 .stat-preview-dot.is-dir-up,
 .stat-preview-dot.is-dir-down,
 .stat-preview-dot.is-dir-mixed {
@@ -739,19 +739,11 @@ body[data-theme="demon"] .era-pill {
   font-size: 11px;
 }
 
-.stat-preview-dot.is-dir-up {
-  color: #5fa886;
-  text-shadow: 0 0 6px rgba(95, 168, 134, 0.45);
-}
-
-.stat-preview-dot.is-dir-down {
-  color: #c96b76;
-  text-shadow: 0 0 6px rgba(201, 107, 118, 0.45);
-}
-
+.stat-preview-dot.is-dir-up,
+.stat-preview-dot.is-dir-down,
 .stat-preview-dot.is-dir-mixed {
-  color: #d4b472;
-  text-shadow: 0 0 6px rgba(212, 180, 114, 0.45);
+  color: #e5c678;
+  text-shadow: 0 0 7px rgba(212, 175, 55, 0.45);
 }
 
 .stat-bar {
@@ -1272,11 +1264,11 @@ body.is-traveling .pov-bottom-dock {
   justify-content: center;
   gap: 5px;
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(246, 224, 170, 0.14);
-  opacity: 0;
-  transform: perspective(700px) rotateY(-14deg) translateY(14px);
-  animation: fateCardDeal 0.44s var(--ease-out) forwards;
+  opacity: 1;
+  transform: none;
+  animation: fateCardDeal 0.44s var(--ease-out) both;
   animation-delay: calc(var(--card-idx, 0) * 90ms);
-  transition: transform 0.2s var(--ease-out), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.2s var(--ease-out), opacity 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .choice-label {
@@ -1729,7 +1721,7 @@ body.is-tutorial-open {
   justify-content: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   background-color: #080814;
-  background-image: url("./images/scenes/misty_star_crossroads.webp?v=20261229f");
+  background-image: url("./images/scenes/misty_star_crossroads.webp?v=20261229g");
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
@@ -2975,6 +2967,7 @@ body.is-ambush-hit .app-shell {
 .save-code-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .save-code-display { font-family: var(--font-mono); font-size: 18px; font-weight: 800; letter-spacing: 0.08em; color: var(--gold); background: rgba(0, 0, 0, 0.35); padding: 6px 12px; border-radius: 10px; }
 .btn-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.btn-grid-2.is-single-col { grid-template-columns: minmax(0, 1fr); }
 .settings-divider { height: 1px; background: rgba(255, 255, 255, 0.08); margin: 12px 0; }
 .cloud-status-msg { font-size: 12.5px; padding: 6px 10px; border-radius: 8px; background: rgba(56, 189, 248, 0.14); color: #bae6fd; }
 .cloud-status-msg.is-err { background: rgba(244, 63, 94, 0.18); color: #fecdd3; }
@@ -4788,12 +4781,19 @@ body[data-true-ending="claim_loom"] .ending-card {
 }
 
 /* ==========================================================================
-   Phase 4 (v20261229f)：實體卡牌物理滑動、畫面張力演出、獨立音量與減少動態效果
+   Phase 4 (v20261229g)：實體卡牌物理滑動、畫面張力演出、獨立音量與減少動態效果
    ========================================================================== */
 
 .pov-play-view,
 .pov-bottom-dock {
-  overflow-x: clip;
+  overflow: visible;
+}
+
+.pov-bottom-dock > .fate-burn-bar {
+  position: relative;
+  z-index: 6;
+  margin-top: 0;
+  padding: 0 2px;
 }
 
 .event-card {
@@ -4973,16 +4973,28 @@ body[data-true-ending="claim_loom"] .ending-card {
   transition: opacity 0.16s ease;
 }
 
+.choices-list.is-committing {
+  pointer-events: none;
+}
+
+.choices-list.is-committing .choice-btn:not(.is-choice-committing) {
+  animation: none;
+  opacity: 0.44;
+  transform: none;
+  transition: opacity 0.14s ease;
+}
+
 .choice-btn.is-choice-committing {
-  animation: choiceCommitPulse 0.14s var(--ease-out) forwards;
+  opacity: 1;
+  animation: choiceCommitPulse 0.15s var(--ease-out) 0ms both;
   border-color: rgba(250, 204, 21, 0.86);
   box-shadow: 0 0 24px rgba(212, 175, 55, 0.34);
 }
 
 @keyframes choiceCommitPulse {
-  0% { transform: perspective(700px) scale(1) rotateX(0deg); }
-  55% { transform: perspective(700px) scale(0.965) rotateX(6deg); }
-  100% { transform: perspective(700px) scale(0.98) rotateX(0deg); }
+  0% { opacity: 1; transform: perspective(700px) scale(1) rotateX(0deg); }
+  55% { opacity: 1; transform: perspective(700px) scale(0.968) rotateX(5deg); }
+  100% { opacity: 1; transform: perspective(700px) scale(0.985) rotateX(0deg); }
 }
 
 /* 滑動時背景氛圍光影偏移 */

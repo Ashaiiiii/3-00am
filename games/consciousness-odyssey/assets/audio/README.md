@@ -22,7 +22,7 @@
 
 ```json
 {
-  "version": "20261229f",
+  "version": "20261229g",
   "basePath": "./assets/audio/",
   "autoProbe": false,
   "slots": {

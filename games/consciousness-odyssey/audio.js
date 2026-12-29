@@ -1,5 +1,5 @@
 /* ==========================================================================
-   《意識之途：無盡命運》 — 商業級暗黑音檔支援與低頻擬音引擎 (v20261229f)
+   《意識之途：無盡命運》 — 商業級暗黑音檔支援與低頻擬音引擎 (v20261229g)
    架構：
      - 雙軌背景音樂匯流排（bgmMistGain / bgmTensionGain → bgmBusGain → masterGain）
      - 獨立音效匯流排（sfxBusGain → masterGain → DynamicsCompressor → destination）
@@ -8,12 +8,12 @@
      - 嚴守零方波、低頻柔和材質感與一鍵靜音持久化
    ========================================================================== */
 
-import { GAME_ID } from "./data-meta.js?v=20261229f";
+import { GAME_ID } from "./data-meta.js?v=20261229g";
 
 const LS_MUTE_KEY = `${GAME_ID}_audioMuted`;
 const LS_BGM_VOL_KEY = `${GAME_ID}_bgmVolume`;
 const LS_SFX_VOL_KEY = `${GAME_ID}_sfxVolume`;
-const AUDIO_MANIFEST_URL = "./assets/audio/manifest.json?v=20261229f";
+const AUDIO_MANIFEST_URL = "./assets/audio/manifest.json?v=20261229g";
 const DEFAULT_BGM_VOL = 0.45;
 const DEFAULT_SFX_VOL = 0.78;
 const MASTER_LEVEL = 0.85;
