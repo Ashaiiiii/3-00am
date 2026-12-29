@@ -1,6 +1,6 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261229a：
+   v20261229b：
      - 《Reigns》式雙向走鋼絲平衡：四維極端歸零／爆滿皆具致命風險、取消免費午餐與拉大抉擇代價
      - 選項懸停／長按圓點預告（中性大小圓點，不劇透升跌與數字）＋ 瀕危暗紅／幽藍呼吸邊緣
      - 稱號與前世宿命提高門檻貴精不貴多，並於結算畫面與稱號牆顯示具體「獲得原因」
@@ -18,8 +18,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261229a";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229a";
+} from "./data-meta.js?v=20261229b";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229b";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -33,17 +33,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261229a";
-import { audio } from "./audio.js?v=20261229a";
-import { ParticleField } from "./particles.js?v=20261229a";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229a";
+} from "./cloud.js?v=20261229b";
+import { audio } from "./audio.js?v=20261229b";
+import { ParticleField } from "./particles.js?v=20261229b";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229b";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261229a";
+} from "./icons.js?v=20261229b";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -65,7 +65,7 @@ import {
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261229a";
+} from "./engine.js?v=20261229b";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -524,18 +524,22 @@ function safeGetLocal(key) {
   }
 }
 
+function getTutorialLocalKey(saveCode = state.saveCode) {
+  const code = String(saveCode || "").trim().toUpperCase();
+  return code ? `${TUTORIAL_LOCAL_KEY}_${code}` : TUTORIAL_LOCAL_KEY;
+}
+
 function isTutorialCompleted() {
-  return (
-    Boolean(state.meta && state.meta.tutorialCompleted) ||
-    ((state.meta && state.meta.totalRuns) || 0) > 0 ||
-    safeGetLocal(TUTORIAL_LOCAL_KEY) === "1"
-  );
+  if (!state.meta) return false;
+  if ((Number(state.meta.totalRuns) || 0) > 0) return true;
+  if (Boolean(state.meta.tutorialCompleted)) return true;
+  return safeGetLocal(getTutorialLocalKey(state.saveCode)) === "1";
 }
 
 function markTutorialCompleted() {
   if (state.meta) state.meta.tutorialCompleted = true;
   try {
-    window.localStorage.setItem(TUTORIAL_LOCAL_KEY, "1");
+    window.localStorage.setItem(getTutorialLocalKey(state.saveCode), "1");
   } catch {
     // ignore storage quota / privacy mode errors
   }
@@ -615,6 +619,20 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
     activeTutorialCleanup(false);
   }
 
+  const shell = overlay.querySelector(".tutorial-shell");
+  const setTutorialScrollLock = (locked) => {
+    document.documentElement.classList.toggle("is-tutorial-open", locked);
+    document.body.classList.toggle("is-tutorial-open", locked);
+  };
+  const resetTutorialScroll = () => {
+    overlay.scrollTop = 0;
+    overlay.scrollLeft = 0;
+    if (shell) {
+      shell.scrollTop = 0;
+      shell.scrollLeft = 0;
+    }
+  };
+
   const stepPill = $("tut-step-pill");
   const statsBox = $("tut-stats-preview");
   const choicesWrap = $("tut-choices");
@@ -647,6 +665,7 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
     if (t1) t1.classList.remove("is-picked");
     if (t2) t2.classList.remove("is-picked");
     if (toStep2Btn) toStep2Btn.classList.add("hidden");
+    resetTutorialScroll();
   };
 
   resetToStep1();
@@ -654,7 +673,9 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
   if (finishBtn) {
     finishBtn.textContent = previewOnly ? "返回遊戲 →" : "踏入今世 →";
   }
+  setTutorialScrollLock(true);
   overlay.classList.remove("hidden", "is-leaving");
+  resetTutorialScroll();
 
   return new Promise((resolve) => {
     let closed = false;
@@ -701,6 +722,7 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
       if (skipBtn) skipBtn.classList.add("hidden");
       if (step1) step1.classList.add("hidden");
       if (step2) step2.classList.remove("hidden");
+      resetTutorialScroll();
     };
     const onReview = () => {
       audio.playChoice();
@@ -726,11 +748,21 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
       if (markDone && !previewOnly) {
         markTutorialCompleted();
       }
+      if (!markDone) {
+        setTutorialScrollLock(false);
+        overlay.classList.add("hidden");
+        overlay.classList.remove("is-leaving");
+        clearBubble();
+        setTutDeltas({});
+        resolve();
+        return;
+      }
       audio.playCardFlip();
       overlay.classList.add("is-leaving");
       setTimeout(() => {
         overlay.classList.add("hidden");
         overlay.classList.remove("is-leaving");
+        setTutorialScrollLock(false);
         clearBubble();
         setTutDeltas({});
         resolve();
@@ -1547,12 +1579,14 @@ function renderPlay({ playEntitySound = false } = {}) {
   if (r.pendingOutcome) {
     clearChoicePreviewDots();
     choicesEl.classList.add("hidden");
+    choicesEl.dataset.choiceCount = "0";
     if (fateEl) fateEl.classList.add("hidden");
     outcomeEl.classList.remove("hidden");
     renderOutcomePanel(r.pendingOutcome);
   } else if (r.pendingFateFlip) {
     clearChoicePreviewDots();
     choicesEl.classList.add("hidden");
+    choicesEl.dataset.choiceCount = "0";
     outcomeEl.classList.add("hidden");
     if (fateEl) fateEl.classList.remove("hidden");
     renderFateFlipPanel();
@@ -1562,7 +1596,9 @@ function renderPlay({ playEntitySound = false } = {}) {
     if (fateEl) fateEl.classList.add("hidden");
     choicesEl.classList.remove("hidden");
     choicesEl.innerHTML = "";
-    (node.choices || []).forEach((ch, idx) => {
+    const visibleChoices = node.choices || [];
+    choicesEl.dataset.choiceCount = String(visibleChoices.length);
+    visibleChoices.forEach((ch, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
       // 所有選項（含條件解鎖／底牌伏筆）維持完全一致外觀，避免選前劇透
@@ -1576,6 +1612,7 @@ function renderPlay({ playEntitySound = false } = {}) {
       btn.appendChild(numSpan);
 
       const labelSpan = document.createElement("span");
+      labelSpan.className = "choice-label";
       labelSpan.textContent = ch.label;
       btn.appendChild(labelSpan);
 
@@ -2694,9 +2731,25 @@ function bindEvents() {
   $("btn-new-code").addEventListener("click", async () => {
     setCloudModalMsg("正在建立全新存檔碼（原本雲端資料唔會被刪除）…");
     const alloc = await allocateUniqueSaveCode();
+    if (state.travelTimer) clearTimeout(state.travelTimer);
+    if (state.travelFadeTimer) clearTimeout(state.travelFadeTimer);
+    if (state.ambushTimer) clearTimeout(state.ambushTimer);
+    if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
+    state.traveling = false;
+    hideInfoPopover();
+    document.body.classList.remove("is-traveling", "is-ambush-hit");
+    const ambOv = $("ambush-fx-overlay");
+    if (ambOv) ambOv.classList.add("hidden");
+    particles.setTraveling(false);
     state.saveCode = alloc.saveCode;
     state.meta = createDefaultMeta();
     state.run = createIdleRun();
+    try {
+      window.localStorage.removeItem(getTutorialLocalKey(state.saveCode));
+      window.localStorage.removeItem(TUTORIAL_LOCAL_KEY);
+    } catch {
+      // ignore storage errors
+    }
     saveLocal(state.saveCode, state.run, state.meta);
     renderSettingsModal();
     renderHome();

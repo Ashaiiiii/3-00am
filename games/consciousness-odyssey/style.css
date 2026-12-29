@@ -1207,20 +1207,27 @@ body.is-traveling .pov-bottom-dock {
 .choices-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 9px;
+  gap: 10px;
+}
+
+/* 桌面寬螢幕下剛好 4 個選項時採 2 × 2 對稱兩列兩欄，避免上三下一孤立排版 */
+.choices-list[data-choice-count="4"],
+.choices-list:has(> .choice-btn:nth-child(4):last-child) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .choice-btn {
   position: relative;
   text-align: left;
-  padding: 13px 14px 13px 40px;
+  padding: 12px 14px 12px 34px;
   border-radius: 12px;
   border: 1px solid rgba(212, 185, 130, 0.34);
   background: linear-gradient(155deg, rgba(28, 23, 38, 0.92) 0%, rgba(16, 13, 24, 0.96) 100%);
   color: #f4eee1;
-  font-size: 14px;
+  font-size: 13.75px;
   font-weight: 500;
-  line-height: 1.48;
+  line-height: 1.52;
+  letter-spacing: 0.01em;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -1233,6 +1240,15 @@ body.is-traveling .pov-bottom-dock {
   transition: transform 0.2s var(--ease-out), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
+.choice-label {
+  display: block;
+  width: 100%;
+  text-wrap: balance;
+  line-break: strict;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
 @keyframes fateCardDeal {
   0% { opacity: 0; transform: perspective(700px) rotateY(-16deg) translateY(14px); }
   100% { opacity: 1; transform: perspective(700px) rotateY(0deg) translateY(0); }
@@ -1240,14 +1256,14 @@ body.is-traveling .pov-bottom-dock {
 
 .choice-numeral {
   position: absolute;
-  left: 12px;
+  left: 10px;
   top: 50%;
   transform: translateY(-50%);
   font-family: var(--font-serif);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
   color: rgba(212, 185, 130, 0.72);
-  width: 20px;
+  width: 18px;
   text-align: center;
 }
 
@@ -1650,17 +1666,32 @@ body.is-traveling .pov-bottom-dock {
 }
 
 /* ---------- 第 0 幕：迷霧引路互動式教學 ---------- */
+html.is-tutorial-open,
+body.is-tutorial-open {
+  overflow: hidden !important;
+}
+
 .tutorial-overlay {
   position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100dvh;
+  margin: 0;
   z-index: 348;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
-  background-color: #06050e;
-  isolation: isolate;
-  will-change: opacity;
+  background-color: #080814;
+  background-image: url("./images/scenes/misty_star_crossroads.webp?v=20261229b");
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
   overflow: hidden;
   animation: awakeFadeIn 0.28s var(--ease-out);
 }
@@ -1676,36 +1707,73 @@ body.is-traveling .pov-bottom-dock {
   transition: transform 0.26s ease;
 }
 
-.tut-bg-plate {
-  position: absolute;
+.tut-backdrop {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 42%;
-  filter: blur(2.5px) brightness(0.92) saturate(1.06);
-  transform: scale(1.05);
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: 0;
+}
+
+.tut-bg-plate {
+  position: absolute;
+  top: -20px;
+  right: -20px;
+  bottom: -20px;
+  left: -20px;
+  width: calc(100% + 40px);
+  height: calc(100% + 40px);
+  max-width: none;
+  max-height: none;
+  min-width: 100%;
+  min-height: 100%;
+  display: block;
+  margin: 0;
+  object-fit: cover;
+  object-position: center center;
+  filter: blur(2.5px) brightness(0.94) saturate(1.06);
+  transform: none;
+  pointer-events: none;
 }
 
 .tut-bg-vignette {
   position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   inset: 0;
-  z-index: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
-  background: radial-gradient(ellipse 78% 66% at 50% 42%, rgba(20, 18, 52, 0.22) 0%, rgba(10, 9, 28, 0.56) 58%, rgba(4, 3, 12, 0.84) 100%);
+  background: radial-gradient(ellipse 88% 78% at 50% 48%, rgba(16, 16, 44, 0.14) 0%, rgba(10, 10, 28, 0.36) 66%, rgba(6, 6, 18, 0.58) 100%);
 }
 
 .tutorial-overlay .awakening-mist {
   z-index: 0;
-  opacity: 0.72;
+  opacity: 0.65;
+  animation: tutMistBreath 7s ease-in-out infinite alternate;
+}
+
+@keyframes tutMistBreath {
+  from { transform: scale(1); opacity: 0.56; }
+  to { transform: scale(1.04); opacity: 0.72; }
 }
 
 .tutorial-shell {
   position: relative;
   z-index: 1;
+  flex: 0 0 auto;
   width: min(100%, 660px);
+  margin: 0 auto;
   max-height: calc(100dvh - 36px);
   overflow-y: auto;
   overflow-x: hidden;
@@ -1900,10 +1968,16 @@ body.is-traveling .pov-bottom-dock {
 .tut-kw.is-soft { color: #bae6fd; }
 
 .tut-step-pane {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 13px;
-  animation: cardAppear 0.24s var(--ease-out);
+  animation: tutStepFadeIn 0.22s var(--ease-out);
+}
+
+@keyframes tutStepFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .tut-title {
@@ -1935,7 +2009,7 @@ body.is-traveling .pov-bottom-dock {
   opacity: 1;
   transform: none;
   animation: none;
-  padding: 14px 62px 14px 40px;
+  padding: 14px 62px 14px 36px;
   transition: opacity 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, filter 0.2s ease;
 }
 
@@ -3493,7 +3567,11 @@ button.tag-chip:focus-visible {
   .ending-card { padding: 20px 14px; }
   .btn-journey { min-width: min(86vw, 270px); font-size: 16.5px; padding: 14px 26px; }
   .btn-guide { padding: 11px 16px; }
-  .choices-list { grid-template-columns: minmax(0, 1fr); }
+  .choices-list,
+  .choices-list[data-choice-count="4"],
+  .choices-list:has(> .choice-btn:nth-child(4):last-child) {
+    grid-template-columns: minmax(0, 1fr);
+  }
   .fate-flip-panel { padding: 11px 9px; gap: 10px; }
   .fate-cards-row { gap: 6px; }
   .fate-card-slot, .fate-card-inner { min-height: 132px; }
