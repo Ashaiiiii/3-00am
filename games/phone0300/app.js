@@ -2087,12 +2087,18 @@
     }
   }
 
+  let inApplyEffects = false;
+  let isSyncingTimeline = false;
+
   function adjustAnomalyLevel(delta) {
     if (!gameState || typeof delta !== "number" || Number.isNaN(delta)) return;
     gameState.anomalyLevel = clamp((gameState.anomalyLevel || 0) + delta, 0, 100);
     syncAnomalyPeak(gameState);
     if (gameState.anomalyLevel >= 65) {
       maybeSilentTamperNote();
+    }
+    if (!inApplyEffects && delta > 0 && gameState.timeline === "T1" && gameState.anomalyLevel >= 75) {
+      syncTimelineWithStability();
     }
   }
 
@@ -2966,7 +2972,7 @@
             <span class="contact-name">${crCfg.roomTitle || "[03:00_COLLAPSE_ROOM]"}</span>
             <span class="contact-time">${formatContactListTime(cChat, "03:00")}</span>
           </span>
-          <span class="contact-preview">${cLast ? cLast.text : "所有頻道正在強行坍縮匯流・點擊進入"}</span>
+          <span class="contact-preview">${cLast ? String(cLast.text || "").replace(/\*\*([^*]+)\*\*/g, "$1") : "所有頻道正在強行坍縮匯流・點擊進入"}</span>
         </span>
         ${cChat.unread > 0 ? `<span class="contact-unread">${cChat.unread}</span>` : ""}
       `;
@@ -2987,7 +2993,7 @@
           <span class="contact-name">未知聯絡人（無號碼）</span>
           <span class="contact-time">${formatContactListTime(uChat, "03:00")}</span>
         </span>
-        <span class="contact-preview">${uLast ? uLast.text : "尚無對話紀錄"}</span>
+        <span class="contact-preview">${uLast ? String(uLast.text || "").replace(/\*\*([^*]+)\*\*/g, "$1") : "尚無對話紀錄"}</span>
       </span>
       ${uChat.unread > 0 ? `<span class="contact-unread">${uChat.unread}</span>` : ""}
     `;
@@ -3009,7 +3015,7 @@
             <span class="contact-name">${npcMeta.name}</span>
             <span class="contact-time">${formatContactListTime(chat, "")}</span>
           </span>
-          <span class="contact-preview">${last ? last.text : "點擊查看對話"}</span>
+          <span class="contact-preview">${last ? String(last.text || "").replace(/\*\*([^*]+)\*\*/g, "$1") : "點擊查看對話"}</span>
         </span>
         ${chat.unread > 0 ? `<span class="contact-unread">${chat.unread}</span>` : ""}
       `;
@@ -3310,6 +3316,25 @@
     saveGame();
   }
 
+  function appendFormattedChatText(container, text) {
+    const raw = String(text == null ? "" : text);
+    const re = /\*\*([^*]+)\*\*/g;
+    let lastIdx = 0;
+    let match;
+    while ((match = re.exec(raw)) !== null) {
+      if (match.index > lastIdx) {
+        container.appendChild(document.createTextNode(raw.slice(lastIdx, match.index)));
+      }
+      const strong = document.createElement("strong");
+      strong.textContent = match[1];
+      container.appendChild(strong);
+      lastIdx = re.lastIndex;
+    }
+    if (lastIdx < raw.length) {
+      container.appendChild(document.createTextNode(raw.slice(lastIdx)));
+    }
+  }
+
   function renderChatMessages(chatId) {
     const chat = gameState.chats[chatId];
     const box = $("chat-messages");
@@ -3374,10 +3399,10 @@
           badgeEl.textContent = m.ngBadge;
           bubbleEl.appendChild(badgeEl);
           const txtEl = document.createElement("div");
-          txtEl.textContent = m.text;
+          appendFormattedChatText(txtEl, m.text);
           bubbleEl.appendChild(txtEl);
         } else {
-          bubbleEl.textContent = m.text;
+          appendFormattedChatText(bubbleEl, m.text);
         }
         row.appendChild(bubbleEl);
         if (m.revelationShadow) {
@@ -3694,45 +3719,50 @@
      ======================================================================== */
   function applyEffects(eff) {
     if (!eff) return;
-    if (typeof eff.trustContact === "number") gameState.trustContact = clamp(gameState.trustContact + eff.trustContact, 0, 100);
-    if (typeof eff.timelineStability === "number") gameState.timelineStability = clamp(gameState.timelineStability + eff.timelineStability, 0, 100);
-    if (typeof eff.anomalyLevel === "number") {
-      adjustAnomalyLevel(eff.anomalyLevel);
-      if (eff.anomalyLevel < 0 && gameState.resonanceStats) {
-        gameState.resonanceStats.groundingUsedCount = (gameState.resonanceStats.groundingUsedCount || 0) + 1;
+    inApplyEffects = true;
+    try {
+      if (typeof eff.trustContact === "number") gameState.trustContact = clamp(gameState.trustContact + eff.trustContact, 0, 100);
+      if (typeof eff.timelineStability === "number") gameState.timelineStability = clamp(gameState.timelineStability + eff.timelineStability, 0, 100);
+      if (typeof eff.anomalyLevel === "number") {
+        adjustAnomalyLevel(eff.anomalyLevel);
+        if (eff.anomalyLevel < 0 && gameState.resonanceStats) {
+          gameState.resonanceStats.groundingUsedCount = (gameState.resonanceStats.groundingUsedCount || 0) + 1;
+        }
       }
-    }
 
-    if (eff.npc && gameState.npcs[eff.npc]) {
-      const target = gameState.npcs[eff.npc];
-      ["affection", "trust", "possessiveness", "suspicion", "anomalyAwareness"].forEach((k) => {
-        if (typeof eff[k] === "number") target[k] = clamp(target[k] + eff[k], 0, 100);
-      });
-    }
-    if (eff.targetAnchor && gameState.npcs[gameState.truth.anomalyNPC]) {
-      const target = gameState.npcs[gameState.truth.anomalyNPC];
-      ["affection", "trust", "suspicion", "anomalyAwareness"].forEach((k) => {
-        if (typeof eff[k] === "number") target[k] = clamp(target[k] + eff[k], 0, 100);
-      });
-    }
-    if (eff.npcChanges) {
-      Object.keys(eff.npcChanges).forEach((id) => {
-        if (!gameState.npcs[id]) return;
-        Object.keys(eff.npcChanges[id]).forEach((k) => {
-          gameState.npcs[id][k] = clamp(gameState.npcs[id][k] + eff.npcChanges[id][k], 0, 100);
+      if (eff.npc && gameState.npcs[eff.npc]) {
+        const target = gameState.npcs[eff.npc];
+        ["affection", "trust", "possessiveness", "suspicion", "anomalyAwareness"].forEach((k) => {
+          if (typeof eff[k] === "number") target[k] = clamp(target[k] + eff[k], 0, 100);
         });
-      });
+      }
+      if (eff.targetAnchor && gameState.npcs[gameState.truth.anomalyNPC]) {
+        const target = gameState.npcs[gameState.truth.anomalyNPC];
+        ["affection", "trust", "suspicion", "anomalyAwareness"].forEach((k) => {
+          if (typeof eff[k] === "number") target[k] = clamp(target[k] + eff[k], 0, 100);
+        });
+      }
+      if (eff.npcChanges) {
+        Object.keys(eff.npcChanges).forEach((id) => {
+          if (!gameState.npcs[id]) return;
+          Object.keys(eff.npcChanges[id]).forEach((k) => {
+            gameState.npcs[id][k] = clamp(gameState.npcs[id][k] + eff.npcChanges[id][k], 0, 100);
+          });
+        });
+      }
+      if (eff.flags) {
+        Object.assign(gameState.flags, eff.flags);
+      }
+      if (gameState.anomalyLevel >= 45 && gameState.day >= 3) {
+        maybeSilentTamperNote();
+      }
+      if (gameState.phase === "day" && gameState.day >= 3 && gameState.day <= 5) {
+        maybeInjectDrGuCalmingOption(gameState.day);
+      }
+    } finally {
+      inApplyEffects = false;
     }
-    if (eff.flags) {
-      Object.assign(gameState.flags, eff.flags);
-    }
-    if (gameState.anomalyLevel >= 45 && gameState.day >= 3) {
-      maybeSilentTamperNote();
-    }
-    if (gameState.phase === "day" && gameState.day >= 3 && gameState.day <= 5) {
-      maybeInjectDrGuCalmingOption(gameState.day);
-    }
-    if (typeof eff.timelineStability === "number" && eff.timelineStability < 0) {
+    if ((typeof eff.timelineStability === "number" && eff.timelineStability < 0) || (typeof eff.anomalyLevel === "number" && eff.anomalyLevel > 0)) {
       syncTimelineWithStability();
     }
     updateThemeAndStatus();
@@ -3801,7 +3831,7 @@
         gameState.resonanceStats.triggeredPollution = true;
       }
       if (chatId === "dr_gu") {
-        applyEffects({ npc: "dr_gu", trust: -10, suspicion: 15 });
+        applyEffects({ npc: "dr_gu", trust: -10, suspicion: 15, timelineStability: -8 });
         gameState.flags.guDelusionSuspected = true;
         addClue(
           "clue_gu_delusion_warn",
@@ -3809,7 +3839,7 @@
           "你在高頻認知污染下對顧沉說出失控逼問句，他已將你的反應標記為急性妄想疑慮並建議立刻暫停追查。"
         );
       } else if (ALL_NPC_IDS.includes(chatId)) {
-        applyEffects({ npc: chatId, trust: -10 });
+        applyEffects({ npc: chatId, trust: -10, timelineStability: -8 });
       }
 
       if (opt.kind === "npc_daytime_checkin") {
@@ -3910,7 +3940,7 @@
       if (mode === "shattered") {
         // 方向 B：強行硬拆穿／逼問 → 擊潰但獲得跨時間線閃回碎片（僅在未定錨時可觸發）
         gameState.anomalyStatus = "shattered";
-        applyEffects({ targetAnchor: true, trust: -25, anomalyAwareness: 28, anomalyLevel: 12 });
+        applyEffects({ targetAnchor: true, trust: -25, anomalyAwareness: 28, anomalyLevel: 14, timelineStability: -14 });
         const flashback = DATA.anomalyStatusPayloads.shatteredFlashbacks[gameState.truth.contactIdentity];
         addClue(`clue_shatter_${anom.id}`, `${DATA.npcs[chatId].name} 失控閃回碎片`, flashback);
 
@@ -3953,8 +3983,10 @@
       chat.pendingOptions = [];
       renderChatOptions(chatId);
       const b = opt.blunder;
-      // 盲目盤問正常人（生硬反駁或追問質疑）默默扣除 trust -= 6（不彈遊戲數值條）
-      if (opt.mode === "harsh_probe" || opt.mode === "probe") {
+      // 盲目盤問正常人（生硬反駁激烈質疑則額外拉高異常值並加重穩定度損耗；溫和追問維持 trust -= 6）
+      if (opt.mode === "harsh_probe") {
+        applyEffects({ npc: chatId, trust: -6, anomalyLevel: 5, timelineStability: -6 });
+      } else if (opt.mode === "probe") {
         applyEffects({ npc: chatId, trust: -6 });
       }
       const replyText = opt.mode === "harsh_probe"
@@ -4506,7 +4538,15 @@
       const tlBefore = gameState.timeline;
       applyEffects(eff);
 
-      if (typeof eff.trapDepth === "number") gameState.trapDepth += eff.trapDepth;
+      if (typeof eff.trapDepth === "number") {
+        gameState.trapDepth += eff.trapDepth;
+        if (eff.trapDepth > 0) {
+          gameState.timelineStability = clamp(gameState.timelineStability - 10, 0, 100);
+          if (gameState.timeline === tlBefore) {
+            syncTimelineWithStability(`Day ${gameState.day}：踏入 03:00 干預陷阱，現實穩定度驟降。`);
+          }
+        }
+      }
       if (typeof eff.realityAnchorShield === "number") gameState.realityAnchorShield += eff.realityAnchorShield;
       if (eff.flags && eff.flags.imposterSabotageDone) gameState.evidenceLost = true;
       if (gameState.truth.contactIdentity === "guilty_insider" && opt.obeyed && !ch.nextDayFallout) gameState.fieldEvidence = true;
@@ -4591,7 +4631,7 @@
         } else if (directiveNature === "active_bait") {
           if (obeyedContact) {
             gameState.trapDepth += 1;
-            gameState.timelineStability = clamp(gameState.timelineStability - 12, 0, 100);
+            gameState.timelineStability = clamp(gameState.timelineStability - 18, 0, 100);
             if (idNow === "imposter" && arcId === "arc_midnight_parcel") {
               gameState.evidenceLost = true;
             }
@@ -5194,17 +5234,26 @@
   }
 
   function syncTimelineWithStability(reasonText) {
-    if (!gameState || gameState.isOriginRoute || gameState.isEnded || gameState.phase === "ending") return false;
+    if (!gameState || isSyncingTimeline || gameState.isOriginRoute || gameState.isEnded || gameState.phase === "ending") return false;
     const stab = typeof gameState.timelineStability === "number" ? gameState.timelineStability : 100;
-    if (gameState.timeline === "T0" && stab <= 68) {
-      advanceTimelineStage(reasonText || "現實穩定度跌入偏移區間（≤68%），時間線滑入 T1。");
-      return true;
+    const anom = typeof gameState.anomalyLevel === "number" ? gameState.anomalyLevel : 0;
+    isSyncingTimeline = true;
+    try {
+      if (gameState.timeline === "T0" && stab <= 68) {
+        advanceTimelineStage(reasonText || "現實穩定度跌入偏移區間（≤68%），時間線滑入 T1。");
+        return true;
+      }
+      if (gameState.timeline === "T1" && (stab <= 45 || anom >= 75)) {
+        const defaultReason = (anom >= 75 && stab > 45)
+          ? "高頻異常過載（異常度 ≥75%）引發因果崩潰，時間線由 T1 滑入 T2。"
+          : "現實穩定度跌入危險區間（≤45%），時間線滑入 T2。";
+        advanceTimelineStage(reasonText || defaultReason);
+        return true;
+      }
+      return false;
+    } finally {
+      isSyncingTimeline = false;
     }
-    if (gameState.timeline === "T1" && stab <= 38) {
-      advanceTimelineStage(reasonText || "現實穩定度跌入高危排異區間（≤38%），時間線滑入 T2。");
-      return true;
-    }
-    return false;
   }
 
   function advanceTimelineStage(reasonText) {
@@ -6171,7 +6220,7 @@
       const device = "聖安醫院急診室內部掃描件 // 作廢／封存";
       const coordNote = decoded
         ? "【塗黑層已破譯】心跳停頓 18 分鐘後異常復甦 ／ 實習醫師私章（顧）"
-        : "臨床死因與簽章：[██████ 已塗黑封存]（需更高頻率共振或跨周目記憶方可穿透）";
+        : "臨床死因與簽章：[██████ 已塗黑封存] // 遮蔽層校驗鎖定";
       const memoSummary = decoded
         ? "封存死亡證明草稿塗黑層已破譯：姓名「{{playerName}}」，2023/12/09 03:18「心跳停頓 18 分鐘後異常復甦」，經手印記「實習醫師私章（顧）」。"
         : "聖安醫院 2023/12/09 03:18 作廢死亡證明草稿，姓名欄為「{{playerName}}」，關鍵死因與經手簽章處仍為 [██████ 已塗黑封存]。";
@@ -6258,9 +6307,7 @@
     if (logged) {
       const b = document.createElement("div");
       b.className = "exif-logged-badge";
-      b.textContent = photo.scene === "death_cert"
-        ? "✓ 已記進備忘錄（僅限單次轉傳，會觸發記憶防火牆反噬）"
-        : "✓ 已自動記進備忘錄（轉傳給對口專家核實後，可解鎖 Day 6 減免與 1 次戰術破局）";
+      b.textContent = "✓ 檔案詳情摘要已同步寫入備忘錄";
       panel.appendChild(b);
     }
     panel.classList.remove("hidden");
@@ -8391,10 +8438,16 @@
     if (!pen) return;
 
     const tlBefore = gameState.timeline;
+    const penStabDelta = Math.min(typeof pen.stabilityDelta === "number" ? pen.stabilityDelta : -18, -18);
     gameState.skipNextNightAction = true;
     gameState.skipNightActionReason = pen.title;
-    adjustAnomalyLevel(15);
-    gameState.timelineStability = clamp(gameState.timelineStability + (pen.stabilityDelta || -14), 0, 100);
+    inApplyEffects = true;
+    try {
+      adjustAnomalyLevel(15);
+      gameState.timelineStability = clamp(gameState.timelineStability + penStabDelta, 0, 100);
+    } finally {
+      inApplyEffects = false;
+    }
     if (relatedNpcId && gameState.npcs[relatedNpcId]) {
       gameState.npcs[relatedNpcId].trust = clamp(gameState.npcs[relatedNpcId].trust - 12, 0, 100);
     }
