@@ -1,6 +1,7 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261229d：
+   v20261229e：
+     - 大作化第三階段升級：四大核心靈魂角色跨世記憶 × 輪迴真相碎片與「真相星盤」 × 終極隱藏真結局 E21–E22
      - 大作化第二階段升級：雙刃劍命運遺物構築系統 × 5 組隱藏雙遺物共鳴 × 第三幕破局抉擇與生存籌碼
      - 大作化第一階段升級：前世殘影宿敵《鏡中殘影：前世的審判》× 逆命燃燒（焚牌改命／窺視天機）
      - 《Reigns》式雙向走鋼絲平衡：四維極端歸零／爆滿皆具致命風險、取消免費午餐與拉大抉擇代價
@@ -22,9 +23,12 @@ import {
   TITLES,
   TITLES_BY_ID,
   ENDINGS,
-  ENDINGS_BY_ID
-} from "./data-meta.js?v=20261229d";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229d";
+  ENDINGS_BY_ID,
+  SOUL_CHARACTERS,
+  TRUTH_FRAGMENTS,
+  TRUTH_FRAGMENTS_BY_ID
+} from "./data-meta.js?v=20261229e";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229e";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -38,17 +42,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261229d";
-import { audio } from "./audio.js?v=20261229d";
-import { ParticleField } from "./particles.js?v=20261229d";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229d";
+} from "./cloud.js?v=20261229e";
+import { audio } from "./audio.js?v=20261229e";
+import { ParticleField } from "./particles.js?v=20261229e";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229e";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261229d";
+} from "./icons.js?v=20261229e";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -67,6 +71,7 @@ import {
   getFateBurnStatus,
   getFateFlipChoice,
   getMaxFateBurns,
+  getSoulCharacterSummary,
   normalizeMeta,
   normalizeRun,
   peekFateFlip,
@@ -77,7 +82,7 @@ import {
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261229d";
+} from "./engine.js?v=20261229e";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -114,6 +119,7 @@ const state = {
   lastAddedImprints: [],
   lastUnlockedTitles: [],
   lastUnlockedDestinies: [],
+  lastUnlockedFragments: [],
   lastActivatedSynergies: [],
   activePlate: "a",
   activeSceneId: "",
@@ -128,6 +134,9 @@ const state = {
   trumpTimer: null,
   relicFeedbackTimer: null,
   synergyBannerTimer: null,
+  fragmentBannerTimer: null,
+  fragmentBannerQueue: [],
+  fragmentBannerActive: false,
   synergyQueue: [],
   synergyShowing: false,
   destinyQueue: [],
@@ -665,6 +674,41 @@ function runNextDestinyRitual() {
     if (cardEl) cardEl.classList.remove("is-active");
     setTimeout(runNextDestinyRitual, 140);
   }, DESTINY_RITUAL_MS);
+}
+
+// ---------- 輪迴真相碎片收錄儀式 ----------
+function enqueueTruthFragmentBanner(fragObj) {
+  if (!fragObj) return;
+  state.fragmentBannerQueue.push(fragObj);
+  if (!state.fragmentBannerActive) runNextTruthFragmentBanner();
+}
+
+function runNextTruthFragmentBanner() {
+  const overlay = $("fragment-unlock-overlay");
+  if (!overlay || state.fragmentBannerQueue.length === 0) {
+    state.fragmentBannerActive = false;
+    return;
+  }
+  state.fragmentBannerActive = true;
+  const f = state.fragmentBannerQueue.shift();
+  overlay.setAttribute("data-tone", f.tone || "cyan");
+  const iconEl = $("fragment-unlock-icon");
+  const nameEl = $("fragment-unlock-name");
+  const subEl = $("fragment-unlock-sub");
+  if (iconEl) iconEl.innerHTML = svgIcon(f.icon || "star", 20);
+  if (nameEl) nameEl.textContent = f.title || "真相碎片";
+  if (subEl) subEl.textContent = "前世檔案館「真相星盤」已解鎖新證詞";
+
+  overlay.classList.add("hidden");
+  void overlay.offsetWidth;
+  overlay.classList.remove("hidden");
+  audio.playTruthFragment();
+
+  if (state.fragmentBannerTimer) clearTimeout(state.fragmentBannerTimer);
+  state.fragmentBannerTimer = setTimeout(() => {
+    overlay.classList.add("hidden");
+    setTimeout(runNextTruthFragmentBanner, 180);
+  }, 2400);
 }
 
 // ---------- 第 0 幕：迷霧甦醒開場過場 ----------
@@ -1523,6 +1567,9 @@ function showView(viewName) {
   if (viewName !== "play") {
     clearRelicFeedback();
   }
+  if (viewName !== "ending") {
+    delete document.body.dataset.trueEnding;
+  }
   document.body.setAttribute("data-mode", viewName);
   ["view-home", "view-play", "view-ending"].forEach((id) => {
     const el = $(id);
@@ -1627,6 +1674,7 @@ async function launchJourney() {
     state.lastAddedImprints = [];
     state.lastUnlockedTitles = [];
     state.lastUnlockedDestinies = [];
+    state.lastUnlockedFragments = [];
     state.lastActivatedSynergies = [];
     clearRelicFeedback();
     clearSynergyBanners();
@@ -1890,11 +1938,14 @@ function renderPlay({ playEntitySound = false } = {}) {
 
   const reuBanner = $("card-reunion-banner");
   if (reuBanner) {
-    if (cardView.npcReunion && cardView.npcReunion.count >= 2) {
+    if (cardView.npcReunion && (cardView.npcReunion.isCrossLife || cardView.npcReunion.count >= 2)) {
       const reu = cardView.npcReunion;
       reuBanner.classList.remove("hidden");
-      reuBanner.className = `reunion-banner is-${reu.stance || "wary"}`;
-      reuBanner.innerHTML = `${svgIcon("reunion", 14, "icon-gold")}<span>同世重逢：${escapeHtml(reu.npcName)}（第 ${reu.count} 次相見 · ${escapeHtml(reu.stanceLabel)}）</span>`;
+      reuBanner.className = `reunion-banner is-${reu.stance || "wary"}${reu.isCrossLife ? " is-cross-life" : ""}`;
+      const reuLabel = reu.isCrossLife
+        ? `跨世重逢：${escapeHtml(reu.npcName)}（第 ${Math.max(1, reu.tier || 1)} 層 · ${escapeHtml(reu.stanceLabel)}）`
+        : `同世重逢：${escapeHtml(reu.npcName)}（第 ${reu.count} 次相見 · ${escapeHtml(reu.stanceLabel)}）`;
+      reuBanner.innerHTML = `${svgIcon("reunion", 14, "icon-gold")}<span>${reuLabel}</span>`;
     } else {
       reuBanner.classList.add("hidden");
     }
@@ -2211,7 +2262,13 @@ function applyChoiceResolution(res) {
 
   if (!res.trumpTriggered) {
     const dangerNow = evaluateDangerState(state.run);
-    if (res.sound === "immortal") {
+    if (res.sound === "true_burn") {
+      audio.playTrueEnding("burn_loom");
+      triggerEntityReaction("glow");
+    } else if (res.sound === "true_claim") {
+      audio.playTrueEnding("claim_loom");
+      triggerEntityReaction("glow");
+    } else if (res.sound === "immortal") {
       audio.playImmortal();
       triggerEntityReaction("glow");
     } else if (res.sound === "demon") {
@@ -2234,6 +2291,16 @@ function applyChoiceResolution(res) {
     res.addedImprints.forEach((id) => {
       if (!state.lastAddedImprints.includes(id)) state.lastAddedImprints.push(id);
     });
+  }
+  const hasNewFragment = Array.isArray(res.newlyUnlockedFragments) && res.newlyUnlockedFragments.length > 0;
+  if (hasNewFragment) {
+    res.newlyUnlockedFragments.forEach((f) => {
+      if (!state.lastUnlockedFragments.some((x) => x.id === f.id)) {
+        state.lastUnlockedFragments.push(f);
+      }
+      enqueueTruthFragmentBanner(f);
+    });
+    renderHome();
   }
   let unlockedDestinyNow = false;
   if (Array.isArray(res.unlockedDestinies) && res.unlockedDestinies.length > 0) {
@@ -2261,10 +2328,10 @@ function applyChoiceResolution(res) {
   }
 
   // 兩段式結局：即使已觸發終局，亦先停留於結果卡展示最後一幕敘事與警訊，待玩家撳「見證最終結局 →」
-  persistAll(false, { immediate: unlockedDestinyNow || hasNewSynergy || Boolean(res.awaitingEnding || res.endingId) });
+  persistAll(false, { immediate: unlockedDestinyNow || hasNewSynergy || hasNewFragment || Boolean(res.awaitingEnding || res.endingId) });
   renderPlay();
   if (Array.isArray(res.relicEvents) && res.relicEvents.length > 0) {
-    triggerRelicFeedback(res.relicEvents, { playSound: !unlockedDestinyNow && !hasNewSynergy && !res.trumpTriggered });
+    triggerRelicFeedback(res.relicEvents, { playSound: !unlockedDestinyNow && !hasNewSynergy && !hasNewFragment && !res.trumpTriggered });
   }
 }
 
@@ -2291,6 +2358,14 @@ function handleNextStep() {
       if (Array.isArray(po.addedImprints)) {
         po.addedImprints.forEach((id) => {
           if (!state.lastAddedImprints.includes(id)) state.lastAddedImprints.push(id);
+        });
+      }
+      if (Array.isArray(po.newlyUnlockedFragments)) {
+        po.newlyUnlockedFragments.forEach((id) => {
+          const f = TRUTH_FRAGMENTS_BY_ID[id];
+          if (f && !state.lastUnlockedFragments.some((x) => x.id === f.id)) {
+            state.lastUnlockedFragments.push(f);
+          }
         });
       }
       if (Array.isArray(po.unlockedDestinies)) {
@@ -2381,6 +2456,40 @@ function renderEnding(endingId, analysisArg = null) {
   $("ending-icon").innerHTML = getEndingIcon(ending.id, 48, "icon-gold");
   $("ending-title").textContent = ending.title;
   $("ending-epilogue").textContent = ending.epilogue;
+
+  if (ending.trueEndVariant) {
+    document.body.dataset.trueEnding = ending.trueEndVariant;
+  } else {
+    delete document.body.dataset.trueEnding;
+  }
+
+  const retroEl = $("ending-true-retrospective");
+  if (retroEl) {
+    if (ending.isGrandTrueEnd) {
+      const fragsCollected = (Array.isArray(m.truthFragments) ? m.truthFragments : [])
+        .map((id) => TRUTH_FRAGMENTS_BY_ID[id])
+        .filter(Boolean);
+      const souls = getSoulCharacterSummary(m);
+      const soulEchoHtml = souls
+        .map((s) => `${escapeHtml(s.name)}（${escapeHtml(s.stanceLabel)} · 第 ${s.memory.tier} 層）`)
+        .join(" / ");
+      const fragNames = fragsCollected.map((f) => escapeHtml(f.shortTitle)).join("、") || "無";
+      const labelTitle = ending.trueEndVariant === "claim_loom" ? "星軌新神・跨世總回顧" : "破籠而出・跨世總回顧";
+      retroEl.classList.remove("hidden");
+      retroEl.innerHTML = `
+        <div class="etr-title">${labelTitle}</div>
+        <div class="etr-grid">
+          <div class="etr-stat"><strong>${m.totalRuns || 1} 世</strong><span>走過輪迴</span></div>
+          <div class="etr-stat"><strong>${fragsCollected.length} / ${TRUTH_FRAGMENTS.length}</strong><span>真相碎片</span></div>
+          <div class="etr-stat"><strong>${(m.unlockedEndings || []).length} / ${ENDINGS.length}</strong><span>見證終局</span></div>
+        </div>
+        <div class="etr-row"><strong>銘刻證詞：</strong>${fragNames}</div>
+        <div class="etr-row"><strong>四方舊識：</strong>${soulEchoHtml}</div>`;
+    } else {
+      retroEl.classList.add("hidden");
+      retroEl.innerHTML = "";
+    }
+  }
 
   const ageDisplay = snap.isImmortal
     ? `${snap.age} 歲 (${svgIcon("infinity", 14, "icon-infinity")})`
@@ -2473,11 +2582,18 @@ function renderEnding(endingId, analysisArg = null) {
     }
   }
 
-  // 獨立徽章卡片：本世解鎖（前世宿命／遺物共鳴／永久稱號／跨世印記）連具體獲得原因
+  // 獨立徽章卡片：本世解鎖（真相碎片／前世宿命／遺物共鳴／永久稱號／跨世印記）連具體獲得原因
   const unlockReasons = (m && m.unlockReasons && typeof m.unlockReasons === "object") ? m.unlockReasons : {};
   const titleReasons = unlockReasons.titles && typeof unlockReasons.titles === "object" ? unlockReasons.titles : {};
   const destinyReasons = unlockReasons.destinies && typeof unlockReasons.destinies === "object" ? unlockReasons.destinies : {};
   const unlockPills = [];
+  (state.lastUnlockedFragments || []).forEach((f) => {
+    unlockPills.push(`
+      <div class="unlock-pill-card is-fragment">
+        <div class="unlock-pill-head">${svgIcon(f.icon || "star", 13, "icon-gold")}<span>真相碎片：${escapeHtml(f.title)}</span></div>
+        <div class="unlock-reason">${escapeHtml(f.coreClue || "已銘刻於真相星盤")}</div>
+      </div>`);
+  });
   getActiveSynergies(r).forEach((syn) => {
     unlockPills.push(`
       <div class="unlock-pill-card is-synergy">
@@ -2755,15 +2871,23 @@ function renderLeaderboardRows() {
           : i === 2
             ? svgIcon("rank3", 18, "icon-bronze")
             : String(i + 1);
+      const badgeHtml =
+        r.trueEndingBadge === "both"
+          ? `<span class="lb-honor-badge is-both">雙真終局</span>`
+          : r.trueEndingBadge === "burn_loom"
+            ? `<span class="lb-honor-badge is-burn">破籠者</span>`
+            : r.trueEndingBadge === "claim_loom"
+              ? `<span class="lb-honor-badge is-claim">星軌新神</span>`
+              : "";
       return `
         <div class="lb-row ${isMe ? "is-me" : ""}">
           <div class="lb-rank">${rankHtml}</div>
           <div>
-            <div class="lb-name">${escapeHtml(r.nickname)}${isMe ? "（你）" : ""}</div>
+            <div class="lb-name">${escapeHtml(r.nickname)}${isMe ? "（你）" : ""}${badgeHtml}</div>
             <div class="lb-meta"><span>${titleDisplay}</span><span class="dim-text">·</span><span class="lb-code">${safeMasked}</span></div>
           </div>
           <div class="lb-score-col">
-            <div><strong>${r.unlockedEndingsCount}</strong>/20 結局</div>
+            <div><strong>${r.unlockedEndingsCount}</strong>/${ENDINGS.length} 結局</div>
             <div>最高 ${r.maxAgeReached} 歲 · ${r.totalRuns} 世</div>
           </div>
         </div>
@@ -2812,17 +2936,159 @@ function syncDestinySelectionUI() {
   }
 }
 
+const ASTROLABE_NODE_POS = {
+  N: { x: 120, y: 38, lx: 120, ly: 16, label: "北・聖女" },
+  E: { x: 202, y: 120, lx: 202, ly: 146, label: "東・惡魔" },
+  S: { x: 120, y: 202, lx: 120, ly: 230, label: "南・將軍" },
+  W: { x: 38, y: 120, lx: 38, ly: 146, label: "西・庭長" }
+};
+const TONE_STROKE_MAP = {
+  cyan: "#67e8f9",
+  crimson: "#fb7185",
+  gold: "#facc15",
+  silver: "#e2e8f0"
+};
+const SOUL_ATT_LABELS = {
+  betrayed: "曾背叛",
+  saved: "曾拯救",
+  allied: "曾結盟",
+  defeated: "曾交鋒",
+  secret: "觸及秘密"
+};
+
+function renderAstrolabePane() {
+  const m = state.meta;
+  const frags = Array.isArray(m.truthFragments) ? m.truthFragments : [];
+  const fragCount = frags.length;
+  const statusEl = $("astrolabe-status-text");
+  if (statusEl) {
+    statusEl.textContent =
+      fragCount >= 3
+        ? `已銘刻 ${fragCount} / ${TRUTH_FRAGMENTS.length} 塊碎片 · 星盤共鳴已醒`
+        : `已銘刻 ${fragCount} / ${TRUTH_FRAGMENTS.length} 塊碎片`;
+  }
+
+  const wheelEl = $("astrolabe-wheel-wrap");
+  if (wheelEl) {
+    const coreLit = fragCount >= 3;
+    const leyLines = TRUTH_FRAGMENTS.map((f) => {
+      const pos = ASTROLABE_NODE_POS[f.quadrant] || ASTROLABE_NODE_POS.N;
+      const lit = frags.includes(f.id);
+      const col = lit ? (TONE_STROKE_MAP[f.tone] || "#fde68a") : "rgba(148,163,184,0.22)";
+      return `<line x1="120" y1="120" x2="${pos.x}" y2="${pos.y}" stroke="${col}" stroke-width="${lit ? 1.8 : 1}" stroke-dasharray="${lit ? "" : "4 4"}" opacity="${lit ? 0.9 : 0.55}" />`;
+    }).join("");
+    const ringPairs = [
+      ["N", "E"], ["E", "S"], ["S", "W"], ["W", "N"]
+    ].map(([a, b]) => {
+      const pa = ASTROLABE_NODE_POS[a];
+      const pb = ASTROLABE_NODE_POS[b];
+      const fa = TRUTH_FRAGMENTS.find((f) => f.quadrant === a);
+      const fb = TRUTH_FRAGMENTS.find((f) => f.quadrant === b);
+      const lit = fa && fb && frags.includes(fa.id) && frags.includes(fb.id);
+      return `<line x1="${pa.x}" y1="${pa.y}" x2="${pb.x}" y2="${pb.y}" stroke="${lit ? "#d4af37" : "rgba(148,163,184,0.16)"}" stroke-width="${lit ? 1.4 : 0.9}" />`;
+    }).join("");
+    const nodesSvg = TRUTH_FRAGMENTS.map((f) => {
+      const pos = ASTROLABE_NODE_POS[f.quadrant] || ASTROLABE_NODE_POS.N;
+      const lit = frags.includes(f.id);
+      const col = TONE_STROKE_MAP[f.tone] || "#fde68a";
+      return `
+        <g>
+          <circle cx="${pos.x}" cy="${pos.y}" r="${lit ? 16 : 13}" fill="${lit ? col : "rgba(15,23,42,0.85)"}" fill-opacity="${lit ? 0.16 : 0.9}" stroke="${lit ? col : "rgba(148,163,184,0.34)"}" stroke-width="${lit ? 2 : 1.2}" />
+          <circle cx="${pos.x}" cy="${pos.y}" r="${lit ? 5.5 : 3}" fill="${lit ? col : "rgba(148,163,184,0.42)"}" />
+          <text x="${pos.lx}" y="${pos.ly}" text-anchor="middle" font-size="10.5" fill="${lit ? "#f8fafc" : "rgba(203,213,225,0.55)"}" font-weight="${lit ? 700 : 500}">${escapeHtml(lit ? f.shortTitle : f.code)}</text>
+        </g>`;
+    }).join("");
+
+    wheelEl.innerHTML = `
+      <svg class="astrolabe-svg" viewBox="0 0 240 244" role="img" aria-label="輪迴真相星盤 ${fragCount} / ${TRUTH_FRAGMENTS.length}">
+        <circle cx="120" cy="120" r="82" fill="none" stroke="rgba(212,175,55,0.2)" stroke-width="1" />
+        <circle cx="120" cy="120" r="56" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="0.9" stroke-dasharray="3 5" />
+        ${ringPairs}
+        ${leyLines}
+        <circle cx="120" cy="120" r="${coreLit ? 20 : 15}" fill="${coreLit ? "rgba(250,204,21,0.18)" : "rgba(15,23,42,0.9)"}" stroke="${coreLit ? "#facc15" : "rgba(148,163,184,0.35)"}" stroke-width="${coreLit ? 2 : 1.2}" />
+        <circle cx="120" cy="120" r="${coreLit ? 6 : 3.5}" fill="${coreLit ? "#fef08a" : "rgba(148,163,184,0.45)"}" />
+        ${nodesSvg}
+      </svg>`;
+  }
+
+  const fragListEl = $("astrolabe-fragments-list");
+  if (fragListEl) {
+    fragListEl.innerHTML = TRUTH_FRAGMENTS.map((f) => {
+      const unlocked = frags.includes(f.id);
+      if (unlocked) {
+        return `
+          <div class="fragment-card is-unlocked tone-${escapeHtml(f.tone)}">
+            <div class="fragment-card-head">
+              <span class="fragment-title inline-svg-wrap">${svgIcon(f.icon || "star", 14, "icon-gold")}<span>${escapeHtml(f.title)}</span></span>
+              <span class="fragment-code">${escapeHtml(f.code)}</span>
+            </div>
+            <div class="fragment-clue">${escapeHtml(f.coreClue)}</div>
+            <div class="fragment-testimony">${escapeHtml(f.testimony)}</div>
+          </div>`;
+      }
+      return `
+        <div class="fragment-card is-sealed">
+          <div class="fragment-card-head">
+            <span class="fragment-title inline-svg-wrap">${svgIcon("lock", 13)}<span>${escapeHtml(f.sealedTitle)}</span></span>
+            <span class="fragment-code">${escapeHtml(f.code)}</span>
+          </div>
+          <div class="fragment-sealed-hint">低語：${escapeHtml(f.sealedHint)}</div>
+        </div>`;
+    }).join("");
+  }
+
+  const soulsEl = $("astrolabe-souls-list");
+  if (soulsEl) {
+    const summaries = getSoulCharacterSummary(m);
+    soulsEl.innerHTML = summaries.map((s) => {
+      const mem = s.memory || {};
+      const met = (Number(mem.encounters) || 0) > 0;
+      const tier = Math.max(0, Math.min(3, Number(mem.tier) || 0));
+      const pips = [1, 2, 3].map((n) => `<span class="soul-tier-pip ${tier >= n ? "is-lit" : ""}"></span>`).join("");
+      const attPills = (Array.isArray(mem.attitudes) ? mem.attitudes : [])
+        .map((a) => `<span class="soul-att-pill is-${escapeHtml(a)}">${escapeHtml(SOUL_ATT_LABELS[a] || a)}</span>`)
+        .join("");
+      const noteText = met
+        ? (mem.betrayed && mem.betrayalReason
+            ? `前世因果：${mem.betrayalReason}`
+            : (mem.lastAction || "曾於旅途交錯，記憶尚在沉澱。"))
+        : s.sealedWhisper;
+      return `
+        <div class="soul-memory-card ${met ? "is-met" : "is-unmet"} tone-${escapeHtml(s.aura || "silver")}">
+          <div class="soul-card-head">
+            <span class="soul-card-ico">${svgIcon(s.icon || "compass", 16, met ? "icon-gold" : "")}</span>
+            <div class="soul-card-meta">
+              <div class="soul-card-name-row">
+                <span class="soul-card-name">${escapeHtml(s.name)}</span>
+                <span class="soul-stance-badge is-${escapeHtml(s.stance || "neutral")}">${escapeHtml(s.stanceLabel)}</span>
+              </div>
+              <div class="soul-tier-row">${pips}<span>記憶第 ${tier} / 3 層</span></div>
+            </div>
+          </div>
+          ${attPills ? `<div class="soul-att-pills">${attPills}</div>` : ""}
+          <div class="soul-card-note">${escapeHtml(noteText)}</div>
+        </div>`;
+    }).join("");
+  }
+}
+
 function renderArchiveModal() {
   const m = state.meta;
   const unlockedDestinies = m.unlockedDestinies || [];
-  $("archive-subtitle").textContent = `前世宿命 ${unlockedDestinies.length} / ${DESTINIES.length} · 跨世印記 ${m.imprints.length} / ${IMPRINTS.length}`;
+  const truthFrags = Array.isArray(m.truthFragments) ? m.truthFragments : [];
+  $("archive-subtitle").textContent = `前世宿命 ${unlockedDestinies.length} / ${DESTINIES.length} · 跨世印記 ${m.imprints.length} / ${IMPRINTS.length} · 真相碎片 ${truthFrags.length} / ${TRUTH_FRAGMENTS.length}`;
 
   document.querySelectorAll("[data-archive-tab]").forEach((btn) => {
     btn.classList.toggle("is-active", btn.getAttribute("data-archive-tab") === state.archiveTab);
   });
   $("destinies-pane").classList.toggle("hidden", state.archiveTab !== "destinies");
   $("imprints-pane").classList.toggle("hidden", state.archiveTab !== "imprints");
+  const astroPane = $("astrolabe-pane");
+  if (astroPane) astroPane.classList.toggle("hidden", state.archiveTab !== "astrolabe");
   $("history-pane").classList.toggle("hidden", state.archiveTab !== "history");
+  if (state.archiveTab === "astrolabe") {
+    renderAstrolabePane();
+  }
 
   // 分頁一：前世宿命轉生
   const dGrid = $("destinies-grid");

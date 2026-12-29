@@ -129,7 +129,9 @@ const ENDING_ICON_MAP = {
   E17: "infinity",
   E18: "candle",
   E19: "burst",
-  E20: "book"
+  E20: "book",
+  E21: "flame",
+  E22: "galaxy"
 };
 
 const IMPRINT_ICON_MAP = {

@@ -6,19 +6,19 @@
   <meta name="theme-color" content="#070612" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="《意識之途：無盡命運》白紙凡人一鍵啟程 × 前世宿命隱藏彩蛋 × 122 張神秘命運卡 × 跨世輪迴與雲端排行。" />
+  <meta name="description" content="《意識之途：無盡命運》白紙凡人一鍵啟程 × 前世宿命隱藏彩蛋 × 135 張神秘命運卡 × 跨世記憶與真相星盤。" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23070612'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23d4af37' stroke-width='2.2'/%3E%3Cpath d='M12 32 Q32 16 52 32 Q32 48 12 32 Z' fill='%231e1b4b' stroke='%23e9d5ff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='6' fill='%2338bdf8'/%3E%3Ccircle cx='32' cy='32' r='2.5' fill='%23ffffff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261229d" />
+  <link rel="stylesheet" href="./style.css?v=20261229e" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229d" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229d" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229e" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229e" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -48,7 +48,7 @@
   <!-- 第 0 幕：迷霧引路互動式教學（首次遊玩自動啟動，老手右上角一鍵跳過） -->
   <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
     <div class="tut-backdrop" aria-hidden="true">
-      <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229d" alt="" decoding="async" />
+      <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229e" alt="" decoding="async" />
       <div class="tut-bg-vignette"></div>
       <div class="awakening-mist"></div>
     </div>
@@ -108,7 +108,7 @@
       <!-- 引導第 2 步：體驗標籤與輪迴 -->
       <div id="tut-step-2" class="tut-step-pane hidden">
         <h2 class="tut-title">印記、標籤與跨世輪迴</h2>
-        <p class="tut-copy">沿途獲得的 <strong class="tut-highlight">#標籤</strong> 會悄然牽動往後的重逢與伏筆。你所留下的稱號、<span class="nowrap">20 種結局</span>與「前世宿命」皆會雲端長存，延續至下一世。</p>
+        <p class="tut-copy">沿途獲得的 <strong class="tut-highlight">#標籤</strong> 會悄然牽動往後的重逢與伏筆。你所留下的稱號、<span class="nowrap">22 種結局</span>與「前世宿命」皆會雲端長存，延續至下一世。</p>
         <div class="tut-sample-tags" aria-label="範例標籤">
           <span class="tag-chip tone-gold">#星辰火種</span>
           <span class="tag-chip tone-astral">#破曉聖劍</span>
@@ -143,6 +143,18 @@
         <div class="synergy-awaken-kicker">隱藏遺物共鳴覺醒</div>
         <div id="synergy-awaken-name" class="synergy-awaken-name">破曉孤星</div>
         <div id="synergy-awaken-sub" class="synergy-awaken-sub"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輪迴真相碎片收錄儀式浮層（刻入真相星盤） -->
+  <div id="fragment-unlock-overlay" class="fragment-unlock-overlay hidden" data-tone="cyan" aria-live="polite">
+    <div class="fragment-unlock-card">
+      <span id="fragment-unlock-icon" class="fragment-unlock-icon"></span>
+      <div class="fragment-unlock-copy">
+        <div id="fragment-unlock-kicker" class="fragment-unlock-kicker">輪迴真相碎片 · 已刻入真相星盤</div>
+        <div id="fragment-unlock-name" class="fragment-unlock-name">忘憶之鐘・聖堂封存</div>
+        <div id="fragment-unlock-sub" class="fragment-unlock-sub">前世檔案館「真相星盤」已解鎖新證詞</div>
       </div>
     </div>
   </div>
@@ -252,7 +264,7 @@
               <span class="meta-lbl">輪迴世數</span>
             </div>
             <div class="meta-stat">
-              <span class="meta-val" id="sum-endings">0 / 20</span>
+              <span class="meta-val" id="sum-endings">0 / 22</span>
               <span class="meta-lbl">結局圖鑑</span>
             </div>
             <div class="meta-stat">
@@ -486,6 +498,9 @@
           <h2 id="ending-title" class="ending-title">法則締造者・無盡之主</h2>
           <p id="ending-epilogue" class="ending-epilogue"></p>
 
+          <!-- 終極真結局專屬跨世總回顧 -->
+          <div id="ending-true-retrospective" class="ending-true-retrospective hidden"></div>
+
           <div class="ending-stats-grid" id="ending-stats-grid"></div>
 
           <!-- 終局因果拆解 -->
@@ -506,7 +521,7 @@
           <div id="ending-imprints-box" class="ending-imprints-box hidden"></div>
 
           <div class="ending-codex-bar">
-            <span id="ending-codex-text">結局圖鑑進度：1 / 20</span>
+            <span id="ending-codex-text">結局圖鑑進度：1 / 22</span>
             <div class="codex-progress"><div id="ending-codex-fill" class="codex-progress-fill" style="width: 5%;"></div></div>
           </div>
 
@@ -623,13 +638,13 @@
     </div>
   </div>
 
-  <!-- ==================== Modal 3：結局圖鑑 (20) ==================== -->
+  <!-- ==================== Modal 3：結局圖鑑 (22) ==================== -->
   <div id="modal-endings" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="title-endings">
     <div class="modal-card modal-wide glass-panel">
       <div class="modal-head">
         <div>
           <h3 id="title-endings" class="inline-svg-wrap"><span data-svg-icon="scroll"></span><span>結局圖鑑</span></h3>
-          <span id="endings-progress" class="dim-text">已解鎖 0 / 20</span>
+          <span id="endings-progress" class="dim-text">已解鎖 0 / 22</span>
         </div>
         <button type="button" class="modal-close" data-close-modal="modal-endings" aria-label="關閉">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -671,13 +686,13 @@
     </div>
   </div>
 
-  <!-- ==================== Modal 5：前世檔案館（前世宿命轉生 × 12 印記 × 歷代紀錄） ==================== -->
+  <!-- ==================== Modal 5：前世檔案館（前世宿命轉生 × 12 印記 × 真相星盤 × 歷代紀錄） ==================== -->
   <div id="modal-archive" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="title-archive">
     <div class="modal-card modal-wide glass-panel">
       <div class="modal-head">
         <div>
           <h3 id="title-archive" class="inline-svg-wrap"><span data-svg-icon="compass"></span><span>前世檔案館</span></h3>
-          <span id="archive-subtitle" class="dim-text">前世宿命 0 / 6 · 跨世印記 0 / 12</span>
+          <span id="archive-subtitle" class="dim-text">前世宿命 0 / 6 · 跨世印記 0 / 12 · 真相碎片 0 / 4</span>
         </div>
         <button type="button" class="modal-close" data-close-modal="modal-archive" aria-label="關閉">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true">
@@ -689,6 +704,7 @@
       <div id="archive-tabs" class="filter-tabs">
         <button type="button" class="tab-chip is-active" data-archive-tab="destinies">前世宿命轉生</button>
         <button type="button" class="tab-chip" data-archive-tab="imprints">跨世印記</button>
+        <button type="button" class="tab-chip" data-archive-tab="astrolabe">真相星盤</button>
         <button type="button" class="tab-chip" data-archive-tab="history">歷代輪迴</button>
       </div>
       <div class="modal-body">
@@ -701,6 +717,17 @@
         <div id="imprints-pane" class="hidden">
           <div id="archive-synergies-box" class="archive-synergies-box hidden"></div>
           <div id="imprints-grid" class="imprints-grid"></div>
+        </div>
+        <div id="astrolabe-pane" class="hidden">
+          <div class="astrolabe-header">
+            <div class="astrolabe-kicker">輪迴真相星盤</div>
+            <div id="astrolabe-status-text" class="astrolabe-status-text">已銘刻 0 / 4 塊碎片</div>
+          </div>
+          <div id="astrolabe-wheel-wrap" class="astrolabe-wheel-wrap" aria-label="真相星盤"></div>
+          <div class="astrolabe-section-label">封印證詞碎片</div>
+          <div id="astrolabe-fragments-list" class="astrolabe-fragments-list"></div>
+          <div class="astrolabe-section-label">四大核心靈魂角色・跨世記憶</div>
+          <div id="astrolabe-souls-list" class="astrolabe-souls-list"></div>
         </div>
         <div id="history-pane" class="hidden">
           <div id="archive-echoes-box" class="archive-echoes-box hidden"></div>
@@ -742,7 +769,7 @@
           <ul class="guide-list">
             <li><strong>三幕推進</strong>：旅途隨局勢逐步演進，早年種下的伏筆會於往後悄然迴響。</li>
             <li><strong>命運翻牌</strong>：偶爾會遇上三選一的翻牌試煉，考驗你的直覺與手中所握之物。</li>
-            <li><strong>跨世輪迴</strong>：每世解鎖的稱號、<span class="nowrap">20 種結局</span>、「前世宿命」與跨世印記皆會雲端長存，延續至下一世。</li>
+            <li><strong>跨世輪迴</strong>：每世解鎖的稱號、<span class="nowrap">22 種結局</span>、「前世宿命」與跨世印記皆會雲端長存，延續至下一世。</li>
           </ul>
         </div>
         <div class="btn-grid-2">
@@ -789,6 +816,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261229d"></script>
+  <script type="module" src="./app.js?v=20261229e"></script>
 </body>
 </html>

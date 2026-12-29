@@ -1,12 +1,12 @@
 /* ==========================================================================
-   《意識之途：無盡命運》 — 暗黑奇幻低頻擬音 Web Audio 合成引擎 (v20261229d)
+   《意識之途：無盡命運》 — 暗黑奇幻低頻擬音 Web Audio 合成引擎 (v20261229e)
    設計原則：
      - 徹底廢除高頻電子嗶嗶聲與方波提示音
      - 以低頻、柔和、有材質感的羊皮紙摩擦、古木輕叩、幽霧氣流、大提琴低鳴、心跳與暗銅鐘為核心
      - 內建動態壓縮防爆音總線與一鍵靜音持久化
    ========================================================================== */
 
-import { GAME_ID } from "./data-meta.js?v=20261229d";
+import { GAME_ID } from "./data-meta.js?v=20261229e";
 
 const LS_MUTE_KEY = `${GAME_ID}_audioMuted`;
 
@@ -549,6 +549,68 @@ class FantasyAudioEngine {
     const chord = isCrimson ? [73.42, 110.0, 146.83] : [98.0, 146.83, 196.0];
     this._celloChord(ctx, chord, 0, 1.55, 0.038, 310);
     this._bronzeBell(ctx, isCrimson ? 98.0 : 110.0, 0.06, 1.65, 0.048);
+  }
+
+  // 輪迴真相碎片收錄：幽深大提琴五度長弓 + 遠方暗銅單響 + 輕微羊皮紙低風
+  playTruthFragment() {
+    const ctx = this.unlock();
+    if (!ctx) return;
+    this._filteredNoise(ctx, {
+      duration: 0.75,
+      filterType: "bandpass",
+      freqStart: 540,
+      freqEnd: 240,
+      q: 1.6,
+      attack: 0.16,
+      peak: 0.032
+    });
+    this._celloChord(ctx, [82.41, 123.47, 164.81], 0.02, 2.1, 0.042, 320);
+    this._bronzeBell(ctx, 123.47, 0.1, 2.25, 0.052);
+  }
+
+  // 終極隱藏真結局（E21 焚毀織機 / E22 執掌星軌）：史詩低頻暗黑擬音
+  playTrueEnding(variant = "burn_loom") {
+    const ctx = this.unlock();
+    if (!ctx) return;
+    if (variant === "claim_loom") {
+      // 執掌星軌：莊嚴低頻星際共鳴 + 王座雙響暗銅鐘
+      this._filteredNoise(ctx, {
+        duration: 1.05,
+        filterType: "lowpass",
+        freqStart: 360,
+        freqEnd: 140,
+        q: 1.25,
+        attack: 0.25,
+        peak: 0.038
+      });
+      this._celloChord(ctx, [73.42, 110.0, 146.83, 220.0], 0, 2.9, 0.042, 330);
+      this._bronzeBell(ctx, 98.0, 0.05, 2.8, 0.064);
+      this._bronzeBell(ctx, 146.83, 0.72, 2.6, 0.048);
+    } else {
+      // 焚毀織機：暗火裂帛低噪 + 破籠解放低弦 + 深沉餘燼鐘鳴
+      this._filteredNoise(ctx, {
+        startOffset: 0,
+        duration: 0.28,
+        filterType: "bandpass",
+        freqStart: 980,
+        freqEnd: 380,
+        q: 1.5,
+        attack: 0.015,
+        peak: 0.062
+      });
+      this._filteredNoise(ctx, {
+        startOffset: 0.12,
+        duration: 1.0,
+        filterType: "lowpass",
+        freqStart: 420,
+        freqEnd: 110,
+        q: 1.1,
+        attack: 0.1,
+        peak: 0.065
+      });
+      this._celloChord(ctx, [82.41, 123.47, 196.0], 0.16, 2.6, 0.044, 340);
+      this._bronzeBell(ctx, 110.0, 0.2, 2.75, 0.058);
+    }
   }
 }
 

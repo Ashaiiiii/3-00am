@@ -4,7 +4,7 @@
 
 export const GAME_ID = "consciousness-odyssey";
 export const GAME_VERSION = "1.0";
-export const ASSET_VERSION = "20261229d";
+export const ASSET_VERSION = "20261229e";
 
 export const DESTINY_TAG_IDS = [
   "#王權血脈",
@@ -309,7 +309,7 @@ export const TITLES = [
   { id: "T03", name: "輪迴十世", category: "里程碑", icon: "infinity", desc: "十世記憶於靈魂深處匯聚成河。", hint: "累計走完十世輪迴" },
   { id: "T04", name: "因果編織者", category: "里程碑", icon: "🕸️", desc: "命運絲線喺你指尖瘋狂收束爆發。", hint: "單局內引動至少 5 次因果連鎖並存活" },
   { id: "T05", name: "死神常客", category: "里程碑", icon: "💀", desc: "連冥河擺渡人都記得你中意飲咩茶。", hint: "歷盡老去、被殺、收債與心神崩潰四種歸宿" },
-  { id: "T06", name: "意識真神", category: "里程碑", icon: "👁️", desc: "見證過所有二十條命運終章嘅至高存在。", hint: "收齊全部二十條命運終局" },
+  { id: "T06", name: "意識真神", category: "里程碑", icon: "👁️", desc: "見證過至少二十條命運終章嘅至高存在。", hint: "見證至少二十條命運終章" },
   // 王權與江湖 (7)
   { id: "T07", name: "黃金賢王", category: "王權江湖", icon: "👑", desc: "令王城萬民歌頌百載嘅明君。", hint: "於第三幕以仁德與正念穩住王座盛世" },
   { id: "T08", name: "血腥暴君", category: "王權江湖", icon: "🩸", desc: "以鐵腕同鮮血築起恐懼王座。", hint: "於王座公審中以鐵腕終局立威" },
@@ -545,6 +545,30 @@ export const ENDINGS = [
     icon: "🌌",
     epilogue: "造物主微笑住遞過嗰本空白書頁，而你提筆寫低第一條新法則：「凡意識醒覺者，皆可自由改寫命運。」書頁合上，你望向螢幕外面嘅自己——下一世，想點玩？",
     hint: "見證過足夠多的命運終章，素白的書頁便會為你翻開。"
+  },
+  {
+    id: "E21",
+    title: "焚毀織機・破籠而出",
+    category: "true_end",
+    categoryLabel: "隱藏真結局",
+    deathType: "epic",
+    trueEndVariant: "burn_loom",
+    isGrandTrueEnd: true,
+    icon: "flame",
+    epilogue: "你將所有殘留嘅記憶與不甘一併擲入織機核心。銀線寸寸崩斷，白塔與深淵嘅虛影喺烈焰裡無聲瓦解。你再冇讀檔、亦冇轉生，只係踏出碎裂嘅霧門，第一次呼吸到冇劇本嘅風——真實得會痛，卻真正屬於你。",
+    hint: "當足夠碎片在星盤上呼應，第三幕盡頭將浮現一道問句。"
+  },
+  {
+    id: "E22",
+    title: "執掌星軌・成為新神",
+    category: "true_end",
+    categoryLabel: "隱藏真結局",
+    deathType: "epic",
+    trueEndVariant: "claim_loom",
+    isGrandTrueEnd: true,
+    icon: "galaxy",
+    epilogue: "你接過逐漸冷卻嘅織梭，將自己嘅意識熔鑄成橫亙萬世嘅星軌。從此白塔聖女、惡魔、將軍同審判庭長皆按你嘅新律呼吸，無數迷霧中醒來嘅凡人會聽見你嘅低語——只係再無人記得，你曾經都只係一粒行喺石路上嘅微塵。",
+    hint: "當足夠碎片在星盤上呼應，第三幕盡頭將浮現一道問句。"
   }
 ];
 
@@ -781,3 +805,116 @@ export const RELIC_SYNERGIES = [
 ];
 
 export const RELIC_SYNERGIES_BY_ID = Object.fromEntries(RELIC_SYNERGIES.map((s) => [s.id, s]));
+
+// ---------- 四大核心靈魂角色（跨世記憶支柱） ----------
+export const SOUL_CHARACTERS = [
+  {
+    id: "saintess",
+    name: "白塔聖女",
+    subtitle: "WHITE TOWER SAINTESS",
+    icon: "feather",
+    entityId: "chained_angel",
+    aura: "cyan",
+    fragmentId: "frag_saintess",
+    tierCards: { 2: "C127", 3: "C128" },
+    sealedWhisper: "「白塔聖鐘每一聲，都喺度遮蓋某個人遺忘咗嘅哭聲。」"
+  },
+  {
+    id: "demon",
+    name: "十字路口惡魔",
+    subtitle: "ABYSS BROKER",
+    icon: "drop",
+    entityId: "crimson_demon",
+    aura: "crimson",
+    fragmentId: "frag_demon",
+    tierCards: { 2: "C129", 3: "C130" },
+    sealedWhisper: "「紅月十字路口從來冇門牌——連賣貨嘅人都唔准離開。」"
+  },
+  {
+    id: "general",
+    name: "鐵面將軍",
+    subtitle: "IRON-MASK GENERAL",
+    icon: "shield",
+    entityId: "sword_saint",
+    aura: "gold",
+    fragmentId: "frag_general",
+    tierCards: { 2: "C131", 3: "C132" },
+    sealedWhisper: "「鐵面下面遮住嘅，係一場永遠打唔完嘅舊戰場。」"
+  },
+  {
+    id: "inquisitor",
+    name: "白塔審判庭長",
+    subtitle: "GRAND INQUISITOR",
+    icon: "tower",
+    entityId: "inquisitor_paladin",
+    aura: "silver",
+    fragmentId: "frag_inquisitor",
+    tierCards: { 2: "C133", 3: "C134" },
+    sealedWhisper: "「天平唔係用來秤量善惡，係用來確保無人記得上一次清算。」"
+  }
+];
+
+export const SOUL_CHARACTERS_BY_ID = Object.fromEntries(SOUL_CHARACTERS.map((c) => [c.id, c]));
+
+// ---------- 輪迴真相碎片（共 4 塊，收集於前世檔案館「真相星盤」） ----------
+export const TRUTH_FRAGMENTS = [
+  {
+    id: "frag_saintess",
+    charId: "saintess",
+    quadrant: "N",
+    code: "I",
+    title: "忘憶之鐘・聖堂封存",
+    shortTitle: "忘憶之鐘",
+    icon: "feather",
+    tone: "cyan",
+    sealedTitle: "北極星位 · 封印中",
+    sealedHint: "聖歌停歇之處，仍有人守著被抹去的禱詞。",
+    coreClue: "白塔以記憶為薪柴維持高牆安穩；每逢有意識醒覺，聖堂鐘聲便會洗去凡世殘響。",
+    testimony: "「白塔聖女喺風雪中解下眼紗：『你以為每世喺迷霧醒來只係失憶？唔係——白塔每百年敲響忘憶鐘，抽走所有醒覺者嘅舊名字去餵養結界。佢哋唔怕惡魔，最怕有人帶住完整記憶返到呢條石路。』」"
+  },
+  {
+    id: "frag_demon",
+    charId: "demon",
+    quadrant: "E",
+    code: "II",
+    title: "十字契枷・守門囚徒",
+    shortTitle: "十字契枷",
+    icon: "drop",
+    tone: "crimson",
+    sealedTitle: "東曜星位 · 封印中",
+    sealedHint: "紅月之下，算盤與紅墨背後藏著一紙不敢翻開的舊約。",
+    coreClue: "惡魔並非深淵之主，而是同樣被鎖在路口、必須靠收割選擇來償還債期的舊代旅人。",
+    testimony: "「十字路口惡魔第一次收起嬉笑，掀開袖口一道發灰嘅銀紋：『我唔係想賣你命，我係同你一樣，前世行錯一步、唔夠狠心焚毀張契，結果被織機釘死喺呢個路口做莊家。想我放你走？先搵法子燒爛我背後條星線。』」"
+  },
+  {
+    id: "frag_general",
+    charId: "general",
+    quadrant: "S",
+    code: "III",
+    title: "裂甲殘碑・重複戰線",
+    shortTitle: "裂甲殘碑",
+    icon: "shield",
+    tone: "gold",
+    sealedTitle: "南樞星位 · 封印中",
+    sealedHint: "烽火熄了又燃，鐵面之下銘刻著無數同名墓碑。",
+    coreClue: "王城兵變與黑死圍城每代重演，鐵面將軍在無數次戰死與復位間記起了前世同袍的劍痕。",
+    testimony: "「鐵面將軍敲落額角裂開嘅鐵面，露出無數道重合嘅劍疤：『呢場兵變我已經輸過十七次，贏過九次，每次王座易主第二日，邊境都準時起霧。戰爭唔係為了王冠，係有人用無數次死局篩選唯一斬得斷星線嘅意識。』」"
+  },
+  {
+    id: "frag_inquisitor",
+    charId: "inquisitor",
+    quadrant: "W",
+    code: "IV",
+    title: "織機原卷・裁決之源",
+    shortTitle: "織機原卷",
+    icon: "tower",
+    tone: "silver",
+    sealedTitle: "西墜星位 · 封印中",
+    sealedHint: "審判席最底層的羊皮卷，從未沾上過凡人的墨跡。",
+    coreClue: "「意識織機」把萬千輪迴織成穩定秩序；審判庭長長年處決異端，實為阻止織機失控崩解。",
+    testimony: "「白塔審判庭長將密封銀卷按喺天平上：『我處決過無數如你般嘅異端，唔係信神，係睇過織機熄火嘅一剎——成片星空都會失去重量。但你已經帶住咁多舊記憶行到今日……第三幕盡頭，該由你揀燒咗佢，定坐上個位。』」"
+  }
+];
+
+export const TRUTH_FRAGMENTS_BY_ID = Object.fromEntries(TRUTH_FRAGMENTS.map((f) => [f.id, f]));
+

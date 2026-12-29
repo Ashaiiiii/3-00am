@@ -6,7 +6,7 @@
      - 全 18 / 18 油畫立繪已完成並無縫羽化融圖（含全套突襲、前世重逢與永生紀元登場角色）
    ========================================================================== */
 
-const V = "20261229d";
+const V = "20261229e";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -371,14 +371,28 @@ export const CARD_VISUALS = {
   C119: { scene: "astral_time_gate", location: "十世輪迴古井", entity: "mirror_self" },
   C120: { scene: "astral_time_gate", location: "造物主素白書桌" },
 
-  // 隱藏彩蛋卡（C121–C122）、半路突襲卡（C123–C125）與前世宿敵卡（C126）
+  // 隱藏彩蛋卡（C121–C122）、半路突襲卡（C123–C125）、前世宿敵卡（C126）與輪迴真相卡（C127–C135）
   C121: { scene: "astral_time_gate", location: "意識深處・雙重命運裂隙", variant: "double_destiny", entity: "mirror_self" },
   C122: { scene: "misty_star_crossroads", location: "荒原盡頭・無名石碑", variant: "monolith_glow", weatherOverride: "golden_leaves" },
   C123: { scene: "misty_tavern_alley", location: "雨夜暗巷・半路伏擊", variant: "clocktower", weatherOverride: "bloodmoon", entity: "shadow_assassin" },
   C124: { scene: "white_tower_cathedral", location: "白塔關卡・攔路封鎖", variant: "plaza_dusk", weatherOverride: "holy_beams", entity: "inquisitor_paladin" },
   C125: { scene: "crimson_abyss_crossroads", location: "紅月荒徑・深淵截殺", weatherOverride: "bloodmoon", entity: "demon_collector" },
-  C126: { scene: "astral_time_gate", location: "鏡面裂隙・前世審判場", variant: "double_destiny", weatherOverride: "time_rift", entity: "mirror_self" }
+  C126: { scene: "astral_time_gate", location: "鏡面裂隙・前世審判場", variant: "double_destiny", weatherOverride: "time_rift", entity: "mirror_self" },
+  C127: { scene: "white_tower_cathedral", location: "偏殿裂鐘樓", variant: "moon_bell", weatherOverride: "stardust", entity: "chained_angel" },
+  C128: { scene: "white_tower_cathedral", location: "聖山風雪・忘憶鐘樓", variant: "snow_tower", weatherOverride: "stardust", entity: "chained_angel" },
+  C129: { scene: "crimson_abyss_crossroads", location: "紅月舊帳・黑曜路口", weatherOverride: "bloodmoon", entity: "crimson_demon" },
+  C130: { scene: "crimson_abyss_crossroads", location: "十字路口盡頭・契枷石階", variant: "abyss_verdict", weatherOverride: "bloodmoon", entity: "crimson_demon" },
+  C131: { scene: "misty_star_crossroads", location: "邊境殘營・重複烽火", variant: "night_camp", weatherOverride: "embers", entity: "sword_saint" },
+  C132: { scene: "stone_citadel_throne", location: "孤城斷戟・裂甲殘碑", variant: "siege_gate", weatherOverride: "embers", entity: "sword_saint" },
+  C133: { scene: "white_tower_cathedral", location: "審判密席・傾斜天平", variant: "council", weatherOverride: "holy_beams", entity: "inquisitor_paladin" },
+  C134: { scene: "white_tower_cathedral", location: "白塔地底・密封密閣", variant: "vault_archive", weatherOverride: "stardust", entity: "inquisitor_paladin" },
+  C135: { scene: "astral_time_gate", location: "意識之源・織機盡頭", variant: "loom_finale", weatherOverride: "time_rift", entity: "mirror_self" }
 };
+
+const SAINTESS_CARDS = new Set(["C040", "C071", "C127", "C128"]);
+const GENERAL_CARDS = new Set(["C020", "C131", "C132"]);
+const INQUISITOR_CARDS = new Set(["C061", "C067", "C069", "C094", "C124", "C133", "C134"]);
+const DEMON_TRUTH_CARDS = new Set(["C129", "C130"]);
 
 export function resolveCardVisual(card, run, meta) {
   const cid = card && card.id ? card.id : "C001";
@@ -395,9 +409,9 @@ export function resolveCardVisual(card, run, meta) {
   let location = base.location || scene.name;
 
   // 動態印記／異變立繪切換
-  if (cid === "C031" && imprints.includes("killed_demon")) {
+  if ((cid === "C031" || DEMON_TRUTH_CARDS.has(cid)) && imprints.includes("killed_demon")) {
     entityId = "redhead_demon_heir";
-    location = "猩紅提燈路口";
+    if (cid === "C031") location = "猩紅提燈路口";
     auraOverride = "crimson";
   } else if (cid === "C048" && imprints.includes("saved_dragon")) {
     entityId = "silver_dragon";
@@ -413,11 +427,29 @@ export function resolveCardVisual(card, run, meta) {
   const entity = entityId && ENTITIES[entityId] ? { ...ENTITIES[entityId] } : null;
   if (entity && auraOverride) entity.aura = auraOverride;
 
-  if (cid === "C126" && entity && run && run.flags && run.flags.activeRivalEcho) {
-    const echo = run.flags.activeRivalEcho;
-    entity.name = echo.archetype || "前世殘影";
-    entity.subtitle = "PAST-LIFE RIVAL";
-    entity.aura = "crimson";
+  if (entity) {
+    if (SAINTESS_CARDS.has(cid) && entityId === "chained_angel") {
+      entity.name = "白塔聖女";
+      entity.subtitle = "WHITE TOWER SAINTESS";
+      entity.aura = "cyan";
+    } else if (GENERAL_CARDS.has(cid)) {
+      entity.name = "鐵面將軍";
+      entity.subtitle = "IRON-MASK GENERAL";
+      entity.aura = "gold";
+    } else if (INQUISITOR_CARDS.has(cid) && entityId === "inquisitor_paladin") {
+      entity.name = "白塔審判庭長";
+      entity.subtitle = "GRAND INQUISITOR";
+      entity.aura = "silver";
+    } else if (cid === "C135") {
+      entity.name = "意識織機・命運原點";
+      entity.subtitle = "SOURCE OF THE LOOM";
+      entity.aura = "gold";
+    } else if (cid === "C126" && run && run.flags && run.flags.activeRivalEcho) {
+      const echo = run.flags.activeRivalEcho;
+      entity.name = echo.archetype || "前世殘影";
+      entity.subtitle = "PAST-LIFE RIVAL";
+      entity.aura = "crimson";
+    }
   }
 
   return {

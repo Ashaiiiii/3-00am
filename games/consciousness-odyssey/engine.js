@@ -15,10 +15,14 @@ import {
   FATE_RELICS,
   FATE_RELICS_BY_TAG,
   RELIC_SYNERGIES,
-  RELIC_SYNERGIES_BY_ID
-} from "./data-meta.js?v=20261229d";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261229d";
-import { CARD_VISUALS } from "./visuals.js?v=20261229d";
+  RELIC_SYNERGIES_BY_ID,
+  SOUL_CHARACTERS,
+  SOUL_CHARACTERS_BY_ID,
+  TRUTH_FRAGMENTS,
+  TRUTH_FRAGMENTS_BY_ID
+} from "./data-meta.js?v=20261229e";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261229e";
+import { CARD_VISUALS } from "./visuals.js?v=20261229e";
 
 // ---------- 樹大招風 & 極端業力針對卡池 ----------
 const TALL_POPPY_CARDS = new Set(["C024", "C027", "C061", "C063", "C069", "C092", "C094", "C106"]);
@@ -58,7 +62,203 @@ const ENLIGHTENMENT_CARDS = new Set([
 const CORRUPTION_RESIST_CARDS = new Set(["C091", "C095", "C103", "C111", "C112"]);
 const POOL_G_IDS = /^C(09[1-9]|10[0-5])$/;
 
-// ---------- 四位核心 NPC 同世反覆重逢記憶 ----------
+// ---------- 核心 NPC 記憶映射（保留舊有同世重逢 + 強化 4 大靈魂角色跨世記憶） ----------
+export const SOUL_CHAR_CARD_MAP = {
+  // 白塔聖女
+  C040: "saintess",
+  C071: "saintess",
+  C127: "saintess",
+  C128: "saintess",
+  // 十字路口惡魔
+  C031: "demon",
+  C032: "demon",
+  C033: "demon",
+  C035: "demon",
+  C043: "demon",
+  C045: "demon",
+  C091: "demon",
+  C095: "demon",
+  C111: "demon",
+  C129: "demon",
+  C130: "demon",
+  // 鐵面將軍
+  C020: "general",
+  C027: "general",
+  C063: "general",
+  C131: "general",
+  C132: "general",
+  // 白塔審判庭長
+  C061: "inquisitor",
+  C062: "inquisitor",
+  C067: "inquisitor",
+  C069: "inquisitor",
+  C094: "inquisitor",
+  C124: "inquisitor",
+  C133: "inquisitor",
+  C134: "inquisitor"
+};
+
+export const SOUL_TIER_CARDS = {
+  saintess: { 2: "C127", 3: "C128" },
+  demon: { 2: "C129", 3: "C130" },
+  general: { 2: "C131", 3: "C132" },
+  inquisitor: { 2: "C133", 3: "C134" }
+};
+
+export const SOUL_CHOICE_ATTITUDES = {
+  saintess: {
+    c40_blade: { attitude: "defeated", note: "強行逼壓聖堂異變" },
+    c40_slay: { attitude: "betrayed", note: "親手斬殺被附身嘅聖女" },
+    c40_d_lie: { attitude: "betrayed", note: "欺瞞聖堂並背棄誓約" },
+    c40_d_sign: { attitude: "secret", note: "於聖堂簽下禁忌血約" },
+    c71_escort: { attitude: "saved", note: "護送聖女走過風雪石道" },
+    c71_e_spark: { attitude: "saved", note: "以星火守護聖女最後遺願" },
+    c71_e_burial: { attitude: "allied", note: "親手安葬並守住聖女祕密" },
+    c71_free: { attitude: "allied", note: "還她自由不再困於白塔" },
+    c71_steal: { attitude: "betrayed", note: "奪走聖女最後遺物" }
+  },
+  demon: {
+    c35_tower: { attitude: "betrayed", note: "將惡魔之子出賣俾白塔審判庭" },
+    c31_rip: { attitude: "betrayed", note: "偷撕血契免責條款反咬一口" },
+    c32_cheat: { attitude: "betrayed", note: "喺深淵骰局出千算計" },
+    c32_expose: { attitude: "betrayed", note: "當眾掀翻賭桌揭發作弊" },
+    c40_slay: { attitude: "betrayed", note: "喺聖堂斬斷惡魔寄體" },
+    c40_d_lie: { attitude: "betrayed", note: "對深淵口頭失信欺瞞" },
+    c43_assassinate: { attitude: "betrayed", note: "喺惡魔議會暗殺主戰派魔爵" },
+    c91_f_all: { attitude: "defeated", note: "揮刃劈斷討債鎖鏈正面反抗" },
+    c91_f_flee: { attitude: "betrayed", note: "硬撐破窗逃脫賴帳" },
+    c111_slay_god: { attitude: "defeated", note: "高舉聖劍斬向深淵本源" },
+    c111_u_all: { attitude: "defeated", note: "強奪熔岩王座篡位" },
+    c35_teach: { attitude: "saved", note: "暗中庇護惡魔之子" },
+    c35_h_cloak: { attitude: "saved", note: "用披風遮掩惡魔之子逃過追捕" },
+    c35_h_decoy: { attitude: "allied", note: "設計調虎離山留下一份人情" },
+    c43_dirt: { attitude: "allied", note: "於深淵議會聯手交換情報" },
+    c43_ab_quiet: { attitude: "allied", note: "低調達成暗盟" }
+  },
+  general: {
+    c20_ally: { attitude: "allied", note: "答應與鐵面將軍並肩兵變" },
+    c20_a_spare: { attitude: "saved", note: "兵變時留住無辜殘卒性命" },
+    c20_a_all: { attitude: "allied", note: "與將軍鐵腕平定王城" },
+    c20_trap: { attitude: "betrayed", note: "設局反噬鐵面將軍" },
+    c20_report: { attitude: "betrayed", note: "向朝廷告發鐵面將軍兵變" },
+    c27_duel: { attitude: "defeated", note: "城牆外正面迎擊死士鐵騎" },
+    c27_d_power: { attitude: "defeated", note: "以強橫武力逼退軍陣" },
+    c27_d_wit: { attitude: "secret", note: "識破圍城陣勢暗藏嘅重複規律" },
+    c63_duel: { attitude: "defeated", note: "於修道院與墮落聖騎士決鬥" },
+    c63_d_counter: { attitude: "defeated", note: "精準反制鐵甲重劍" },
+    c63_d_spare: { attitude: "saved", note: "劍下留情未取舊將性命" },
+    c63_awaken: { attitude: "saved", note: "喚醒騎士失落嘅舊日記憶" },
+    c63_sneak: { attitude: "allied", note: "暗中讓道避開無謂血戰" }
+  },
+  inquisitor: {
+    c61_breakout: { attitude: "defeated", note: "從白塔審判庭正面殺出重圍" },
+    c61_free_angel: { attitude: "betrayed", note: "劫走白塔封禁嘅被囚存在" },
+    c62_l_keep: { attitude: "secret", note: "隱匿告解室裡觸及禁忌嘅證詞" },
+    c62_l_expose: { attitude: "defeated", note: "當眾掀開白塔秘聞" },
+    c67_saint: { attitude: "allied", note: "與白塔聖座維持脆弱秩序" },
+    c67_expose: { attitude: "betrayed", note: "喺金色長廊揭破審判庭偽善" },
+    c67_e_public: { attitude: "betrayed", note: "公開撕裂白塔威信" },
+    c67_e_deal: { attitude: "secret", note: "握住密卷與庭長私下交換籌碼" },
+    c67_library: { attitude: "secret", note: "窺探白塔封印最底層嘅原卷" },
+    c69_truth: { attitude: "secret", note: "喺心靈天平前直視失落記憶" },
+    c69_t_face: { attitude: "secret", note: "硬扛天平審問觸及真相" },
+    c69_cut: { attitude: "defeated", note: "一刀斬斷審判庭心靈天平" },
+    c94_dirt: { attitude: "secret", note: "捏住審判庭把柄迫使退讓" },
+    c94_fight: { attitude: "defeated", note: "於聖光山坡正面硬撼審判長" },
+    c94_f_break: { attitude: "defeated", note: "衝破白銀騎士封鎖陣" },
+    c124_break: { attitude: "defeated", note: "於關卡強行突破審判長攔截" },
+    c124_submit: { attitude: "allied", note: "暫時低頭接受白塔監控" }
+  }
+};
+
+export function createDefaultNpcMemory() {
+  const out = {};
+  SOUL_CHARACTERS.forEach((c) => {
+    out[c.id] = {
+      tier: 0,
+      encounters: 0,
+      lastRunMet: 0,
+      lastCardTitle: "",
+      lastAction: "",
+      betrayed: false,
+      betrayalReason: "",
+      saved: false,
+      allied: false,
+      defeated: false,
+      secretTouched: false,
+      attitudes: []
+    };
+  });
+  return out;
+}
+
+export function normalizeSoulMemoryEntry(raw, charId, imprints = [], truthFragments = []) {
+  const base = {
+    tier: 0,
+    encounters: 0,
+    lastRunMet: 0,
+    lastCardTitle: "",
+    lastAction: "",
+    betrayed: false,
+    betrayalReason: "",
+    saved: false,
+    allied: false,
+    defeated: false,
+    secretTouched: false,
+    attitudes: []
+  };
+  const src = raw && typeof raw === "object" ? raw : {};
+  const attitudes = [...new Set(toArray(src.attitudes).map(String).filter(Boolean))].slice(0, 8);
+  let betrayed = Boolean(src.betrayed || attitudes.includes("betrayed"));
+  let betrayalReason = String(src.betrayalReason || "").trim().slice(0, 80);
+  let defeated = Boolean(src.defeated || attitudes.includes("defeated"));
+  let saved = Boolean(src.saved || attitudes.includes("saved"));
+  let allied = Boolean(src.allied || attitudes.includes("allied"));
+  let secretTouched = Boolean(src.secretTouched || attitudes.includes("secret"));
+  let tier = Math.max(0, Math.min(3, Math.floor(Number(src.tier) || 0)));
+  let encounters = Math.max(0, Math.floor(Number(src.encounters) || 0));
+
+  // 舊存檔印記自動補齊跨世因果，嚴格防止劇情穿幫
+  if (charId === "demon") {
+    if (imprints.includes("killed_demon")) {
+      betrayed = true;
+      defeated = true;
+      if (!betrayalReason) betrayalReason = "前世曾親手斬斷惡魔化身";
+      if (!attitudes.includes("betrayed")) attitudes.push("betrayed");
+      encounters = Math.max(1, encounters);
+      tier = Math.max(1, tier);
+    } else if (imprints.includes("cheated_demon")) {
+      betrayed = true;
+      if (!betrayalReason) betrayalReason = "前世曾於深淵骰局出千賴帳";
+      if (!attitudes.includes("betrayed")) attitudes.push("betrayed");
+      encounters = Math.max(1, encounters);
+      tier = Math.max(1, tier);
+    }
+  }
+
+  const charDef = SOUL_CHARACTERS_BY_ID[charId];
+  if (charDef && truthFragments.includes(charDef.fragmentId)) {
+    tier = 3;
+    secretTouched = true;
+    encounters = Math.max(1, encounters);
+  }
+
+  return {
+    tier,
+    encounters,
+    lastRunMet: Math.max(0, Math.floor(Number(src.lastRunMet) || 0)),
+    lastCardTitle: String(src.lastCardTitle || "").slice(0, 36),
+    lastAction: String(src.lastAction || "").slice(0, 60),
+    betrayed,
+    betrayalReason,
+    saved,
+    allied,
+    defeated,
+    secretTouched,
+    attitudes
+  };
+}
+
 export const CORE_NPC_CARD_MAP = {
   // 十字路口惡魔
   C031: "demon",
@@ -70,6 +270,28 @@ export const CORE_NPC_CARD_MAP = {
   C091: "demon",
   C095: "demon",
   C111: "demon",
+  C129: "demon",
+  C130: "demon",
+  // 白塔聖女
+  C040: "saintess",
+  C071: "saintess",
+  C127: "saintess",
+  C128: "saintess",
+  // 鐵面將軍
+  C020: "general",
+  C027: "general",
+  C063: "general",
+  C131: "general",
+  C132: "general",
+  // 白塔審判庭長
+  C061: "inquisitor",
+  C062: "inquisitor",
+  C067: "inquisitor",
+  C069: "inquisitor",
+  C094: "inquisitor",
+  C124: "inquisitor",
+  C133: "inquisitor",
+  C134: "inquisitor",
   // 盲眼琴女
   C003: "bard",
   C075: "bard",
@@ -96,6 +318,21 @@ const STANCE_LABELS = {
 };
 
 const CORE_NPC_INFO = {
+  saintess: {
+    name: "白塔聖女",
+    lines: {
+      friendly: "「鐘聲隔唔住熟悉嘅步聲。上次喺{lastCard}{lastEvent}，我仲記得你手上留低嗰點微光。」",
+      wary: "「第 {count} 次見面喇。上次喺{lastCard}{lastEvent}，你今次仲敢唔敢聽真話？」",
+      hostile: "「……係你。上次喺{lastCard}{lastEvent}之後，聖堂嗰盞白燈到今日都仲唔肯重燃。」",
+      indebted: "「上次喺{lastCard}{lastEvent}，你守住咗我唔敢講出口嘅名。」"
+    },
+    crossLines: {
+      friendly: "「你竟然帶住前世嘅溫度返嚟……上一次{lastEvent}，我一直等緊你再次經過呢座白塔。」",
+      wary: "「前世嘅風雪未散，今世又撞見你。上次喺{lastCard}{lastEvent}，今次唔知你會企喺邊一邊？」",
+      hostile: "「唔好裝作唔記得我。前世喺{lastCard}，你曾經{lastEvent}——忘憶鐘洗唔走我記住嘅寒意。」",
+      indebted: "「前世受過你一份庇護（{lastEvent}）。今次如果聖堂鐘響，我會替你留一條暗路。」"
+    }
+  },
   demon: {
     name: "十字路口惡魔",
     lines: {
@@ -103,6 +340,42 @@ const CORE_NPC_INFO = {
       wary: "「第 {count} 次撞見你囉。上次喺{lastCard}{lastEvent}，今次你條靈魂又諗緊啲咩花招？」",
       hostile: "「嘖，冤家路窄！上次喺{lastCard}{lastEvent}嗰筆帳，我仲幫你留住喺紅皮冊入面啊。」",
       indebted: "「哎呀，我嘅熟客！上次喺{lastCard}{lastEvent}，今日應該係嚟傾下期條款定係加碼？」"
+    },
+    crossLines: {
+      friendly: "「哈哈，你仲肯返嚟搵舊拍檔？前世喺{lastCard}{lastEvent}，呢筆人情我一路留到今世。」",
+      wary: "「換咗副皮囊又想嚟路口行一轉？前世喺{lastCard}{lastEvent}，今次開價前最好諗清楚先。」",
+      hostile: "「冷笑乜？你當紅皮帳冊會隨你死一次就清零？前世喺{lastCard}，你{lastEvent}——今世仲敢當無事發生？」",
+      indebted: "「前世你{lastEvent}，我差啲唔記得自己原來仲欠個人情。講啦，今世想套咩料？」"
+    }
+  },
+  general: {
+    name: "鐵面將軍",
+    lines: {
+      friendly: "「營火仲熱。上次喺{lastCard}{lastEvent}，喺呢場無休止嘅戰局入面，你算係難得嘅同袍。」",
+      wary: "「今世第 {count} 次撞見你嘅劍氣。上次喺{lastCard}{lastEvent}，你條路究竟偏向邊面軍旗？」",
+      hostile: "「鐵面下面睇得分明。上次喺{lastCard}{lastEvent}，我把劍未算忘記嗰筆帳。」",
+      indebted: "「上次喺{lastCard}{lastEvent}，你救落嘅唔止一條兵命。」"
+    },
+    crossLines: {
+      friendly: "「我唔會認錯並肩守過牆頭嘅眼神。前世喺{lastCard}{lastEvent}，今場重演嘅仗，仲肯唔肯再陪我打？」",
+      wary: "「換咗個年紀、換咗把劍，行路嘅停頓卻一模一樣。前世喺{lastCard}{lastEvent}，你究竟記唔記得呢條戰線？」",
+      hostile: "「前世喺{lastCard}，你曾經{lastEvent}！就算霧氣抹走其他人記憶，我鐵面下面嘅傷疤仲替你記實。」",
+      indebted: "「前世欠你一條性命（{lastEvent}）。今世如果城門失守，我替你擋最後一陣。」"
+    }
+  },
+  inquisitor: {
+    name: "白塔審判庭長",
+    lines: {
+      friendly: "「天平難得平穩一息。上次喺{lastCard}{lastEvent}，你算係少數明白秩序重量嘅旅人。」",
+      wary: "「第 {count} 次被帶到天平面前。上次喺{lastCard}{lastEvent}，審判庭嘅卷宗仲未合上。」",
+      hostile: "「異端嘅名字寫咗一次就洗唔甩。上次喺{lastCard}{lastEvent}，今次唔再容你走脫。」",
+      indebted: "「上次喺{lastCard}{lastEvent}，算我破例替你壓住咗一頁控罪。」"
+    },
+    crossLines: {
+      friendly: "「白塔檔案只記罪名，卻記唔住你點解又準時返嚟。前世喺{lastCard}{lastEvent}，今日我破例聽你講多一句。」",
+      wary: "「前世喺{lastCard}{lastEvent}，呢次換副身軀又走入審判席？你到底係異數，定係織機故意留低嘅考題？」",
+      hostile: "「前世喺{lastCard}，你{lastEvent}——就算過咗一次輪迴，異端卷宗依然用最濃嘅黑墨刻住你。」",
+      indebted: "「前世你守住過天平未倒（{lastEvent}），今世我唔會第一時間鎖死你雙手。」"
     }
   },
   bard: {
@@ -370,7 +643,8 @@ export function createDefaultMeta() {
     lastEndingName: "",
     cardHistory: {},
     imprints: [],
-    npcMemory: {},
+    npcMemory: createDefaultNpcMemory(),
+    truthFragments: [],
     deathTypes: [],
     counters: {
       dreamAuctionBids: 0,
@@ -428,12 +702,21 @@ export function normalizeMeta(raw) {
       defeatedAt: Math.max(0, Number(entry.defeatedAt) || Date.now())
     }));
   const truthClues = [...new Set(toArray(raw.truthClues).map((s) => String(s || "").trim()).filter(Boolean))].slice(0, 6);
+  const truthFragments = [
+    ...new Set(toArray(raw.truthFragments).map(String).filter((id) => Boolean(TRUTH_FRAGMENTS_BY_ID[id])))
+  ];
   const unlockedDestinies = [
     ...new Set(toArray(raw.unlockedDestinies).map(String).filter((id) => Boolean(DESTINIES_BY_ID[id])))
   ];
   const discoveredSynergies = [
     ...new Set(toArray(raw.discoveredSynergies).map(String).filter((id) => Boolean(RELIC_SYNERGIES_BY_ID[id])))
   ];
+  const imprints = [...new Set(toArray(raw.imprints).map(String))];
+  const rawNpcMem = raw.npcMemory && typeof raw.npcMemory === "object" ? raw.npcMemory : {};
+  const npcMemory = { ...rawNpcMem };
+  SOUL_CHARACTERS.forEach((c) => {
+    npcMemory[c.id] = normalizeSoulMemoryEntry(rawNpcMem[c.id], c.id, imprints, truthFragments);
+  });
   const rawSel = String(raw.selectedDestinyId || "");
   const selectedDestinyId = rawSel && unlockedDestinies.includes(rawSel) ? rawSel : "";
   const totalRuns = Math.max(0, Number(raw.totalRuns) || 0);
@@ -465,8 +748,9 @@ export function normalizeMeta(raw) {
     lastEndingId: String(raw.lastEndingId || ""),
     lastEndingName: String(raw.lastEndingName || ""),
     cardHistory,
-    imprints: [...new Set(toArray(raw.imprints).map(String))],
-    npcMemory: raw.npcMemory && typeof raw.npcMemory === "object" ? { ...raw.npcMemory } : {},
+    imprints,
+    npcMemory,
+    truthFragments,
     deathTypes: [...new Set(toArray(raw.deathTypes).map(String))],
     counters: {
       dreamAuctionBids: Math.max(0, Number(counters.dreamAuctionBids) || 0),
@@ -717,8 +1001,29 @@ export function getCurrentAct(run) {
   return { act: 3, key: "act3", label: "第三幕・終局收束", shortLabel: "第三幕" };
 }
 
-export function isCardBlockedByAct(card, run, fromQueue = false) {
+export function canTriggerTrueFinale(run, meta) {
+  if (!run || !meta) return false;
+  const runNumber = Math.max(Number(run.flags && run.flags.runNumber) || 0, (Number(meta.totalRuns) || 0) + 1);
+  if ((Number(meta.totalRuns) || 0) < 2 && runNumber < 3) return false;
+  const fragCount = Array.isArray(meta.truthFragments) ? meta.truthFragments.length : 0;
+  if (fragCount < 3) return false;
+  const step = Number(run.step) || 1;
+  const immSteps = Number(run.immortalSteps) || 0;
+  return step >= 14 || (Boolean(run.isImmortal) && immSteps >= 4);
+}
+
+export function isCardBlockedByAct(card, run, fromQueue = false, meta = null) {
   if (!card || !run) return false;
+  if (card.id === "C135" || card.isTrueFinale) {
+    return !canTriggerTrueFinale(run, meta);
+  }
+  if (card.pool === "TRUTH") {
+    const step = Number(run.step) || 1;
+    if (run.isImmortal) return false;
+    if (card.soulTier === 3) return step < 8;
+    if (card.soulTier === 2) return step < 5;
+    return false;
+  }
   if (card.id === "C126") {
     if (!run.flags || !run.flags.activeRivalEcho) return true;
     const step = Number(run.step) || 1;
@@ -1126,6 +1431,10 @@ export function checkCondition(cond, run, meta) {
   if (Array.isArray(cond.allTitles) && !cond.allTitles.every((t) => titles.includes(t))) return false;
   if (typeof cond.minRuns === "number" && (meta.totalRuns || 0) < cond.minRuns) return false;
   if (typeof cond.minEndings === "number" && endings.length < cond.minEndings) return false;
+  if (typeof cond.minTruthFragments === "number") {
+    const fCount = Array.isArray(meta.truthFragments) ? meta.truthFragments.length : 0;
+    if (fCount < cond.minTruthFragments) return false;
+  }
   if (cond.hasLastRunTags && (!Array.isArray(meta.lastRunTags) || meta.lastRunTags.length === 0)) return false;
 
   if (cond.requireFlag) {
@@ -1155,12 +1464,19 @@ export function interpolateText(text, run, meta) {
   const echoStatLine = echo
     ? `最高「${echo.highestStatLabel || "權能"}」${echo.highestStatKey === "karma" && echo.highestStatValue > 0 ? `+${echo.highestStatValue}` : echo.highestStatValue}`
     : "";
+  const frags = Array.isArray(meta && meta.truthFragments) ? meta.truthFragments : [];
+  const fragEchoes = frags
+    .map((id) => (TRUTH_FRAGMENTS_BY_ID[id] ? TRUTH_FRAGMENTS_BY_ID[id].shortTitle : ""))
+    .filter(Boolean)
+    .join("、");
   return String(text)
     .replace(/\{age\}/g, String(run.age || 0))
     .replace(/\{maxAge\}/g, run.isImmortal ? "無窮" : String(run.maxAge || 0))
     .replace(/\{nickname\}/g, meta.nickname || "旅人")
     .replace(/\{lastEndingName\}/g, meta.lastEndingName || "上一場未竟之夢")
     .replace(/\{totalRuns\}/g, String((meta.totalRuns || 0) + 1))
+    .replace(/\{truthFragmentsCount\}/g, String(frags.length))
+    .replace(/\{truthFragmentEchoes\}/g, fragEchoes || "殘缺星音")
     .replace(/\{echoRunLabel\}/g, echo ? (echo.runNumber === (Number(meta.totalRuns) || 0) ? "上一世" : `第 ${echo.runNumber} 世`) : "上一世")
     .replace(/\{echoAge\}/g, echo ? String(echo.finalAge || 0) : "0")
     .replace(/\{echoArchetype\}/g, echo ? String(echo.archetype || "前世殘影") : "前世殘影")
@@ -1172,16 +1488,32 @@ export function interpolateText(text, run, meta) {
 }
 
 const NPC_BETRAYAL_EVENTS = {
+  saintess: {
+    c40_slay: "親手斬殺被附身嘅聖女",
+    c40_d_lie: "欺瞞聖堂並背棄誓約",
+    c71_steal: "奪走聖女最後遺物"
+  },
   demon: {
     c35_tower: "將惡魔之子出賣俾白塔審判庭",
     c31_rip: "偷撕血契免責條款反咬一口",
     c32_cheat: "喺深淵骰局出千算計",
     c32_expose: "當眾掀翻賭桌揭發作弊",
+    c40_slay: "喺聖堂斬斷惡魔寄體",
+    c40_d_lie: "對深淵口頭失信欺瞞",
     c43_assassinate: "喺惡魔議會暗殺主戰派魔爵",
     c91_f_all: "揮刃劈斷討債鎖鏈正面反抗",
     c91_f_flee: "硬撐破窗逃脫賴帳",
     c111_slay_god: "高舉聖劍斬向深淵本源",
     c111_u_all: "強奪熔岩王座篡位"
+  },
+  general: {
+    c20_trap: "設局反噬鐵面將軍",
+    c20_report: "向朝廷告發兵變密謀"
+  },
+  inquisitor: {
+    c61_free_angel: "劫走白塔封禁嘅被囚存在",
+    c67_expose: "喺金色長廊揭破審判庭偽善",
+    c67_e_public: "公開撕裂白塔威信"
   },
   assassin: {
     c64_betray: "向衛兵出賣暗影公會",
@@ -1195,36 +1527,88 @@ const NPC_BETRAYAL_EVENTS = {
 };
 
 const NPC_FRIENDLY_CHOICES = {
-  demon: new Set(["c35_teach", "c35_h_cloak", "c35_h_decoy", "c43_dirt", "c43_ab_quiet"]),
+  saintess: new Set(["c71_escort", "c71_e_spark", "c71_e_burial", "c71_free", "c127_b_guard", "c127_s_seal", "c128_t_record", "c128_t_share_burden"]),
+  demon: new Set(["c35_teach", "c35_h_cloak", "c35_h_decoy", "c43_dirt", "c43_ab_quiet", "c129_s_trade", "c130_slash_chain", "c130_v_burn_page"]),
+  general: new Set(["c20_ally", "c20_a_spare", "c20_a_all", "c63_d_spare", "c63_awaken", "c63_sneak", "c131_m_mark", "c132_o_memorial"]),
+  inquisitor: new Set(["c67_saint", "c124_submit", "c133_sc_pledge", "c134_o_take_mantle"]),
   assassin: new Set(["c23_a_talk", "c24_hide_ally", "c24_bribe", "c28_ally", "c28_g_recruit", "c64_st_guild"]),
   bard: new Set(["c3_share", "c75_mend"]),
   godslayer: new Set(["c106_convert", "c106_buy"])
 };
 
 const NPC_GRUDGE_FLAGS = {
+  saintess: "betrayedSaintess",
   demon: "betrayedDemon",
+  general: "betrayedGeneral",
+  inquisitor: "betrayedInquisitor",
   assassin: "betrayedShadow",
   bard: "betrayedBard",
   godslayer: "betrayedGodslayer"
 };
 
-function buildNpcReunion(card, run) {
-  const npcId = card && CORE_NPC_CARD_MAP[card.id];
-  if (!npcId || !run || !run.npcRelations) return null;
-  const rel = run.npcRelations[npcId];
-  if (!rel || (Number(rel.met) || 0) < 1) return null;
-  // 同一段剛互動完唔好即刻於結果畫面誤顯「第 2 次重逢」
-  if (Number(rel.lastStep) > 0 && Number(rel.lastStep) === Number(run.step)) return null;
+function resolveSoulCrossStance(mem) {
+  if (!mem) return "wary";
+  if (mem.betrayed) return "hostile";
+  if (mem.defeated && !mem.allied && !mem.saved) return "hostile";
+  if (mem.saved) return "indebted";
+  if (mem.allied) return "friendly";
+  return "wary";
+}
+
+function buildNpcReunion(card, run, meta = null) {
+  const npcId = card && (CORE_NPC_CARD_MAP[card.id] || SOUL_CHAR_CARD_MAP[card.id]);
+  if (!npcId || !run) return null;
   const info = CORE_NPC_INFO[npcId];
   if (!info) return null;
 
+  const sameLifeRel = run.npcRelations && run.npcRelations[npcId] ? run.npcRelations[npcId] : null;
+  // 同一段剛互動完唔好即刻於結果畫面誤顯重逢
+  if (sameLifeRel && Number(sameLifeRel.lastStep) > 0 && Number(sameLifeRel.lastStep) === Number(run.step)) {
+    return null;
+  }
+
+  const isSoulChar = Boolean(SOUL_CHARACTERS_BY_ID[npcId]);
+  const crossMem = isSoulChar && meta && meta.npcMemory && meta.npcMemory[npcId] ? meta.npcMemory[npcId] : null;
+  const runNum = Math.max(Number(run.flags && run.flags.runNumber) || 0, (meta ? Number(meta.totalRuns) || 0 : 0) + 1);
+  const hasSameLife = Boolean(sameLifeRel && (Number(sameLifeRel.met) || 0) >= 1);
+  const hasCrossLife = Boolean(
+    crossMem &&
+      (Number(crossMem.encounters) || 0) >= 1 &&
+      ((Number(crossMem.lastRunMet) || 0) < runNum || Number(crossMem.lastRunMet) === 0)
+  );
+
+  if (!hasSameLife && !hasCrossLife) return null;
+
   const grudgeFlag = NPC_GRUDGE_FLAGS[npcId];
-  const hasGrudge = Boolean(rel.betrayed || (run.flags && grudgeFlag && run.flags[grudgeFlag]));
-  const stance = hasGrudge ? "hostile" : (info.lines[rel.stance] ? rel.stance : "wary");
-  const count = (Number(rel.met) || 0) + 1;
-  const lastCard = rel.lastCardTitle || "早前嘅岔路";
-  const lastEvent = (hasGrudge && rel.betrayalNote) ? rel.betrayalNote : (rel.lastEvent || "留低過一段未完對話");
-  const line = info.lines[stance]
+  const betrayedCross = Boolean(crossMem && crossMem.betrayed);
+  const betrayedSame = Boolean(sameLifeRel && (sameLifeRel.betrayed || (run.flags && grudgeFlag && run.flags[grudgeFlag])));
+  const hasGrudge = betrayedCross || betrayedSame;
+
+  // 若跨世曾經背叛（或今世尚未見過但前世有因果），優先觸發跨世記憶對白，嚴格杜絕穿幫
+  const useCross = !hasSameLife || (betrayedCross && !betrayedSame && Boolean(info.crossLines));
+  const tier = crossMem ? Math.max(0, Math.min(3, Number(crossMem.tier) || 0)) : 0;
+
+  let stance = "wary";
+  if (hasGrudge) {
+    stance = "hostile";
+  } else if (useCross && crossMem) {
+    stance = resolveSoulCrossStance(crossMem);
+  } else if (sameLifeRel && info.lines[sameLifeRel.stance]) {
+    stance = sameLifeRel.stance;
+  }
+
+  const lastCard = useCross && crossMem
+    ? (crossMem.lastCardTitle || (sameLifeRel && sameLifeRel.lastCardTitle) || "前世嘅岔路")
+    : ((sameLifeRel && sameLifeRel.lastCardTitle) || "早前嘅岔路");
+  const lastEvent = hasGrudge
+    ? ((betrayedSame && sameLifeRel && sameLifeRel.betrayalNote) || (crossMem && crossMem.betrayalReason) || "曾背棄承諾與舊約")
+    : useCross && crossMem
+      ? (crossMem.lastAction || "留低過一段未了因果")
+      : ((sameLifeRel && sameLifeRel.lastEvent) || "留低過一段未完對話");
+  const count = (sameLifeRel ? Number(sameLifeRel.met) || 0 : 0) + 1;
+
+  const templateMap = useCross && info.crossLines ? info.crossLines : info.lines;
+  const line = (templateMap[stance] || templateMap.wary || info.lines.wary)
     .replace(/\{lastCard\}/g, lastCard)
     .replace(/\{lastEvent\}/g, lastEvent)
     .replace(/\{count\}/g, String(count));
@@ -1235,6 +1619,8 @@ function buildNpcReunion(card, run) {
     count,
     stance,
     stanceLabel: STANCE_LABELS[stance] || "戒備",
+    isCrossLife: Boolean(useCross && hasCrossLife),
+    tier,
     lastEvent,
     lastCardTitle: lastCard,
     line
@@ -1285,6 +1671,36 @@ function computeNpcUpdate(npcId, fx, ctx) {
       return { stance: "hostile", lastEvent: "硬頂住深淵威壓" };
     }
     return { stance: "wary", lastEvent: "試探過彼此底牌" };
+  }
+
+  if (npcId === "saintess") {
+    if (isExplicitFriendly || karmaDelta >= 14) {
+      return { stance: "friendly", lastEvent: "喺風雪聖堂守住一縷微光" };
+    }
+    if (threatDelta >= 14 || karmaDelta <= -14) {
+      return { stance: "hostile", lastEvent: "喺聖鐘下強硬對峙" };
+    }
+    return { stance: "wary", lastEvent: "探問忘憶鐘聲背後之謎" };
+  }
+
+  if (npcId === "general") {
+    if (isExplicitFriendly) {
+      return { stance: "friendly", lastEvent: "於邊境殘營並肩留約" };
+    }
+    if (threatDelta >= 14) {
+      return { stance: "hostile", lastEvent: "於軍陣之前拔刃相向" };
+    }
+    return { stance: "wary", lastEvent: "核對重複戰線嘅痕跡" };
+  }
+
+  if (npcId === "inquisitor") {
+    if (isExplicitFriendly) {
+      return { stance: "friendly", lastEvent: "喺天平面前達成短暫默契" };
+    }
+    if (threatDelta >= 14 || added.includes("#白塔公敵")) {
+      return { stance: "hostile", lastEvent: "衝撞審判庭禁忌卷宗" };
+    }
+    return { stance: "wary", lastEvent: "直面心靈天平審訊" };
   }
 
   if (npcId === "bard") {
@@ -1415,8 +1831,8 @@ export function resolveCardView(card, run, meta) {
     }
   }
 
-  // 四位核心 NPC 同世反覆重逢對白
-  const reunion = buildNpcReunion(card, run);
+  // 四位核心靈魂角色跨世記憶＋既有 NPC 同世重逢對白
+  const reunion = buildNpcReunion(card, run, meta);
   if (reunion && view.nodes.start) {
     view.npcReunion = reunion;
     view.nodes.start.text = `${reunion.line}\n\n${view.nodes.start.text}`;
@@ -1486,6 +1902,10 @@ export function startNewRun(originId, meta, cardsAll, cardsById, rng = Math.rand
   run.stats = { ...chosenOrigin.stats };
   run.tags = [...chosenOrigin.tags];
   run.flags = chosenOrigin.flags ? { ...chosenOrigin.flags } : {};
+  const priorRuns = Number(meta && meta.totalRuns) || 0;
+  const fragsNow = Array.isArray(meta && meta.truthFragments) ? meta.truthFragments : [];
+  run.flags.runNumber = priorRuns + 1;
+  run.flags.truthFragmentsAtStart = fragsNow.length;
   ensureFreeWillBurnBonus(run);
   evaluateRelicSynergies(run, meta);
   run.log = [
@@ -1499,7 +1919,7 @@ export function startNewRun(originId, meta, cardsAll, cardsById, rng = Math.rand
 
   // 第 2 世起且存在前世殘影時，於第二幕／第三幕關鍵節點必定安排 1 次《鏡中殘影：前世的審判》
   if (
-    (Number(meta.totalRuns) || 0) >= 1 &&
+    priorRuns >= 1 &&
     Array.isArray(meta.pastEchoes) &&
     meta.pastEchoes.length > 0 &&
     cardsById &&
@@ -1515,6 +1935,56 @@ export function startNewRun(originId, meta, cardsAll, cardsById, rng = Math.rand
       cardId: "C126",
       dueStep: randomInt(6, 11, rng),
       priority: 260
+    });
+  }
+
+  // 第 2 世起，按四大核心角色跨世記憶層級排入最多 2 張真相深層卡（T3 優先於 T2）
+  if (priorRuns >= 1 && meta && meta.npcMemory && cardsById) {
+    const soulCandidates = [];
+    SOUL_CHARACTERS.forEach((ch) => {
+      const mem = meta.npcMemory[ch.id] || {};
+      const tier = Math.max(0, Math.min(3, Number(mem.tier) || 0));
+      const encounters = Math.max(0, Number(mem.encounters) || 0);
+      const hasFrag = fragsNow.includes(ch.fragmentId);
+      if (hasFrag) return;
+      if (tier === 2 && ch.tierCards && ch.tierCards[3] && cardsById[ch.tierCards[3]]) {
+        soulCandidates.push({
+          charId: ch.id,
+          cardId: ch.tierCards[3],
+          tier: 3,
+          dueStep: randomInt(8, 12, rng),
+          priority: 215
+        });
+      } else if ((tier === 1 || encounters >= 1) && tier < 2 && ch.tierCards && ch.tierCards[2] && cardsById[ch.tierCards[2]]) {
+        soulCandidates.push({
+          charId: ch.id,
+          cardId: ch.tierCards[2],
+          tier: 2,
+          dueStep: randomInt(5, 9, rng),
+          priority: 195
+        });
+      }
+    });
+    soulCandidates
+      .sort((a, b) => b.tier - a.tier || (rng() - 0.5))
+      .slice(0, 2)
+      .forEach((item) => {
+        if (!run.delayedQueue.some((q) => q.cardId === item.cardId)) {
+          run.delayedQueue.push({
+            cardId: item.cardId,
+            dueStep: item.dueStep,
+            priority: item.priority
+          });
+        }
+      });
+  }
+
+  // 第 3 世起且已集齊至少 3 塊輪迴真相碎片 → 排入終極匯流事件《意識之源：織機盡頭》（C135）
+  if (priorRuns >= 2 && fragsNow.length >= 3 && cardsById && cardsById.C135) {
+    run.delayedQueue.push({
+      cardId: "C135",
+      dueStep: 14,
+      priority: 320
     });
   }
 
@@ -1543,7 +2013,7 @@ export function drawNextCard(run, meta, cardsAll, cardsById, rng = Math.random) 
       if (!card) return false;
       if (card.era === "immortal" && !run.isImmortal) return false;
       if (card.era === "mortal" && run.isImmortal) return false;
-      if (isCardBlockedByAct(card, run, true)) return false;
+      if (isCardBlockedByAct(card, run, true, meta)) return false;
       return true;
     })
     .sort((a, b) => (b.priority || 100) - (a.priority || 100));
@@ -1575,7 +2045,7 @@ export function drawNextCard(run, meta, cardsAll, cardsById, rng = Math.random) 
         if ((card.weight ?? 1) <= 0) return;
         if (card.era === "immortal" && !run.isImmortal) return;
         if (card.era === "mortal" && run.isImmortal) return;
-        if (isCardBlockedByAct(card, run, false)) return;
+        if (isCardBlockedByAct(card, run, false, meta)) return;
         if (!checkCondition(card.requires, run, meta)) return;
 
         let w = card.weight ?? 10;
@@ -1688,7 +2158,7 @@ export function drawNextCard(run, meta, cardsAll, cardsById, rng = Math.random) 
           (c.weight ?? 1) > 0 &&
           (c.era !== "immortal" || run.isImmortal) &&
           (c.era !== "mortal" || !run.isImmortal) &&
-          !isCardBlockedByAct(c, run, false)
+          !isCardBlockedByAct(c, run, false, meta)
       );
       const anyFallback =
         actFallback.length > 0
@@ -1932,7 +2402,7 @@ export function evaluateTitles(run, meta, ctx = {}) {
     grant("T05", "歷盡老去、被殺、收債與心神崩潰四種歸宿");
   }
   if ((meta.unlockedEndings || []).length >= 20) {
-    grant("T06", "集齊全部 20 條命運終局");
+    grant("T06", "見證至少 20 條命運終局");
   }
 
   // 王權與江湖（高門檻、記憶點強）
@@ -2569,8 +3039,11 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     });
   }
 
-  // 7. 記錄四位核心 NPC 今世關係（嚴格帶入 choiceId 與記仇旗標）
+  // 7. 記錄核心 NPC 今世關係 + 四大靈魂角色跨世記憶 + 輪迴真相碎片
   const npcId = cardView && CORE_NPC_CARD_MAP[cardView.id];
+  const cardIdNow = (opts && opts.cardId) || (cardView && cardView.id) || "";
+  const choiceIdNow = String((opts && opts.choiceId) || "");
+  let lastNpcUpd = null;
   if (npcId) {
     if (!run.npcRelations || typeof run.npcRelations !== "object") run.npcRelations = {};
     const prev = run.npcRelations[npcId] || { met: 0, stance: "wary", lastEvent: "", lastCardTitle: "", lastStep: 0, betrayed: false, betrayalNote: "" };
@@ -2578,11 +3051,12 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       addedTags,
       addedImprints,
       clearedDemonContract,
-      cardId: (opts && opts.cardId) || (cardView && cardView.id) || "",
-      choiceId: (opts && opts.choiceId) || "",
+      cardId: cardIdNow,
+      choiceId: choiceIdNow,
       prevRel: prev,
       flags: run.flags
     });
+    lastNpcUpd = upd;
     run.npcRelations[npcId] = {
       met: (Number(prev.met) || 0) + 1,
       stance: upd.stance,
@@ -2592,6 +3066,102 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       betrayed: Boolean(upd.betrayed || prev.betrayed),
       betrayalNote: upd.betrayalNote || prev.betrayalNote || ""
     };
+  }
+
+  // 7b. 四大靈魂角色跨世記憶（meta.npcMemory）
+  const affectedSoulIds = new Set();
+  const primarySoulId = (cardView && SOUL_CHAR_CARD_MAP[cardView.id]) || (fx.soulProgress && fx.soulProgress.charId) || "";
+  if (primarySoulId && SOUL_CHARACTERS_BY_ID[primarySoulId]) {
+    affectedSoulIds.add(primarySoulId);
+  }
+  // 跨角色記仇檢查：例如喺 C040 斬殺或欺瞞惡魔寄體時同步更新惡魔跨世記憶
+  if (choiceIdNow && SOUL_CHOICE_ATTITUDES.demon && SOUL_CHOICE_ATTITUDES.demon[choiceIdNow]) {
+    affectedSoulIds.add("demon");
+  }
+  if (affectedSoulIds.size > 0 && meta) {
+    if (!meta.npcMemory || typeof meta.npcMemory !== "object") meta.npcMemory = createDefaultNpcMemory();
+    if (!Array.isArray(meta.truthFragments)) meta.truthFragments = [];
+    const runNumNow = Math.max(Number(run.flags && run.flags.runNumber) || 0, (Number(meta.totalRuns) || 0) + 1);
+    affectedSoulIds.forEach((cid) => {
+      const mem = normalizeSoulMemoryEntry(meta.npcMemory[cid], cid, meta.imprints || [], meta.truthFragments || []);
+      const choiceSpec = (SOUL_CHOICE_ATTITUDES[cid] && choiceIdNow) ? SOUL_CHOICE_ATTITUDES[cid][choiceIdNow] : null;
+      const progSpec = fx.soulProgress && fx.soulProgress.charId === cid ? fx.soulProgress : null;
+      const updForChar = cid === npcId ? lastNpcUpd : null;
+
+      mem.encounters = (Number(mem.encounters) || 0) + 1;
+      mem.lastRunMet = runNumNow;
+      mem.lastCardTitle = (cardView && (cardView.title || cardView.id)) || mem.lastCardTitle || "";
+
+      const resolvedAtt = (progSpec && progSpec.attitude) || (choiceSpec && choiceSpec.attitude) || "";
+      const resolvedNote = (choiceSpec && choiceSpec.note) || (updForChar && updForChar.lastEvent) || "";
+
+      if (resolvedAtt === "betrayed" || (updForChar && updForChar.betrayed)) {
+        mem.betrayed = true;
+        mem.betrayalReason = (choiceSpec && choiceSpec.note) || (updForChar && updForChar.betrayalNote) || mem.betrayalReason || "前世曾背棄舊約";
+        uniquePush(mem.attitudes, "betrayed");
+      }
+      if (resolvedAtt === "saved") {
+        mem.saved = true;
+        uniquePush(mem.attitudes, "saved");
+      }
+      if (resolvedAtt === "allied" || (updForChar && updForChar.stance === "friendly" && !mem.betrayed)) {
+        mem.allied = true;
+        uniquePush(mem.attitudes, "allied");
+      }
+      if (resolvedAtt === "defeated") {
+        mem.defeated = true;
+        uniquePush(mem.attitudes, "defeated");
+      }
+      if (resolvedAtt === "secret") {
+        mem.secretTouched = true;
+        uniquePush(mem.attitudes, "secret");
+      }
+      if (resolvedNote) {
+        mem.lastAction = resolvedNote;
+      }
+
+      if (progSpec && Number(progSpec.toTier) > mem.tier) {
+        mem.tier = Math.min(3, Math.floor(Number(progSpec.toTier)));
+      } else if (mem.tier === 0) {
+        mem.tier = 1;
+      }
+      mem.attitudes = mem.attitudes.slice(0, 8);
+      meta.npcMemory[cid] = mem;
+    });
+  }
+
+  // 7c. 輪迴真相碎片收錄（永久寫入 meta.truthFragments）
+  const newlyUnlockedFragments = [];
+  if (fx.grantTruthFragment && TRUTH_FRAGMENTS_BY_ID[fx.grantTruthFragment] && meta) {
+    if (!Array.isArray(meta.truthFragments)) meta.truthFragments = [];
+    const frag = TRUTH_FRAGMENTS_BY_ID[fx.grantTruthFragment];
+    if (!meta.truthFragments.includes(frag.id)) {
+      meta.truthFragments.push(frag.id);
+      newlyUnlockedFragments.push(frag);
+      notes.push(`輪迴真相碎片收錄：「${frag.title}」已刻入前世檔案館真相星盤！`);
+    }
+    if (!meta.npcMemory || typeof meta.npcMemory !== "object") meta.npcMemory = createDefaultNpcMemory();
+    const cMem = normalizeSoulMemoryEntry(meta.npcMemory[frag.charId], frag.charId, meta.imprints || [], meta.truthFragments);
+    cMem.tier = 3;
+    cMem.secretTouched = true;
+    uniquePush(cMem.attitudes, "secret");
+    cMem.encounters = Math.max(1, cMem.encounters);
+    meta.npcMemory[frag.charId] = cMem;
+
+    const runNumCheck = Math.max(Number(run.flags && run.flags.runNumber) || 0, (Number(meta.totalRuns) || 0) + 1);
+    if (
+      ((Number(meta.totalRuns) || 0) >= 2 || runNumCheck >= 3) &&
+      meta.truthFragments.length >= 3 &&
+      !run.seenCards.includes("C135") &&
+      !run.delayedQueue.some((q) => q.cardId === "C135")
+    ) {
+      run.delayedQueue.push({
+        cardId: "C135",
+        dueStep: Math.max(14, (Number(run.step) || 1) + 2),
+        priority: 320
+      });
+      notes.push("星盤碎片劇烈共鳴，第三幕盡頭將浮現意識之源……");
+    }
   }
 
   // 8. 樹大招風（#王權血脈 提前至 78）與神忌／力量反噬
@@ -2944,12 +3514,19 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
   if (endingId && ENDINGS_BY_ID[endingId]) {
     awaitingEnding = true;
     const endingObj = ENDINGS_BY_ID[endingId];
+    const explicitReason = fx.endingReason ? interpolateText(fx.endingReason, run, meta) : "";
     const cause = describeEndingCause(endingId, run, {
       causeCode,
       tallPoppyTriggered,
-      cardTitle: cardView ? cardView.title : ""
+      cardTitle: cardView ? cardView.title : "",
+      explicitReason
     });
-    sound = endingObj.deathType === "epic" ? "immortal" : "death";
+    sound =
+      endingObj.trueEndVariant === "claim_loom"
+        ? "true_claim"
+        : endingObj.trueEndVariant === "burn_loom"
+          ? "true_burn"
+          : (endingObj.deathType === "epic" ? "immortal" : "death");
     run.status = "awaiting_ending";
     run.pendingEnding = {
       endingId: endingObj.id,
@@ -2983,6 +3560,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       notes,
       relicEvents: finalRelicEvents,
       newlyActivatedSynergies: newlyActivatedSynergies.map((s) => s.id),
+      newlyUnlockedFragments: newlyUnlockedFragments.map((f) => f.id),
       becameImmortal,
       trumpTriggered,
       unlockedTitles: unlockedTitles.map((t) => t.id),
@@ -3014,6 +3592,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       notes,
       relicEvents: finalRelicEvents,
       newlyActivatedSynergies: newlyActivatedSynergies.map((s) => s.id),
+      newlyUnlockedFragments: newlyUnlockedFragments.map((f) => f.id),
       becameImmortal,
       trumpTriggered,
       unlockedTitles: unlockedTitles.map((t) => t.id),
@@ -3030,6 +3609,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     trumpTriggered,
     relicEvents: finalRelicEvents,
     newlyActivatedSynergies,
+    newlyUnlockedFragments,
     unlockedTitles,
     unlockedDestinies,
     addedImprints,
@@ -3142,6 +3722,12 @@ export function describeEndingCause(endingId, run, ctx = {}) {
 
   const endObj = ENDINGS_BY_ID[endingId];
   const label = endObj ? `《${endObj.title}》` : "終局";
+  if (ctx.explicitReason) {
+    return {
+      warningText: `你喺${cardTitle}作出嘅最終抉擇，已經叩開真相終局${label}……`,
+      causeSummary: ctx.explicitReason
+    };
+  }
   return {
     warningText: `你喺${cardTitle}作出嘅關鍵抉擇，已經親手叩開最終篇章${label}……`,
     causeSummary: `於${cardTitle}親手作出決定性選擇（終局權能 ${power}／意識 ${mind}／業力 ${karma >= 0 ? `+${karma}` : karma}／殺機 ${threat}），直達${label}。`
@@ -3479,7 +4065,7 @@ export function advanceAfterOutcome(run, meta, cardsAll, cardsById, rng = Math.r
     if (!card) return false;
     if (card.era === "immortal" && !run.isImmortal) return false;
     if (card.era === "mortal" && run.isImmortal) return false;
-    return !isCardBlockedByAct(card, run, true);
+    return !isCardBlockedByAct(card, run, true, meta);
   });
 
   if (!hasDueQueue) {
@@ -3577,4 +4163,27 @@ export function confirmFateFlip(run, meta, cardsById, rng = Math.random) {
     fateTier: tier,
     ...res
   };
+}
+
+// ---------- 四大核心角色跨世記憶與真相星盤摘要 ----------
+export function getSoulCharacterSummary(meta) {
+  const m = meta && typeof meta === "object" ? meta : createDefaultMeta();
+  const imprints = Array.isArray(m.imprints) ? m.imprints : [];
+  const truthFragments = Array.isArray(m.truthFragments) ? m.truthFragments : [];
+  const rawNpcMem = m.npcMemory && typeof m.npcMemory === "object" ? m.npcMemory : {};
+
+  return SOUL_CHARACTERS.map((charDef) => {
+    const memory = normalizeSoulMemoryEntry(rawNpcMem[charDef.id], charDef.id, imprints, truthFragments);
+    const fragment = TRUTH_FRAGMENTS_BY_ID[charDef.fragmentId] || null;
+    const hasFragment = truthFragments.includes(charDef.fragmentId);
+    const stance = memory.encounters > 0 ? resolveSoulCrossStance(memory) : "neutral";
+    return {
+      ...charDef,
+      memory,
+      fragment,
+      hasFragment,
+      stance,
+      stanceLabel: STANCE_LABELS[stance] || "初遇"
+    };
+  });
 }

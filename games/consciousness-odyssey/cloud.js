@@ -7,8 +7,8 @@
      - 必備頂層四欄位：version, updatedAt, run (絕不為 null), meta
    ========================================================================== */
 
-import { getFirebaseClient } from "../../shared/firebase-client.js?v=20261229d";
-import { GAME_ID, GAME_VERSION, TITLES_BY_ID } from "./data-meta.js?v=20261229d";
+import { getFirebaseClient } from "../../shared/firebase-client.js?v=20261229e";
+import { GAME_ID, GAME_VERSION, TITLES_BY_ID } from "./data-meta.js?v=20261229e";
 
 export const SAVE_CODE_PREFIX = "FATE-";
 export const SAVE_CODE_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -177,6 +177,10 @@ export function buildLeaderboardEntry(saveCode, meta, nowTs = Date.now()) {
   const titleObj = equippedId && TITLES_BY_ID[equippedId] ? TITLES_BY_ID[equippedId] : null;
   const unlockedEndings = toArray(m.unlockedEndings);
   const unlockedTitles = toArray(m.unlockedTitles);
+  const truthFragments = toArray(m.truthFragments);
+  const hasBurn = unlockedEndings.includes("E21");
+  const hasClaim = unlockedEndings.includes("E22");
+  const trueEndingBadge = hasBurn && hasClaim ? "both" : hasBurn ? "burn_loom" : hasClaim ? "claim_loom" : "";
   return stripUndefined({
     saveCode: safeCode,
     nickname: String(m.nickname || "無名意識").trim().slice(0, 18) || "無名意識",
@@ -184,6 +188,8 @@ export function buildLeaderboardEntry(saveCode, meta, nowTs = Date.now()) {
     equippedTitleName: titleObj ? titleObj.name : "",
     unlockedEndingsCount: unlockedEndings.length,
     unlockedTitlesCount: unlockedTitles.length,
+    truthFragmentsCount: truthFragments.length,
+    trueEndingBadge,
     maxAgeReached: Number(m.maxAgeReached) || 0,
     totalRuns: Number(m.totalRuns) || 0,
     immortalRuns: Number(m.immortalRuns) || 0,
@@ -351,6 +357,10 @@ export async function fetchLeaderboard() {
           equippedTitleName: row.equippedTitleId ? String(row.equippedTitleName || "") : "",
           unlockedEndingsCount: Number(row.unlockedEndingsCount) || 0,
           unlockedTitlesCount: Number(row.unlockedTitlesCount) || 0,
+          truthFragmentsCount: Number(row.truthFragmentsCount) || 0,
+          trueEndingBadge: ["burn_loom", "claim_loom", "both"].includes(String(row.trueEndingBadge || ""))
+            ? String(row.trueEndingBadge)
+            : "",
           maxAgeReached: Number(row.maxAgeReached) || 0,
           totalRuns: Number(row.totalRuns) || 0,
           immortalRuns: Number(row.immortalRuns) || 0,
