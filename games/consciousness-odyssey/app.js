@@ -1,10 +1,10 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261228b：
-     - 修復半路突襲同世重複觸發、冷卻間隔與無惡魔標籤亂出討債；接通惡魔討債使者立繪
-     - 移除選項上「底牌呼應」劇透字樣與金光邊框，維持選前神秘感
-     - 新增五大數值／徽章／標籤懸停與手機點擊說明浮窗、極簡新手玩法指引
-     - 兩段式結局（唔吞掉最後一幕結果）＋ 終局因果拆解 ＋ 完整今世選項覆盤與檔案館存檔
+   v20261229a：
+     - 《Reigns》式雙向走鋼絲平衡：四維極端歸零／爆滿皆具致命風險、取消免費午餐與拉大抉擇代價
+     - 選項懸停／長按圓點預告（中性大小圓點，不劇透升跌與數字）＋ 瀕危暗紅／幽藍呼吸邊緣
+     - 稱號與前世宿命提高門檻貴精不貴多，並於結算畫面與稱號牆顯示具體「獲得原因」
+     - 暗黑奇幻低頻擬音系統（羊皮紙摩擦、古木輕拍、幽霧大提琴、心跳低鳴與古老暗銅鐘）
    ========================================================================== */
 
 import {
@@ -18,8 +18,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261228b";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261228b";
+} from "./data-meta.js?v=20261229a";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229a";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -33,17 +33,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261228b";
-import { audio } from "./audio.js?v=20261228b";
-import { ParticleField } from "./particles.js?v=20261228b";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261228b";
+} from "./cloud.js?v=20261229a";
+import { audio } from "./audio.js?v=20261229a";
+import { ParticleField } from "./particles.js?v=20261229a";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229a";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261228b";
+} from "./icons.js?v=20261229a";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -52,6 +52,7 @@ import {
   createDefaultMeta,
   createIdleRun,
   determineVisualTheme,
+  evaluateDangerState,
   evaluateDestinies,
   getCurrentAct,
   getFateFlipChoice,
@@ -59,11 +60,12 @@ import {
   normalizeRun,
   peekFateFlip,
   pickFateFlip,
+  previewChoiceImpacts,
   rerollFateFlip,
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261228b";
+} from "./engine.js?v=20261229a";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -206,7 +208,9 @@ function getInfoHelpPayload(key) {
     }
     case "badge_tension": {
       const parts = [];
-      if ((Number(r.stats.power) || 0) >= 85) {
+      if ((Number(r.stats.power) || 0) >= 100) {
+        parts.push("神忌反噬：鋒芒已滿溢至凡軀難載之境，隨時引來滅頂迴響。");
+      } else if ((Number(r.stats.power) || 0) >= 85) {
         parts.push("樹大招風：你的名聲與鋒芒已引起暗處注意。");
       }
       if ((Number(r.stats.karma) || 0) >= 60) {
@@ -382,12 +386,16 @@ function showTitleUnlockBanner(titleObj) {
   const el = document.createElement("div");
   el.className = "title-banner";
   el.setAttribute("role", "status");
+  const reasonLine = titleObj.reason
+    ? `<div class="title-banner-reason" style="font-size:11px;opacity:0.86;margin-top:2px;color:#f3e6c8;">${escapeHtml(titleObj.reason)}</div>`
+    : "";
   el.innerHTML = `
     <div class="title-banner-left">
       <span class="title-banner-icon">${getTitleIcon(titleObj.id, 18, "icon-gold")}</span>
       <div class="title-banner-copy">
         <div class="title-banner-kicker">解鎖永久稱號！</div>
         <div class="title-banner-name">${escapeHtml(titleObj.name)}</div>
+        ${reasonLine}
       </div>
     </div>`;
 
@@ -620,7 +628,7 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
   const finishBtn = $("btn-tut-finish");
   const skipBtn = $("btn-tutorial-skip");
 
-  const baseStats = { age: 20, maxAge: 82, mind: 75, power: 42, karma: 0, threat: 10 };
+  const baseStats = { age: 20, maxAge: 80, mind: 56, power: 46, karma: 0, threat: 18 };
   const clearBubble = () => {
     if (!bubble) return;
     bubble.innerHTML = "";
@@ -661,11 +669,11 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
       // 每次切換均由初始基準值套用絕對結果，避免重複疊加
       setTutPreviewStats(baseStats);
       if (which === 1) {
-        setTutPreviewStats({ age: 20, maxAge: 82, mind: 83, power: 42, karma: 8, threat: 8 });
-        setTutDeltas({ mind: 8, karma: 8, threat: -2 });
+        setTutPreviewStats({ age: 20, maxAge: 80, mind: 68, power: 36, karma: 14, threat: 18 });
+        setTutDeltas({ mind: 12, power: -10, karma: 14 });
       } else {
-        setTutPreviewStats({ age: 20, maxAge: 82, mind: 71, power: 54, karma: -4, threat: 16 });
-        setTutDeltas({ mind: -4, power: 12, karma: -4, threat: 6 });
+        setTutPreviewStats({ age: 20, maxAge: 80, mind: 44, power: 62, karma: 0, threat: 32 });
+        setTutDeltas({ mind: -12, power: 16, threat: 14 });
       }
 
       if (statsBox) {
@@ -675,8 +683,8 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
       }
       if (bubble) {
         bubble.innerHTML = which === 1
-          ? '<div class="tut-bubble-deltas">星砂回應：<span class="tut-kw is-pos">意識 +8</span><span class="tut-kw is-pos">業力 +8</span><span class="tut-kw is-pos">殺機 -2</span></div><p class="tut-bubble-note">微小的抉擇已悄悄撥動命運的天秤。<span class="tut-kw is-soft">數值高低</span>之間藏著無聲的<span class="tut-kw is-gold">代價與機緣</span>，往後的因果，<span class="nowrap">留待你親身去體會。</span></p>'
-          : '<div class="tut-bubble-deltas">斷劍回應：<span class="tut-kw is-gold">權能 +12</span><span class="tut-kw is-neg">意識 -4</span><span class="tut-kw is-neg">業力 -4</span><span class="tut-kw is-neg">殺機 +6</span></div><p class="tut-bubble-note">微小的抉擇已悄悄撥動命運的天秤。<span class="tut-kw is-soft">數值高低</span>之間藏著無聲的<span class="tut-kw is-gold">代價與機緣</span>，往後的因果，<span class="nowrap">留待你親身去體會。</span></p>';
+          ? '<div class="tut-bubble-deltas">星砂回應：<span class="tut-kw is-pos">意識 +12</span><span class="tut-kw is-pos">業力 +14</span><span class="tut-kw is-neg">權能 -10</span></div><p class="tut-bubble-note">微小的抉擇已悄悄撥動命運的天秤。<span class="tut-kw is-soft">數值高低</span>之間藏著無聲的<span class="tut-kw is-gold">代價與機緣</span>，往後的因果，<span class="nowrap">留待你親身去體會。</span></p>'
+          : '<div class="tut-bubble-deltas">斷劍回應：<span class="tut-kw is-gold">權能 +16</span><span class="tut-kw is-neg">意識 -12</span><span class="tut-kw is-neg">殺機 +14</span></div><p class="tut-bubble-note">微小的抉擇已悄悄撥動命運的天秤。<span class="tut-kw is-soft">數值高低</span>之間藏著無聲的<span class="tut-kw is-gold">代價與機緣</span>，往後的因果，<span class="nowrap">留待你親身去體會。</span></p>';
         bubble.classList.remove("hidden");
       }
       if (toStep2Btn) toStep2Btn.classList.remove("hidden");
@@ -1166,14 +1174,40 @@ async function doCloudUpload(showMessage = false, includeLeaderboard = false) {
   }
 }
 
+// ---------- 《Reigns》懸停／長按圓點預告控制 ----------
+const PREVIEW_DOT_KEYS = ["age", "mind", "power", "karma", "threat"];
+
+function clearChoicePreviewDots() {
+  PREVIEW_DOT_KEYS.forEach((k) => {
+    const dot = $(`preview-dot-${k}`);
+    if (dot) dot.classList.remove("is-small", "is-large");
+  });
+}
+
+function showChoicePreviewDots(impacts) {
+  clearChoicePreviewDots();
+  if (!impacts || typeof impacts !== "object") return;
+  PREVIEW_DOT_KEYS.forEach((k) => {
+    const dot = $(`preview-dot-${k}`);
+    if (!dot) return;
+    if (impacts[k] === "large") dot.classList.add("is-large");
+    else if (impacts[k] === "small") dot.classList.add("is-small");
+  });
+}
+
 // ---------- 畫面切換 ----------
 function showView(viewName) {
   hideInfoPopover();
+  clearChoicePreviewDots();
   document.body.setAttribute("data-mode", viewName);
   ["view-home", "view-play", "view-ending"].forEach((id) => {
     const el = $(id);
     if (el) el.classList.toggle("hidden", id !== `view-${viewName}`);
   });
+  if (viewName !== "play") {
+    const edge = $("danger-edge-overlay");
+    if (edge) edge.setAttribute("data-danger", "none");
+  }
   if (viewName === "home") {
     renderEntityStage(null);
     document.body.setAttribute("data-theme", "mortal");
@@ -1333,7 +1367,8 @@ function renderHudAndLog() {
   const tensionBadge = $("hud-tension-badge");
   if (tensionBadge) {
     const flags = [];
-    if ((Number(r.stats.power) || 0) >= 85) flags.push("樹大招風");
+    if ((Number(r.stats.power) || 0) >= 100) flags.push("神忌反噬");
+    else if ((Number(r.stats.power) || 0) >= 85) flags.push("樹大招風");
     if ((Number(r.stats.karma) || 0) >= 60) flags.push("暗影窺伺");
     else if ((Number(r.stats.karma) || 0) <= -55) flags.push("聖光通緝");
     if (flags.length > 0) {
@@ -1382,6 +1417,24 @@ function renderHudAndLog() {
   $("stat-threat-text").textContent = String(r.stats.threat);
   $("stat-threat-fill").style.width = `${r.stats.threat}%`;
   $("stat-threat-box").classList.toggle("is-alert", r.stats.threat >= 75);
+
+  const danger = evaluateDangerState(r);
+  const boxMap = {
+    age: $("stat-age-box"),
+    mind: $("stat-mind-box"),
+    power: $("stat-power-box"),
+    karma: $("stat-karma-box"),
+    threat: $("stat-threat-box")
+  };
+  Object.entries(boxMap).forEach(([k, box]) => {
+    if (!box) return;
+    box.classList.toggle("is-danger-crimson", danger.stats[k] === "crimson");
+    box.classList.toggle("is-danger-abyss", danger.stats[k] === "abyss");
+  });
+  const edgeOverlay = $("danger-edge-overlay");
+  if (edgeOverlay) {
+    edgeOverlay.setAttribute("data-danger", r.status === "playing" ? danger.tone : "none");
+  }
 
   const tagsBar = $("active-tags-bar");
   tagsBar.innerHTML = "";
@@ -1492,16 +1545,19 @@ function renderPlay({ playEntitySound = false } = {}) {
   const outcomeEl = $("outcome-panel");
 
   if (r.pendingOutcome) {
+    clearChoicePreviewDots();
     choicesEl.classList.add("hidden");
     if (fateEl) fateEl.classList.add("hidden");
     outcomeEl.classList.remove("hidden");
     renderOutcomePanel(r.pendingOutcome);
   } else if (r.pendingFateFlip) {
+    clearChoicePreviewDots();
     choicesEl.classList.add("hidden");
     outcomeEl.classList.add("hidden");
     if (fateEl) fateEl.classList.remove("hidden");
     renderFateFlipPanel();
   } else {
+    clearChoicePreviewDots();
     outcomeEl.classList.add("hidden");
     if (fateEl) fateEl.classList.add("hidden");
     choicesEl.classList.remove("hidden");
@@ -1523,7 +1579,56 @@ function renderPlay({ playEntitySound = false } = {}) {
       labelSpan.textContent = ch.label;
       btn.appendChild(labelSpan);
 
-      btn.addEventListener("click", () => handleChoice(ch.id));
+      if (!ch.locked) {
+        const impacts = previewChoiceImpacts(ch, cardView);
+        let touchCancelled = false;
+
+        btn.addEventListener("mouseenter", () => {
+          showChoicePreviewDots(impacts);
+          audio.playHover();
+        });
+        btn.addEventListener("mouseleave", clearChoicePreviewDots);
+        btn.addEventListener("focus", () => {
+          showChoicePreviewDots(impacts);
+          audio.playHover();
+        });
+        btn.addEventListener("blur", clearChoicePreviewDots);
+
+        btn.addEventListener("touchstart", () => {
+          touchCancelled = false;
+          showChoicePreviewDots(impacts);
+          audio.playHover();
+        }, { passive: true });
+        btn.addEventListener("touchmove", (ev) => {
+          const touch = ev.touches && ev.touches[0];
+          if (!touch) return;
+          const rect = btn.getBoundingClientRect();
+          const pad = 14;
+          const outside =
+            touch.clientX < rect.left - pad ||
+            touch.clientX > rect.right + pad ||
+            touch.clientY < rect.top - pad ||
+            touch.clientY > rect.bottom + pad;
+          if (outside) {
+            touchCancelled = true;
+            clearChoicePreviewDots();
+          }
+        }, { passive: true });
+        btn.addEventListener("touchcancel", () => {
+          touchCancelled = true;
+          clearChoicePreviewDots();
+        }, { passive: true });
+        btn.addEventListener("touchend", clearChoicePreviewDots, { passive: true });
+
+        btn.addEventListener("click", () => {
+          if (touchCancelled) {
+            touchCancelled = false;
+            return;
+          }
+          clearChoicePreviewDots();
+          handleChoice(ch.id);
+        });
+      }
       choicesEl.appendChild(btn);
     });
   }
@@ -1724,6 +1829,7 @@ function applyChoiceResolution(res) {
   }
 
   if (!res.trumpTriggered) {
+    const dangerNow = evaluateDangerState(state.run);
     if (res.sound === "immortal") {
       audio.playImmortal();
       triggerEntityReaction("glow");
@@ -1733,8 +1839,9 @@ function applyChoiceResolution(res) {
     } else if (res.sound === "death") {
       audio.playDeath();
       triggerEntityReaction("hit");
-    } else if (state.run.stats.threat >= 80) {
-      audio.playDanger();
+    } else if (!res.awaitingEnding && !res.endingId && dangerNow.anyDanger) {
+      audio.playChoice();
+      audio.playHeartbeat(dangerNow.severeCount);
       triggerEntityReaction("hit");
     } else {
       audio.playChoice();
@@ -1956,18 +2063,35 @@ function renderEnding(endingId, analysisArg = null) {
     }
   }
 
-  // 獨立圓角徽章：本世解鎖（前世宿命／永久稱號／跨世印記）
+  // 獨立徽章卡片：本世解鎖（前世宿命／永久稱號／跨世印記）連具體獲得原因
+  const unlockReasons = (m && m.unlockReasons && typeof m.unlockReasons === "object") ? m.unlockReasons : {};
+  const titleReasons = unlockReasons.titles && typeof unlockReasons.titles === "object" ? unlockReasons.titles : {};
+  const destinyReasons = unlockReasons.destinies && typeof unlockReasons.destinies === "object" ? unlockReasons.destinies : {};
   const unlockPills = [];
   state.lastUnlockedDestinies.forEach((d) => {
-    unlockPills.push(`<span class="unlock-pill is-destiny">${getOriginIcon(d.id, 13, "icon-gold")}<span>前世宿命：${escapeHtml(d.name)}</span></span>`);
+    const reason = d.reason || destinyReasons[d.id] || d.unlockHint || "達成對應命運考驗";
+    unlockPills.push(`
+      <div class="unlock-pill-card is-destiny">
+        <div class="unlock-pill-head">${getOriginIcon(d.id, 13, "icon-gold")}<span>前世宿命：${escapeHtml(d.name)}</span></div>
+        <div class="unlock-reason">獲得原因：${escapeHtml(reason)}</div>
+      </div>`);
   });
   state.lastUnlockedTitles.forEach((t) => {
-    unlockPills.push(`<span class="unlock-pill is-title">${getTitleIcon(t.id, 13, "icon-gold")}<span>永久稱號：${escapeHtml(t.name)}</span></span>`);
+    const reason = t.reason || titleReasons[t.id] || t.hint || t.desc || "達成指定壯舉";
+    unlockPills.push(`
+      <div class="unlock-pill-card is-title">
+        <div class="unlock-pill-head">${getTitleIcon(t.id, 13, "icon-gold")}<span>永久稱號：${escapeHtml(t.name)}</span></div>
+        <div class="unlock-reason">獲得原因：${escapeHtml(reason)}</div>
+      </div>`);
   });
   state.lastAddedImprints.forEach((id) => {
     const imp = IMPRINTS_BY_ID[id];
     if (imp) {
-      unlockPills.push(`<span class="unlock-pill is-imprint">${getImprintIcon(imp.id, 13, "icon-gold")}<span>跨世印記：${escapeHtml(imp.name)}</span></span>`);
+      unlockPills.push(`
+        <div class="unlock-pill-card is-imprint">
+          <div class="unlock-pill-head">${getImprintIcon(imp.id, 13, "icon-gold")}<span>跨世印記：${escapeHtml(imp.name)}</span></div>
+          <div class="unlock-reason">獲得原因：${escapeHtml(imp.summary || imp.effectHint || "刻入輪迴記憶")}</div>
+        </div>`);
     }
   });
   const uBox = $("ending-unlocks-box");
@@ -2099,12 +2223,16 @@ function renderTitlesModal() {
     const equipped = state.meta.equippedTitleId === t.id;
     const card = document.createElement("div");
     card.className = `title-tile ${unlocked ? "is-unlocked" : "is-locked"} ${equipped ? "is-equipped" : ""}`;
+    const reason = unlocked
+      ? ((state.meta.unlockReasons && state.meta.unlockReasons.titles && state.meta.unlockReasons.titles[t.id]) || "")
+      : "";
     card.innerHTML = `
       <div class="title-tile-head">
         <span class="title-tile-name inline-svg-wrap">${getTitleIcon(t.id, 15, unlocked ? "icon-gold" : "")}<span>${escapeHtml(t.name)}</span></span>
         <span class="dim-text">${escapeHtml(t.category)}</span>
       </div>
       <div class="title-tile-desc">${unlocked ? escapeHtml(t.desc) : `線索：${escapeHtml(t.hint)}`}</div>
+      ${reason ? `<div class="dim-text" style="font-size:11.5px;margin-top:4px;line-height:1.45;">獲得原因：${escapeHtml(reason)}</div>` : ""}
     `;
     if (unlocked) {
       const btn = document.createElement("button");

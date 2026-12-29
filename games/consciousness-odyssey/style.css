@@ -663,12 +663,57 @@ body[data-theme="demon"] .era-pill {
 .stat-top {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
+  gap: 3px;
   font-size: 11px;
 }
 
-.stat-name { color: var(--text-dim); font-weight: 600; }
-.stat-num { font-family: var(--font-mono); font-weight: 800; font-size: 11.5px; }
+.stat-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.stat-name { color: var(--text-dim); font-weight: 600; white-space: nowrap; }
+.stat-num { font-family: var(--font-mono); font-weight: 800; font-size: 11.5px; white-space: nowrap; }
+
+/* 《Reigns》懸停／長按預告圓點（嚴格中性色，不劇透升降與數字） */
+.stat-preview-dot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0;
+  height: 0;
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.4);
+  background: #f6e7c2;
+  transition: width 0.16s ease, height 0.16s ease, opacity 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.stat-preview-dot.is-small {
+  width: 6px;
+  height: 6px;
+  opacity: 0.92;
+  transform: scale(1);
+  background: #f6e7c2;
+  box-shadow: 0 0 8px rgba(246, 231, 194, 0.85);
+}
+
+.stat-preview-dot.is-large {
+  width: 10px;
+  height: 10px;
+  opacity: 1;
+  transform: scale(1);
+  background: #fff4d2;
+  box-shadow: 0 0 12px rgba(251, 219, 134, 0.95), 0 0 0 2px rgba(251, 219, 134, 0.34);
+  animation: dotPulse 1.1s ease-in-out infinite;
+}
+
+@keyframes dotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.18); opacity: 0.82; }
+}
 
 .stat-bar {
   position: relative;
@@ -710,6 +755,64 @@ body[data-theme="immortal"] .fill-age {
 .stat-item.is-alert .stat-num {
   color: #fca5a5;
   animation: pulseAlert 1s ease-in-out infinite;
+}
+
+.stat-item.is-danger-crimson {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.48), 0 0 14px rgba(190, 24, 65, 0.28);
+  animation: dangerStatCrimson 1.6s ease-in-out infinite;
+}
+.stat-item.is-danger-crimson .stat-num { color: #fecdd3; }
+.stat-item.is-danger-crimson .stat-bar { box-shadow: 0 0 10px rgba(244, 63, 94, 0.55); }
+
+.stat-item.is-danger-abyss {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.46), 0 0 14px rgba(67, 56, 202, 0.32);
+  animation: dangerStatAbyss 1.8s ease-in-out infinite;
+}
+.stat-item.is-danger-abyss .stat-num { color: #bae6fd; }
+.stat-item.is-danger-abyss .stat-bar { box-shadow: 0 0 10px rgba(56, 189, 248, 0.52); }
+
+@keyframes dangerStatCrimson {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(244, 63, 94, 0.42), 0 0 12px rgba(190, 24, 65, 0.22); }
+  50% { box-shadow: 0 0 0 1px rgba(251, 113, 133, 0.85), 0 0 18px rgba(225, 29, 72, 0.48); }
+}
+
+@keyframes dangerStatAbyss {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.38), 0 0 12px rgba(67, 56, 202, 0.24); }
+  50% { box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.82), 0 0 18px rgba(56, 189, 248, 0.46); }
+}
+
+.danger-edge-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.danger-edge-overlay[data-danger="crimson"] {
+  opacity: 1;
+  box-shadow: inset 0 0 72px rgba(185, 28, 28, 0.38), inset 0 0 140px rgba(127, 29, 29, 0.24);
+  animation: dangerEdgeBreath 2.4s ease-in-out infinite;
+}
+
+.danger-edge-overlay[data-danger="abyss"] {
+  opacity: 1;
+  box-shadow: inset 0 0 72px rgba(56, 189, 248, 0.28), inset 0 0 140px rgba(49, 46, 129, 0.34);
+  animation: dangerEdgeBreath 2.6s ease-in-out infinite;
+}
+
+.danger-edge-overlay[data-danger="dual"] {
+  opacity: 1;
+  box-shadow: inset 0 0 84px rgba(185, 28, 28, 0.42), inset 0 0 155px rgba(56, 189, 248, 0.32);
+  animation: dangerEdgeBreath 2s ease-in-out infinite;
+}
+
+@keyframes dangerEdgeBreath {
+  0%, 100% { opacity: 0.62; }
+  50% { opacity: 1; }
 }
 
 @keyframes pulseAlert {
@@ -3118,9 +3221,53 @@ button.tag-chip:focus-visible {
 
 .ending-unlocks {
   display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.unlock-pill-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(16, 14, 28, 0.58);
+}
+
+.unlock-pill-card.is-destiny {
+  background: rgba(251, 191, 36, 0.14);
+  border-color: rgba(251, 191, 36, 0.48);
+  color: #fef08a;
+}
+
+.unlock-pill-card.is-title {
+  background: rgba(56, 189, 248, 0.14);
+  border-color: rgba(125, 211, 252, 0.48);
+  color: #e0f2fe;
+}
+
+.unlock-pill-card.is-imprint {
+  background: rgba(167, 139, 250, 0.16);
+  border-color: rgba(196, 181, 253, 0.48);
+  color: #ede9fe;
+}
+
+.unlock-pill-head {
+  display: inline-flex;
   align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.unlock-reason {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #f0e6cc;
+  opacity: 0.92;
+  padding-left: 19px;
 }
 
 .unlock-pill {

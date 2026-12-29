@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261228b" />
+  <link rel="stylesheet" href="./style.css?v=20261229a" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261228b" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261228b" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229a" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229a" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -28,6 +28,9 @@
 
   <!-- 動態天氣粒子與光影層 -->
   <canvas id="bg-particles" aria-hidden="true"></canvas>
+
+  <!-- 雙向瀕危邊緣暗紅／幽藍呼吸壓迫微光層 -->
+  <div id="danger-edge-overlay" class="danger-edge-overlay" data-danger="none" aria-hidden="true"></div>
 
   <!-- 第 0 幕：迷霧甦醒第一人稱開場過場 -->
   <div id="awakening-overlay" class="awakening-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="awakening-title">
@@ -44,7 +47,7 @@
 
   <!-- 第 0 幕：迷霧引路互動式教學（首次遊玩自動啟動，老手右上角一鍵跳過） -->
   <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
-    <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261228b" alt="" aria-hidden="true" decoding="async" />
+    <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229a" alt="" aria-hidden="true" decoding="async" />
     <div class="tut-bg-vignette" aria-hidden="true"></div>
     <div class="awakening-mist" aria-hidden="true"></div>
     <div class="tutorial-shell glass-panel">
@@ -59,24 +62,24 @@
       <!-- 五大數值即時試煉預覽 -->
       <div id="tut-stats-preview" class="tut-stats-preview" aria-label="五大核心數值預覽">
         <div class="stat-item" id="tut-stat-age">
-          <div class="stat-top"><span class="stat-name">壽元</span><span class="tut-val-wrap"><span class="stat-num" id="tut-age-text">20 / 82</span><span class="tut-delta hidden" id="tut-age-delta"></span></span></div>
-          <div class="stat-bar"><div class="stat-fill fill-age" id="tut-age-fill" style="width: 24%;"></div></div>
+          <div class="stat-top"><span class="stat-name">壽元</span><span class="tut-val-wrap"><span class="stat-num" id="tut-age-text">20 / 80</span><span class="tut-delta hidden" id="tut-age-delta"></span></span></div>
+          <div class="stat-bar"><div class="stat-fill fill-age" id="tut-age-fill" style="width: 25%;"></div></div>
         </div>
         <div class="stat-item" id="tut-stat-mind">
-          <div class="stat-top"><span class="stat-name">意識</span><span class="tut-val-wrap"><span class="stat-num" id="tut-mind-text">75</span><span class="tut-delta hidden" id="tut-mind-delta"></span></span></div>
-          <div class="stat-bar"><div class="stat-fill fill-mind" id="tut-mind-fill" style="width: 75%;"></div></div>
+          <div class="stat-top"><span class="stat-name">意識</span><span class="tut-val-wrap"><span class="stat-num" id="tut-mind-text">56</span><span class="tut-delta hidden" id="tut-mind-delta"></span></span></div>
+          <div class="stat-bar"><div class="stat-fill fill-mind" id="tut-mind-fill" style="width: 56%;"></div></div>
         </div>
         <div class="stat-item" id="tut-stat-power">
-          <div class="stat-top"><span class="stat-name">權能</span><span class="tut-val-wrap"><span class="stat-num" id="tut-power-text">42</span><span class="tut-delta hidden" id="tut-power-delta"></span></span></div>
-          <div class="stat-bar"><div class="stat-fill fill-power" id="tut-power-fill" style="width: 42%;"></div></div>
+          <div class="stat-top"><span class="stat-name">權能</span><span class="tut-val-wrap"><span class="stat-num" id="tut-power-text">46</span><span class="tut-delta hidden" id="tut-power-delta"></span></span></div>
+          <div class="stat-bar"><div class="stat-fill fill-power" id="tut-power-fill" style="width: 46%;"></div></div>
         </div>
         <div class="stat-item" id="tut-stat-karma">
           <div class="stat-top"><span class="stat-name">業力</span><span class="tut-val-wrap"><span class="stat-num" id="tut-karma-text">0</span><span class="tut-delta hidden" id="tut-karma-delta"></span></span></div>
           <div class="stat-bar stat-bar-karma"><div class="karma-mid"></div><div class="stat-fill fill-karma" id="tut-karma-fill" style="left: 50%; width: 0%;"></div></div>
         </div>
         <div class="stat-item" id="tut-stat-threat">
-          <div class="stat-top"><span class="stat-name">殺機</span><span class="tut-val-wrap"><span class="stat-num" id="tut-threat-text">10</span><span class="tut-delta hidden" id="tut-threat-delta"></span></span></div>
-          <div class="stat-bar"><div class="stat-fill fill-threat" id="tut-threat-fill" style="width: 10%;"></div></div>
+          <div class="stat-top"><span class="stat-name">殺機</span><span class="tut-val-wrap"><span class="stat-num" id="tut-threat-text">18</span><span class="tut-delta hidden" id="tut-threat-delta"></span></span></div>
+          <div class="stat-bar"><div class="stat-fill fill-threat" id="tut-threat-fill" style="width: 18%;"></div></div>
         </div>
       </div>
 
@@ -302,37 +305,37 @@
           <div class="stats-grid">
             <div class="stat-item stat-age is-info-trigger" id="stat-age-box" data-info-key="stat_age" role="button" tabindex="0" aria-label="壽元說明">
               <div class="stat-top">
-                <span class="stat-name">壽元</span>
-                <span class="stat-num" id="stat-age-text">20 / 82</span>
+                <span class="stat-label-wrap"><span class="stat-name">壽元</span><span class="stat-preview-dot" id="preview-dot-age" aria-hidden="true"></span></span>
+                <span class="stat-num" id="stat-age-text">20 / 80</span>
               </div>
               <div class="stat-bar">
-                <div class="stat-fill fill-age" id="stat-age-fill" style="width: 24%;"></div>
+                <div class="stat-fill fill-age" id="stat-age-fill" style="width: 25%;"></div>
               </div>
             </div>
 
-            <div class="stat-item is-info-trigger" data-info-key="stat_mind" role="button" tabindex="0" aria-label="意識說明">
+            <div class="stat-item is-info-trigger" id="stat-mind-box" data-info-key="stat_mind" role="button" tabindex="0" aria-label="意識說明">
               <div class="stat-top">
-                <span class="stat-name">意識</span>
-                <span class="stat-num" id="stat-mind-text">75</span>
+                <span class="stat-label-wrap"><span class="stat-name">意識</span><span class="stat-preview-dot" id="preview-dot-mind" aria-hidden="true"></span></span>
+                <span class="stat-num" id="stat-mind-text">56</span>
               </div>
               <div class="stat-bar">
-                <div class="stat-fill fill-mind" id="stat-mind-fill" style="width: 75%;"></div>
+                <div class="stat-fill fill-mind" id="stat-mind-fill" style="width: 56%;"></div>
               </div>
             </div>
 
-            <div class="stat-item is-info-trigger" data-info-key="stat_power" role="button" tabindex="0" aria-label="權能說明">
+            <div class="stat-item is-info-trigger" id="stat-power-box" data-info-key="stat_power" role="button" tabindex="0" aria-label="權能說明">
               <div class="stat-top">
-                <span class="stat-name">權能</span>
-                <span class="stat-num" id="stat-power-text">42</span>
+                <span class="stat-label-wrap"><span class="stat-name">權能</span><span class="stat-preview-dot" id="preview-dot-power" aria-hidden="true"></span></span>
+                <span class="stat-num" id="stat-power-text">46</span>
               </div>
               <div class="stat-bar">
-                <div class="stat-fill fill-power" id="stat-power-fill" style="width: 42%;"></div>
+                <div class="stat-fill fill-power" id="stat-power-fill" style="width: 46%;"></div>
               </div>
             </div>
 
-            <div class="stat-item is-info-trigger" data-info-key="stat_karma" role="button" tabindex="0" aria-label="業力說明">
+            <div class="stat-item is-info-trigger" id="stat-karma-box" data-info-key="stat_karma" role="button" tabindex="0" aria-label="業力說明">
               <div class="stat-top">
-                <span class="stat-name">業力</span>
+                <span class="stat-label-wrap"><span class="stat-name">業力</span><span class="stat-preview-dot" id="preview-dot-karma" aria-hidden="true"></span></span>
                 <span class="stat-num" id="stat-karma-text">0</span>
               </div>
               <div class="stat-bar stat-bar-karma">
@@ -343,11 +346,11 @@
 
             <div class="stat-item is-info-trigger" id="stat-threat-box" data-info-key="stat_threat" role="button" tabindex="0" aria-label="殺機說明">
               <div class="stat-top">
-                <span class="stat-name">殺機</span>
-                <span class="stat-num" id="stat-threat-text">10</span>
+                <span class="stat-label-wrap"><span class="stat-name">殺機</span><span class="stat-preview-dot" id="preview-dot-threat" aria-hidden="true"></span></span>
+                <span class="stat-num" id="stat-threat-text">18</span>
               </div>
               <div class="stat-bar">
-                <div class="stat-fill fill-threat" id="stat-threat-fill" style="width: 10%;"></div>
+                <div class="stat-fill fill-threat" id="stat-threat-fill" style="width: 18%;"></div>
               </div>
             </div>
           </div>
@@ -707,6 +710,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261228b"></script>
+  <script type="module" src="./app.js?v=20261229a"></script>
 </body>
 </html>

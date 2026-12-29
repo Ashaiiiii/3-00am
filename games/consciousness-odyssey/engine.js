@@ -11,9 +11,9 @@ import {
   IMPRINTS_BY_ID,
   TITLES_BY_ID,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261228b";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261228b";
-import { CARD_VISUALS } from "./visuals.js?v=20261228b";
+} from "./data-meta.js?v=20261229a";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261229a";
+import { CARD_VISUALS } from "./visuals.js?v=20261229a";
 
 // ---------- 樹大招風 & 極端業力針對卡池 ----------
 const TALL_POPPY_CARDS = new Set(["C024", "C027", "C061", "C063", "C069", "C092", "C094", "C106"]);
@@ -189,6 +189,10 @@ export function createDefaultMeta() {
     },
     archive: [],
     pastLivesArchive: [],
+    unlockReasons: {
+      titles: {},
+      destinies: {}
+    },
     tutorialCompleted: false,
     cloudLastSyncedAt: 0
   };
@@ -217,6 +221,17 @@ export function normalizeMeta(raw) {
   const rawSel = String(raw.selectedDestinyId || "");
   const selectedDestinyId = rawSel && unlockedDestinies.includes(rawSel) ? rawSel : "";
   const totalRuns = Math.max(0, Number(raw.totalRuns) || 0);
+  const rawReasons = raw.unlockReasons && typeof raw.unlockReasons === "object" ? raw.unlockReasons : {};
+  const normReasonMap = (obj) => {
+    const out = {};
+    if (obj && typeof obj === "object") {
+      Object.entries(obj).forEach(([k, v]) => {
+        const s = String(v || "").trim();
+        if (s) out[k] = s.slice(0, 120);
+      });
+    }
+    return out;
+  };
 
   return {
     nickname: String(raw.nickname || d.nickname).trim().slice(0, 18) || d.nickname,
@@ -242,6 +257,10 @@ export function normalizeMeta(raw) {
     },
     archive,
     pastLivesArchive,
+    unlockReasons: {
+      titles: normReasonMap(rawReasons.titles),
+      destinies: normReasonMap(rawReasons.destinies)
+    },
     tutorialCompleted: Boolean(raw.tutorialCompleted) || totalRuns > 0,
     cloudLastSyncedAt: Math.max(0, Number(raw.cloudLastSyncedAt) || 0)
   };
@@ -303,7 +322,9 @@ export function normalizeRun(raw) {
           stance: String(v.stance || "wary"),
           lastEvent: String(v.lastEvent || ""),
           lastCardTitle: String(v.lastCardTitle || ""),
-          lastStep: Math.max(0, Number(v.lastStep) || 0)
+          lastStep: Math.max(0, Number(v.lastStep) || 0),
+          betrayed: Boolean(v.betrayed),
+          betrayalNote: String(v.betrayalNote || "")
         };
       }
     });
@@ -398,7 +419,7 @@ export function isCardBlockedByAct(card, run, fromQueue = false) {
 
   if (run.isImmortal) {
     if (immSteps <= 4 && IMMORTAL_WARMUP_LOCKED.has(card.id)) return true;
-    if (immSteps <= 2 && card.id === "C107") return true;
+    if (immSteps < 5 && card.id === "C107") return true;
     return false;
   }
 
@@ -411,13 +432,98 @@ export function isCardBlockedByAct(card, run, fromQueue = false) {
     return false;
   }
 
-  // 第二幕（第 6–11 段）：收束終局卡暫鎖（延遲因果卡由 step >= 11 起解鎖）
-  if (step <= 11 && ACT3_CLIMAX_CARDS.has(card.id)) {
-    if (fromQueue && step >= 11) return false;
+  // 第二幕（第 6–12 段）：頂級終局收束卡暫鎖至第三幕（延遲因果卡可於 step >= 12 解鎖）
+  if (step <= 12 && ACT3_CLIMAX_CARDS.has(card.id)) {
+    if (fromQueue && step >= 12) return false;
     return true;
   }
 
   return false;
+}
+
+// ---------- 《Reigns》懸停／長按圓點預告（絕不顯示正負號與數字） ----------
+export function previewChoiceImpacts(choice, cardView) {
+  const level = { age: "none", mind: "none", power: "none", karma: "none", threat: "none" };
+  const bump = (key, mag) => {
+    const rank = mag === "large" ? 2 : mag === "small" ? 1 : 0;
+    const cur = level[key] === "large" ? 2 : level[key] === "small" ? 1 : 0;
+    if (rank > cur) level[key] = mag;
+  };
+  const scanEffects = (fx) => {
+    if (!fx || typeof fx !== "object") return;
+    const ageAbs = Math.max(Math.abs(Number(fx.ageDelta) || 0), Math.abs(Number(fx.maxAgeDelta) || 0));
+    if (fx.setImmortal || fx.revertToMortal || ageAbs >= 10) bump("age", "large");
+    else if (ageAbs > 0) bump("age", "small");
+
+    const map = [
+      ["mind", fx.consciousness],
+      ["power", fx.power],
+      ["karma", fx.karma],
+      ["threat", fx.threat]
+    ];
+    map.forEach(([key, raw]) => {
+      const a = Math.abs(Number(raw) || 0);
+      if (a >= 12) bump(key, "large");
+      else if (a >= 1) bump(key, "small");
+    });
+  };
+
+  const visited = new Set();
+  const scanChoice = (ch, depth) => {
+    if (!ch || typeof ch !== "object" || depth > 2) return;
+    if (ch.outcome?.effects) scanEffects(ch.outcome.effects);
+    if (ch.outcomeCheck?.success?.effects) scanEffects(ch.outcomeCheck.success.effects);
+    if (ch.outcomeCheck?.fail?.effects) scanEffects(ch.outcomeCheck.fail.effects);
+    if (ch.fateFlip?.outcomes) {
+      Object.values(ch.fateFlip.outcomes).forEach((o) => scanEffects(o?.effects));
+    }
+    if (ch.next && cardView?.nodes?.[ch.next] && !visited.has(ch.next)) {
+      visited.add(ch.next);
+      const nextNode = cardView.nodes[ch.next];
+      (nextNode.choices || []).forEach((sub) => scanChoice(sub, depth + 1));
+    }
+  };
+
+  scanChoice(choice, 0);
+  return level;
+}
+
+// ---------- 雙向瀕危警戒評估（<=18 或 >=82 皆亮起呼吸微光） ----------
+export function evaluateDangerState(run) {
+  const empty = {
+    anyDanger: false,
+    severeCount: 0,
+    tone: "none",
+    stats: { age: "none", mind: "none", power: "none", karma: "none", threat: "none" }
+  };
+  if (!run || !run.active || !run.stats) return empty;
+
+  const mind = Number(run.stats.consciousness) || 0;
+  const power = Number(run.stats.power) || 0;
+  const karma = Number(run.stats.karma) || 0;
+  const threat = Number(run.stats.threat) || 0;
+  const ageLeft = run.isImmortal ? 999 : (Number(run.maxAge) || 0) - (Number(run.age) || 0);
+
+  const stats = {
+    age: !run.isImmortal && ageLeft <= 8 ? "crimson" : "none",
+    mind: mind <= 18 || mind >= 82 ? "abyss" : "none",
+    power: power <= 18 || power >= 82 ? "crimson" : "none",
+    karma: karma <= -82 ? "crimson" : karma >= 82 ? "abyss" : "none",
+    threat: threat >= 82 ? "crimson" : "none"
+  };
+
+  const vals = Object.values(stats);
+  const severeCount = vals.filter((v) => v !== "none").length;
+  const hasCrimson = vals.includes("crimson");
+  const hasAbyss = vals.includes("abyss");
+  const tone = !severeCount ? "none" : hasCrimson && hasAbyss ? "dual" : hasAbyss ? "abyss" : "crimson";
+
+  return {
+    anyDanger: severeCount > 0,
+    severeCount,
+    tone,
+    stats
+  };
 }
 
 export function detectChoiceTrump(choice) {
@@ -521,6 +627,43 @@ export function interpolateText(text, run, meta) {
     .replace(/\{totalRuns\}/g, String((meta.totalRuns || 0) + 1));
 }
 
+const NPC_BETRAYAL_EVENTS = {
+  demon: {
+    c35_tower: "將惡魔之子出賣俾白塔審判庭",
+    c31_rip: "偷撕血契免責條款反咬一口",
+    c32_cheat: "喺深淵骰局出千算計",
+    c32_expose: "當眾掀翻賭桌揭發作弊",
+    c43_assassinate: "喺惡魔議會暗殺主戰派魔爵",
+    c91_f_all: "揮刃劈斷討債鎖鏈正面反抗",
+    c91_f_flee: "硬撐破窗逃脫賴帳",
+    c111_slay_god: "高舉聖劍斬向深淵本源",
+    c111_u_all: "強奪熔岩王座篡位"
+  },
+  assassin: {
+    c64_betray: "向衛兵出賣暗影公會",
+    c24_f_finish: "斬殺滅口不留活口",
+    c92_f_break: "喺血色圍剿反殺公會領隊"
+  },
+  bard: {},
+  godslayer: {
+    c106_f_clash: "傾盡全力硬撞白銀長矛"
+  }
+};
+
+const NPC_FRIENDLY_CHOICES = {
+  demon: new Set(["c35_teach", "c35_h_cloak", "c35_h_decoy", "c43_dirt", "c43_ab_quiet"]),
+  assassin: new Set(["c23_a_talk", "c24_hide_ally", "c24_bribe", "c28_ally", "c28_g_recruit", "c64_st_guild"]),
+  bard: new Set(["c3_share", "c75_mend"]),
+  godslayer: new Set(["c106_convert", "c106_buy"])
+};
+
+const NPC_GRUDGE_FLAGS = {
+  demon: "betrayedDemon",
+  assassin: "betrayedShadow",
+  bard: "betrayedBard",
+  godslayer: "betrayedGodslayer"
+};
+
 function buildNpcReunion(card, run) {
   const npcId = card && CORE_NPC_CARD_MAP[card.id];
   if (!npcId || !run || !run.npcRelations) return null;
@@ -531,10 +674,12 @@ function buildNpcReunion(card, run) {
   const info = CORE_NPC_INFO[npcId];
   if (!info) return null;
 
-  const stance = info.lines[rel.stance] ? rel.stance : "wary";
+  const grudgeFlag = NPC_GRUDGE_FLAGS[npcId];
+  const hasGrudge = Boolean(rel.betrayed || (run.flags && grudgeFlag && run.flags[grudgeFlag]));
+  const stance = hasGrudge ? "hostile" : (info.lines[rel.stance] ? rel.stance : "wary");
   const count = (Number(rel.met) || 0) + 1;
   const lastCard = rel.lastCardTitle || "早前嘅岔路";
-  const lastEvent = rel.lastEvent || "留低過一段未完對話";
+  const lastEvent = (hasGrudge && rel.betrayalNote) ? rel.betrayalNote : (rel.lastEvent || "留低過一段未完對話");
   const line = info.lines[stance]
     .replace(/\{lastCard\}/g, lastCard)
     .replace(/\{lastEvent\}/g, lastEvent)
@@ -555,40 +700,70 @@ function buildNpcReunion(card, run) {
 function computeNpcUpdate(npcId, fx, ctx) {
   const added = ctx.addedTags || [];
   const addedImp = ctx.addedImprints || [];
+  const choiceId = String(ctx.choiceId || "");
+  const prev = ctx.prevRel || {};
+  const flags = ctx.flags || {};
+  const grudgeFlag = NPC_GRUDGE_FLAGS[npcId];
+  const betrayalNoteMap = NPC_BETRAYAL_EVENTS[npcId] || {};
+  const explicitBetrayal = betrayalNoteMap[choiceId] || "";
   const threatDelta = Number(fx.threat) || 0;
   const karmaDelta = Number(fx.karma) || 0;
 
+  if (explicitBetrayal) {
+    if (grudgeFlag && ctx.flags) ctx.flags[grudgeFlag] = true;
+    return { stance: "hostile", lastEvent: explicitBetrayal, betrayed: true, betrayalNote: explicitBetrayal };
+  }
+
+  const alreadyGrudged = Boolean(prev.betrayed || (grudgeFlag && flags[grudgeFlag]));
+  if (alreadyGrudged) {
+    return {
+      stance: "hostile",
+      lastEvent: prev.betrayalNote || prev.lastEvent || "昔日舊帳未清",
+      betrayed: true,
+      betrayalNote: prev.betrayalNote || prev.lastEvent || "昔日舊帳未清"
+    };
+  }
+
+  const isExplicitFriendly = Boolean(NPC_FRIENDLY_CHOICES[npcId] && NPC_FRIENDLY_CHOICES[npcId].has(choiceId));
+
   if (npcId === "demon") {
     if (ctx.clearedDemonContract || addedImp.includes("killed_demon") || addedImp.includes("cheated_demon")) {
-      return { stance: "hostile", lastEvent: "同深淵正面交鋒" };
+      if (ctx.flags) ctx.flags.betrayedDemon = true;
+      return { stance: "hostile", lastEvent: "同深淵正面交鋒撕破臉", betrayed: true, betrayalNote: "同深淵正面交鋒撕破臉" };
     }
     if (added.includes("#惡魔契約") || fx.setImmortal) {
       return { stance: "indebted", lastEvent: "立下深淵約定" };
     }
-    if (added.includes("#深淵內線") || threatDelta <= -5) {
-      return { stance: "friendly", lastEvent: "傾成一筆好交易" };
+    if (isExplicitFriendly || added.includes("#深淵內線")) {
+      return { stance: "friendly", lastEvent: "暗中留過一份人情" };
     }
-    if (threatDelta >= 10) {
+    if (threatDelta >= 12) {
       return { stance: "hostile", lastEvent: "硬頂住深淵威壓" };
     }
     return { stance: "wary", lastEvent: "試探過彼此底牌" };
   }
 
   if (npcId === "bard") {
-    if (threatDelta >= 8 || karmaDelta <= -10) {
+    if (threatDelta >= 12 || karmaDelta <= -14) {
       return { stance: "hostile", lastEvent: "冷眼斬斷佢段預言" };
     }
-    if (added.includes("#預知之眼") || added.includes("#自由意志") || karmaDelta >= 5) {
+    if (isExplicitFriendly || added.includes("#預知之眼") || added.includes("#自由意志")) {
       return { stance: "friendly", lastEvent: "坐低聽完一曲真言" };
     }
     return { stance: "wary", lastEvent: "暗中留咗個心眼" };
   }
 
   if (npcId === "assassin") {
-    if (addedImp.includes("betrayed_shadow") || added.includes("#被通緝") || threatDelta >= 10) {
-      return { stance: "hostile", lastEvent: "同暗影公會反面" };
+    if (addedImp.includes("betrayed_shadow") || added.includes("#被通緝") || threatDelta >= 14) {
+      if (addedImp.includes("betrayed_shadow") && ctx.flags) ctx.flags.betrayedShadow = true;
+      return {
+        stance: "hostile",
+        lastEvent: "同暗影公會反面",
+        betrayed: addedImp.includes("betrayed_shadow"),
+        betrayalNote: addedImp.includes("betrayed_shadow") ? "出賣過暗影公會" : ""
+      };
     }
-    if (added.includes("#影之盟友") || threatDelta <= -6) {
+    if (isExplicitFriendly || added.includes("#影之盟友")) {
       return { stance: "friendly", lastEvent: "喺暗巷互相幫咗一把" };
     }
     if (added.includes("#假國王替死鬼")) {
@@ -598,14 +773,14 @@ function computeNpcUpdate(npcId, fx, ctx) {
   }
 
   if (npcId === "godslayer") {
-    if (addedImp.includes("killed_by_godslayer") || threatDelta >= 12) {
+    if (addedImp.includes("killed_by_godslayer") || threatDelta >= 14) {
       return { stance: "hostile", lastEvent: "同白銀長矛正面對峙" };
     }
-    if (karmaDelta >= 10 || threatDelta <= -6) {
+    if (isExplicitFriendly) {
       return { stance: "friendly", lastEvent: "令獵團動搖過殺意" };
     }
-    if (Number(fx.power) < 0) {
-      return { stance: "indebted", lastEvent: "繳出過力量換和平" };
+    if (Number(fx.power) <= -12) {
+      return { stance: "indebted", lastEvent: "繳出過力量換喘息" };
     }
     return { stance: "wary", lastEvent: "喺暗處互相盯梢" };
   }
@@ -837,9 +1012,12 @@ export function drawNextCard(run, meta, cardsAll, cardsById, rng = Math.random) 
           }
         }
 
-        // 樹大招風 & 極端業力針對加權
+        // 樹大招風 & 極端業力／高殺機針對加權
         if ((Number(run.stats.power) || 0) >= 85 && TALL_POPPY_CARDS.has(card.id)) {
           w *= 2.2;
+        }
+        if ((Number(run.stats.threat) || 0) >= 72 && (["C091", "C092", "C094", "C098"].includes(card.id) || TALL_POPPY_CARDS.has(card.id))) {
+          w *= 2.5;
         }
         if ((Number(run.stats.karma) || 0) >= 60 && DARK_HUNTER_CARDS.has(card.id)) {
           w *= 2.1;
@@ -956,13 +1134,13 @@ export function computeCheckChance(check, run, meta) {
     const scale = Number(check.scale ?? 0.004);
     chance += (val - 50) * scale;
   }
-  // 第一幕前期溫和保護，避免白紙凡人因數值較低頻頻挫敗
-  if (!run.isImmortal && (Number(run.step) || 1) <= 5) {
-    chance += run.originId === "mortal_blank" ? 0.12 : 0.08;
+  // 僅首 3 段極微幅新手緩衝，其後全憑取捨與底牌
+  if (!run.isImmortal && (Number(run.step) || 1) <= 3 && run.originId === "mortal_blank") {
+    chance += 0.03;
   }
   if (Array.isArray(run.tags)) {
-    if (run.tags.includes("#凡人本心") && check.stat === "consciousness") chance += 0.15;
-    if (run.tags.includes("#雙重宿命")) chance += 0.10;
+    if (run.tags.includes("#凡人本心") && check.stat === "consciousness") chance += 0.12;
+    if (run.tags.includes("#雙重宿命")) chance += 0.08;
   }
   if (Array.isArray(check.bonuses)) {
     check.bonuses.forEach((b) => {
@@ -971,7 +1149,7 @@ export function computeCheckChance(check, run, meta) {
       }
     });
   }
-  return clamp(chance, Number(check.min ?? 0.08), Number(check.max ?? 0.96));
+  return clamp(chance, Number(check.min ?? 0.12), Number(check.max ?? 0.90));
 }
 
 export function chooseOption(run, meta, choiceId, cardsById, rng = Math.random) {
@@ -1028,7 +1206,11 @@ export function chooseOption(run, meta, choiceId, cardsById, rng = Math.random) 
     const chance = computeCheckChance(choice.outcomeCheck, run, meta);
     const passed = rng() <= chance;
     const chosenOutcome = passed ? choice.outcomeCheck.success : choice.outcomeCheck.fail;
-    const res = applyOutcome(run, meta, chosenOutcome, view, rng, { trumpTriggered });
+    const res = applyOutcome(run, meta, chosenOutcome, view, rng, {
+      trumpTriggered,
+      cardId: card.id,
+      choiceId: choice.id
+    });
     return {
       kind: "outcome",
       passed,
@@ -1039,7 +1221,11 @@ export function chooseOption(run, meta, choiceId, cardsById, rng = Math.random) 
 
   // 直接結果
   if (choice.outcome) {
-    const res = applyOutcome(run, meta, choice.outcome, view, rng, { trumpTriggered });
+    const res = applyOutcome(run, meta, choice.outcome, view, rng, {
+      trumpTriggered,
+      cardId: card.id,
+      choiceId: choice.id
+    });
     return {
       kind: "outcome",
       ...res
@@ -1049,51 +1235,156 @@ export function chooseOption(run, meta, choiceId, cardsById, rng = Math.random) 
   return { kind: "error", reason: "EMPTY_CHOICE" };
 }
 
+function ensureUnlockReasons(meta) {
+  if (!meta.unlockReasons || typeof meta.unlockReasons !== "object") {
+    meta.unlockReasons = { titles: {}, destinies: {} };
+  }
+  if (!meta.unlockReasons.titles || typeof meta.unlockReasons.titles !== "object") {
+    meta.unlockReasons.titles = {};
+  }
+  if (!meta.unlockReasons.destinies || typeof meta.unlockReasons.destinies !== "object") {
+    meta.unlockReasons.destinies = {};
+  }
+  return meta.unlockReasons;
+}
+
 export function evaluateTitles(run, meta, ctx = {}) {
   const newlyUnlocked = [];
-  const grant = (tid) => {
-    if (!TITLES_BY_ID[tid]) return;
+  const reasons = ensureUnlockReasons(meta);
+  const grant = (tid, reasonText) => {
+    const base = TITLES_BY_ID[tid];
+    if (!base) return;
     if (!meta.unlockedTitles.includes(tid)) {
+      const cleanReason = String(reasonText || base.hint || base.desc || "達成指定壯舉").trim();
       meta.unlockedTitles.push(tid);
-      newlyUnlocked.push(TITLES_BY_ID[tid]);
+      reasons.titles[tid] = cleanReason;
+      newlyUnlocked.push({ ...base, reason: cleanReason });
     }
   };
 
+  const flags = run.flags || {};
+  const tags = run.tags || [];
+  const step = Number(run.step) || 0;
+  const peakThreat = Number(flags.peakThreat) || Number(run.stats.threat) || 0;
+  const dualStreak = Math.max(Number(flags.dualDangerStreak) || 0, Number(flags.maxDualDangerStreak) || 0);
+  const inqSteps = Number(flags.inquisitionSurvivedSteps) || 0;
+  const eid = ctx.endingId || run.endingId || "";
+  const isFinalizing = Boolean(eid);
+
   if (Array.isArray(ctx.explicitTitles)) {
-    ctx.explicitTitles.forEach(grant);
+    ctx.explicitTitles.forEach((tid) => {
+      if (tid === "T26" && (meta.counters.dreamAuctionBids || 0) >= 3) {
+        grant("T26", "累計於午夜夢境拍賣會競標成交 3 次");
+      } else if (tid === "T30" && (meta.counters.mysteryPotionsDrunk || 0) >= 3) {
+        grant("T30", "累計飲下 3 次未知秘藥仍安然生還");
+      }
+    });
   }
-  if (ctx.clearedDemonContract) grant("T14");
 
-  if (run.isImmortal) grant("T19");
-  if (run.age >= 150 || meta.maxAgeReached >= 150) grant("T02");
-  if (run.causalCardsTriggered >= 4) grant("T04");
-  if (run.tags.includes("#影之盟友")) grant("T09");
-  if (run.tags.includes("#白塔公敵")) grant("T10");
-  if (run.tags.includes("#聖劍覺醒")) grant("T11");
-  if (run.stats.power >= 90) grant("T12");
-  if (run.ageReversedTotal >= 20) grant("T21");
-  if (run.tags.includes("#龍鱗庇護")) grant("T23");
-  if (run.tags.includes("#自然賜福")) grant("T24");
-  if ((meta.counters.dreamAuctionBids || 0) >= 3) grant("T26");
-  if ((meta.counters.mysteryPotionsDrunk || 0) >= 3) grant("T30");
-
-  if (meta.totalRuns >= 1) grant("T01");
-  if (meta.totalRuns >= 10) grant("T03");
+  // 里程碑
+  if (step >= 10 || (Number(meta.totalRuns) || 0) >= 3) {
+    grant("T01", step >= 10 ? `單世撐過第 ${step} 段仍企穩腳跟` : "累計走完三世輪迴");
+  }
+  if (run.age >= 150 || meta.maxAgeReached >= 150) {
+    grant("T02", `單世活到 ${Math.max(run.age, meta.maxAgeReached)} 歲高齡`);
+  }
+  if ((Number(meta.totalRuns) || 0) >= 10) {
+    grant("T03", "累計完成十世輪迴");
+  }
+  if ((Number(run.causalCardsTriggered) || 0) >= 5 && step >= 10) {
+    grant("T04", `單世引動 ${run.causalCardsTriggered} 次因果連鎖並撐過第 10 段`);
+  }
   const dt = meta.deathTypes || [];
   if (["old_age", "killed", "debt", "collapse"].every((k) => dt.includes(k))) {
-    grant("T05");
+    grant("T05", "歷盡老去、被殺、收債與心神崩潰四種歸宿");
   }
-  if (meta.unlockedEndings.length >= 20) grant("T06");
+  if ((meta.unlockedEndings || []).length >= 20) {
+    grant("T06", "集齊全部 20 條命運終局");
+  }
 
-  const eid = ctx.endingId || run.endingId;
-  if (eid === "E13") grant("T07");
-  if (eid === "E04") grant("T08");
-  if (eid === "E15") grant("T16");
-  if (eid === "E14") grant("T17");
-  if (eid === "E10") grant("T20");
-  if (eid === "E17") grant("T22");
-  if (eid === "E18") grant("T27");
-  if (eid === "E16") grant("T28");
+  // 王權與江湖（高門檻、記憶點強）
+  if (tags.includes("#影之盟友") && ((peakThreat <= 40 && step >= 12) || flags.shadowEscape)) {
+    grant(
+      "T09",
+      flags.shadowEscape
+        ? "於刺客血色圍剿中憑暗影伏筆脫身"
+        : `結交暗影公會並保持殺機未超 40（峰值 ${peakThreat}）走完第二幕`
+    );
+  }
+  if (tags.includes("#白塔公敵") && flags.inquisitionBreakout && inqSteps >= 3) {
+    grant("T10", "背負 #白塔公敵 在審判庭圍剿中正面突圍並活過三段");
+  }
+  if (tags.includes("#聖劍覺醒") && flags.swordTrialWon) {
+    grant("T11", "通過破曉劍靈心智試煉，令聖劍真正認主覺醒");
+  }
+  if (dualStreak >= 4) {
+    grant("T12", `於兩項狀態同時瀕危的絕境下連撐 ${dualStreak} 段而不倒`);
+  }
+  if (flags.plagueCured && step >= 8) {
+    grant("T13", "於灰霧瘟疫城斬殺噬時蟲並安然活過該幕");
+  }
+
+  // 惡魔與深淵
+  if (ctx.clearedDemonContract || (flags.clearedDemonThisRun && !tags.includes("#惡魔契約"))) {
+    grant("T14", "背負深淵血契後成功洗清債務並全身而退");
+  }
+  if (flags.cheatedDemonThisRun && step >= 10) {
+    grant("T15", "於深淵賭坊瞞天過海贏過惡魔並撐至第 10 段");
+  }
+  if (flags.ghostShipConquered && step >= 8) {
+    grant("T18", "於迷霧幽靈船反制船長或超度全船並撐過第 8 段");
+  }
+
+  // 奇幻與意識
+  if (run.isImmortal && (Number(run.immortalSteps) || 0) >= 3) {
+    grant("T19", `踏入永生紀元並於不朽歲月中存活 ${run.immortalSteps} 段`);
+  }
+  if ((Number(run.ageReversedTotal) || 0) >= 20 && step >= 8) {
+    grant("T21", `單世逆轉光陰累計 ${run.ageReversedTotal} 年仍存活至後段`);
+  }
+  if (
+    (tags.includes("#龍鱗庇護") && step >= 12) ||
+    Boolean(flags.dragonSavedLife)
+  ) {
+    grant(
+      "T23",
+      flags.dragonSavedLife
+        ? "憑銀龍護心鱗硬擋致命一擊並存活"
+        : "護住銀龍護心鱗安然走完第二幕"
+    );
+  }
+  if (tags.includes("#自然賜福") && step >= 12 && peakThreat <= 40) {
+    grant("T24", `身負 #自然賜福 並保持殺機未超 40（峰值 ${peakThreat}）走完第二幕`);
+  }
+  if (flags.elderResisted && step >= 12) {
+    grant("T25", "直面古神低語事件鏈仍守住清醒行至第 12 段");
+  }
+  if ((meta.counters.dreamAuctionBids || 0) >= 3) {
+    grant("T26", "累計於午夜夢境拍賣會競標成交 3 次");
+  }
+  if (flags.mirrorConquered && step >= 10) {
+    grant("T29", "於鏡之城擊破另一個自己並撐過第 10 段");
+  }
+  if ((meta.counters.mysteryPotionsDrunk || 0) >= 3) {
+    grant("T30", "累計飲下 3 次未知秘藥仍安然生還");
+  }
+
+  // 終局專屬稱號（僅於實際達成對應結局時授予）
+  if (isFinalizing) {
+    if (eid === "E13") grant("T07", "於第三幕以正業力與高權能達成《黃金盛世・賢王歸位》");
+    if (eid === "E04") grant("T08", "於王座終局以鐵腕統治迎來《血染王座・眾叛親離》");
+    if (eid === "E15") grant("T16", "歷經輪迴試煉於第三幕達成《斬魔登神・重寫命運》");
+    if (eid === "E14") grant("T17", "於深淵最終之戰硬拚奪下王座達成《深淵新王》");
+    if (eid === "E10") grant("T20", "永生之軀遭白銀長矛獵團終結");
+    if (eid === "E17") grant("T22", "於時間裂隙與平行自我重合達成《時間閉環》");
+    if (eid === "E18") grant("T27", "將永生之光分予世人達成《薪火傳承》");
+    if (eid === "E16" || eid === "E19") {
+      grant("T28", eid === "E19" ? "點燃歷代意識達成《創世大爆炸》" : "超越血肉飛昇星海達成《意識飛昇》");
+    }
+  }
+  if (flags.astralCouncilVisited && (Number(meta.totalRuns) || 0) >= 1) {
+    grant("T28", "歷經輪迴後親臨星界議會並全身而退");
+  }
 
   return newlyUnlocked;
 }
@@ -1102,34 +1393,68 @@ export function evaluateDestinies(run, meta, ctx = {}) {
   if (!meta.unlockedDestinies || !Array.isArray(meta.unlockedDestinies)) {
     meta.unlockedDestinies = [];
   }
+  const reasons = ensureUnlockReasons(meta);
   const newlyUnlocked = [];
-  const grant = (did) => {
-    if (!DESTINIES_BY_ID[did]) return;
-    if (!meta.unlockedDestinies.includes(did)) {
-      meta.unlockedDestinies.push(did);
-      newlyUnlocked.push(DESTINIES_BY_ID[did]);
-    }
-  };
-
+  const flags = run.flags || {};
   const tags = run.tags || [];
   const eid = ctx.endingId || run.endingId || "";
-  const titles = meta.unlockedTitles || [];
-  const imprints = meta.imprints || [];
+  const isFinalizing = Boolean(eid);
+  const step = Number(run.step) || 0;
+  const peakThreat = Number(flags.peakThreat) || Number(run.stats.threat) || 0;
 
-  if (tags.includes("#王權血脈") || ["E04", "E13"].includes(eid)) grant("exiled_throne");
+  // 單世最多只透過中途覺醒解鎖 1 個前世宿命，避免一世大平賣
+  const grant = (did, reasonText) => {
+    const base = DESTINIES_BY_ID[did];
+    if (!base) return false;
+    if (meta.unlockedDestinies.includes(did)) return false;
+    if (!isFinalizing && flags.destinyUnlockedThisRun) return false;
+    if (newlyUnlocked.length >= 1) return false;
+    const cleanReason = String(reasonText || base.unlockHint || "達成對應命運考驗").trim();
+    meta.unlockedDestinies.push(did);
+    reasons.destinies[did] = cleanReason;
+    if (!isFinalizing) {
+      if (!run.flags || typeof run.flags !== "object") run.flags = {};
+      run.flags.destinyUnlockedThisRun = true;
+    }
+    newlyUnlocked.push({ ...base, reason: cleanReason });
+    return true;
+  };
+
+  if (["E04", "E13"].includes(eid) || (tags.includes("#王權血脈") && step >= 11)) {
+    grant("exiled_throne", eid ? "親手走過王座終局，將王權殘脈刻入輪迴" : `攜帶 #王權血脈 熬過風暴行至第 ${step} 段`);
+  }
   if (
-    tags.includes("#自由意志") ||
-    (((Number(run.step) || 0) >= 12 || Boolean(eid)) &&
+    step >= 12 &&
+    (tags.includes("#自由意志") ||
       !["#影之盟友", "#王權血脈", "#星火先知", "#海盜盟約"].some((t) => tags.includes(t)))
   ) {
-    grant("wasteland_wanderer");
+    grant(
+      "wasteland_wanderer",
+      tags.includes("#自由意志")
+        ? `堅持 #自由意志 孤身行至第 ${step} 段`
+        : `無盟無援獨自熬至第 ${step} 段`
+    );
   }
-  if (tags.includes("#秘術感知")) grant("forbidden_apprentice");
-  if (tags.includes("#命運賭徒") || titles.includes("T15") || imprints.includes("cheated_demon")) {
-    grant("abyss_gambler");
+  if (tags.includes("#秘術感知") && step >= 10) {
+    grant("forbidden_apprentice", `以 #秘術感知 撐過禁忌風暴行至第 ${step} 段`);
   }
-  if (tags.includes("#星辰火種")) grant("astral_phantom");
-  if (tags.includes("#夢境織網") || tags.includes("#預知之眼")) grant("dream_weaver");
+  if (
+    ((tags.includes("#命運賭徒") || flags.cheatedDemonThisRun) && step >= 10) ||
+    (flags.fateFlipWon && step >= 9)
+  ) {
+    grant(
+      "abyss_gambler",
+      flags.fateFlipWon
+        ? `於賭命翻牌贏下大吉並存活至第 ${step} 段`
+        : `於深淵賭局留名並撐過第 ${step} 段`
+    );
+  }
+  if (tags.includes("#星辰火種") && step >= 10) {
+    grant("astral_phantom", `懷抱 #星辰火種 歷經風霜行至第 ${step} 段`);
+  }
+  if ((tags.includes("#夢境織網") || tags.includes("#預知之眼")) && step >= 10 && peakThreat <= 78) {
+    grant("dream_weaver", `憑夢境與預知之線守住自我行至第 ${step} 段`);
+  }
 
   return newlyUnlocked;
 }
@@ -1167,13 +1492,13 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     }
   });
 
-  // 2. 年歲自然推進（逆轉光陰時跳過自然老化，超出 16 歲下限嘅年份自動轉化為壽元上限加成）
+  // 2. 年歲自然推進（凡人每步 3–5 年；逆轉光陰超出 16 歲轉化為壽元上限，凡人壽限軟上限 98 歲）
   const prevAge = run.age;
   const prevMaxAge = run.maxAge;
   const isRewind = typeof fx.ageDelta === "number" && fx.ageDelta < 0;
   let naturalAgeGain = 0;
   if (!fx.skipNaturalAging && !isRewind) {
-    naturalAgeGain = run.isImmortal ? randomInt(10, 30, rng) : randomInt(2, 4, rng);
+    naturalAgeGain = run.isImmortal ? randomInt(10, 30, rng) : randomInt(3, 5, rng);
     run.age += naturalAgeGain;
   }
   let overflowYears = 0;
@@ -1190,7 +1515,7 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
   const totalMaxAgeDelta = baseMaxAgeDelta + (!run.isImmortal ? overflowYears : 0);
   let actualMaxAgeDelta = 0;
   if (totalMaxAgeDelta !== 0 && !run.isImmortal) {
-    run.maxAge = Math.max(35, run.maxAge + totalMaxAgeDelta);
+    run.maxAge = clamp(run.maxAge + totalMaxAgeDelta, 35, 98);
     actualMaxAgeDelta = run.maxAge - prevMaxAge;
     if (overflowYears > 0) {
       notes.push(`已觸及青春下限（16 歲），剩餘 ${overflowYears} 年逆轉光陰已自動轉化為壽元上限 +${overflowYears} 年`);
@@ -1316,32 +1641,80 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     });
   }
 
-  // 7. 記錄四位核心 NPC 今世關係
+  // 7. 記錄四位核心 NPC 今世關係（嚴格帶入 choiceId 與記仇旗標）
   const npcId = cardView && CORE_NPC_CARD_MAP[cardView.id];
   if (npcId) {
     if (!run.npcRelations || typeof run.npcRelations !== "object") run.npcRelations = {};
-    const prev = run.npcRelations[npcId] || { met: 0, stance: "wary", lastEvent: "", lastCardTitle: "", lastStep: 0 };
-    const upd = computeNpcUpdate(npcId, fx, { addedTags, addedImprints, clearedDemonContract });
+    const prev = run.npcRelations[npcId] || { met: 0, stance: "wary", lastEvent: "", lastCardTitle: "", lastStep: 0, betrayed: false, betrayalNote: "" };
+    if (!run.flags || typeof run.flags !== "object") run.flags = {};
+    const upd = computeNpcUpdate(npcId, fx, {
+      addedTags,
+      addedImprints,
+      clearedDemonContract,
+      cardId: (opts && opts.cardId) || (cardView && cardView.id) || "",
+      choiceId: (opts && opts.choiceId) || "",
+      prevRel: prev,
+      flags: run.flags
+    });
     run.npcRelations[npcId] = {
       met: (Number(prev.met) || 0) + 1,
       stance: upd.stance,
       lastEvent: upd.lastEvent,
       lastCardTitle: cardView.title || cardView.id,
-      lastStep: run.step
+      lastStep: run.step,
+      betrayed: Boolean(upd.betrayed || prev.betrayed),
+      betrayalNote: upd.betrayalNote || prev.betrayalNote || ""
     };
   }
 
-  // 8. 樹大招風：權能 >= 85 時，每段路程引來各方忌憚，殺機額外 +5~8
+  // 8. 樹大招風與神忌／力量反噬
+  if (!run.flags || typeof run.flags !== "object") run.flags = {};
   let endingId = fx.ending || "";
   let causeCode = endingId ? "explicit_card" : "";
   let tallPoppyTriggered = false;
+  let powerOverloadFatal = false;
   if (!endingId && run.stats.power >= 85) {
     tallPoppyTriggered = true;
-    const backlash = randomInt(5, 8, rng);
+    const backlash = randomInt(5, 9, rng);
     const prevT = run.stats.threat;
     run.stats.threat = clamp(prevT + backlash, 0, 100);
     statDeltas.threat = (statDeltas.threat || 0) + (run.stats.threat - prevT);
     notes.push(`樹大招風：權能震懾各方引來忌憚，殺機額外 +${backlash}`);
+  }
+  if (!endingId && run.stats.power >= 100) {
+    const prevOverload = Number(run.flags.powerOverloadSteps) || 0;
+    const powerGainNow = Number(fx.power) || 0;
+    if (prevOverload === 0 && powerGainNow <= 20) {
+      run.flags.powerOverloadSteps = 1;
+      const prevT = run.stats.threat;
+      const prevM = run.stats.consciousness;
+      run.stats.threat = clamp(prevT + 16, 0, 100);
+      run.stats.consciousness = clamp(prevM - 10, 0, 100);
+      statDeltas.threat = (statDeltas.threat || 0) + (run.stats.threat - prevT);
+      statDeltas.consciousness = (statDeltas.consciousness || 0) + (run.stats.consciousness - prevM);
+      notes.push("神忌反噬：權能滿溢（100）引動天地忌憚，殺機急升、心神受震！若未能迅速壓低鋒芒，必遭反噬滅頂！");
+    } else {
+      powerOverloadFatal = true;
+    }
+  } else if (run.stats.power < 100) {
+    run.flags.powerOverloadSteps = 0;
+  }
+
+  // 8b. 追蹤高門檻稱號成就指標
+  run.flags.peakThreat = Math.max(Number(run.flags.peakThreat) || 0, run.stats.threat);
+  if (clearedDemonContract) run.flags.clearedDemonThisRun = true;
+  if (run.tags.includes("#白塔公敵")) {
+    run.flags.inquisitionSurvivedSteps = (Number(run.flags.inquisitionSurvivedSteps) || 0) + 1;
+    if (cardView && (cardView.id === "C094" || cardView.id === "C124")) {
+      run.flags.inquisitionBreakout = true;
+    }
+  }
+  const dangerNow = evaluateDangerState(run);
+  if (dangerNow.severeCount >= 2) {
+    run.flags.dualDangerStreak = (Number(run.flags.dualDangerStreak) || 0) + 1;
+    run.flags.maxDualDangerStreak = Math.max(Number(run.flags.maxDualDangerStreak) || 0, run.flags.dualDangerStreak);
+  } else {
+    run.flags.dualDangerStreak = 0;
   }
 
   // 9. 最高壽元更新
@@ -1349,27 +1722,42 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
     meta.maxAgeReached = run.age;
   }
 
-  // 10. 檢查結局與被動保命底牌
+  // 10. 檢查雙向走鋼絲結局與銳利化保命底牌
   if (!endingId) {
-    if (run.stats.threat >= 100) {
+    if (powerOverloadFatal) {
+      causeCode = "power_100";
+      endingId = run.isImmortal
+        ? "E10"
+        : run.tags.includes("#王權血脈")
+          ? "E04"
+          : run.tags.includes("#白塔公敵")
+            ? "E07"
+            : "E03";
+    } else if (run.stats.threat >= 100) {
       if (run.tags.includes("#龍鱗庇護")) {
         run.tags = run.tags.filter((t) => t !== "#龍鱗庇護");
         removedTags.push("#龍鱗庇護");
-        run.stats.threat = 64;
+        run.flags.dragonSavedLife = true;
+        run.stats.threat = 76;
+        run.stats.consciousness = clamp(run.stats.consciousness - 8, 0, 100);
+        statDeltas.consciousness = (statDeltas.consciousness || 0) - 8;
         trumpTriggered = { type: "dragon", title: "銀龍護鱗・硬擋死劫", source: "#龍鱗庇護" };
-        notes.push("銀龍鱗甲替你擋下致命一擊，碎片散落一地！");
+        notes.push("銀龍鱗甲碎裂替你擋下致命一擊，但局勢仍然兇險！");
       } else if (run.tags.includes("#假國王替死鬼")) {
         run.tags = run.tags.filter((t) => t !== "#假國王替死鬼");
         removedTags.push("#假國王替死鬼");
-        run.stats.threat = 58;
+        run.stats.threat = 76;
+        run.stats.consciousness = clamp(run.stats.consciousness - 8, 0, 100);
+        statDeltas.consciousness = (statDeltas.consciousness || 0) - 8;
         trumpTriggered = { type: "shadow", title: "替死金蟬・偷天換日", source: "#假國王替死鬼" };
-        notes.push("王座上嘅假國王替你挨咗致命刺殺！");
+        notes.push("王座上嘅假國王替你挨咗致命刺殺，暗處追兵仍未遠去！");
       } else if (meta.imprints.includes("spark_legacy") && !run.flags.sparkSaved) {
         run.flags.sparkSaved = true;
-        run.stats.threat = 60;
-        run.stats.consciousness = clamp(run.stats.consciousness + 12, 0, 100);
+        run.stats.threat = 76;
+        run.stats.consciousness = clamp(run.stats.consciousness - 8, 0, 100);
+        statDeltas.consciousness = (statDeltas.consciousness || 0) - 8;
         trumpTriggered = { type: "star", title: "星火死士・絕境救援", source: "spark_legacy" };
-        notes.push("星火教團死士於絕境現身掩護你撤離！");
+        notes.push("星火教團死士於絕境現身掩護你突圍！");
       } else {
         causeCode = "threat_100";
         if (run.isImmortal) {
@@ -1393,6 +1781,18 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
       } else {
         endingId = "E08";
       }
+    } else if (run.stats.consciousness >= 100) {
+      causeCode = "mind_100";
+      endingId = "E09";
+    } else if (run.stats.power <= 0) {
+      causeCode = "power_0";
+      endingId = "E03";
+    } else if (run.stats.karma >= 100) {
+      causeCode = "karma_pos_100";
+      endingId = "E07";
+    } else if (run.stats.karma <= -100) {
+      causeCode = "karma_neg_100";
+      endingId = "E05";
     } else if (!run.isImmortal && run.age >= run.maxAge) {
       causeCode = "age_limit";
       endingId = run.stats.karma >= 20 ? "E01" : "E02";
@@ -1576,6 +1976,41 @@ export function describeEndingCause(endingId, run, ctx = {}) {
     };
   }
 
+  if (code === "mind_100") {
+    return {
+      warningText: `然而意識已膨脹至 100 極限！過於徹底的清醒令你直視不可名狀之真相，自我邊界正急速消融……`,
+      causeSummary: `意識滿溢至 100，看透超越凡軀所能承載的禁忌真相，最終被深界同化消融。`
+    };
+  }
+
+  if (code === "power_0") {
+    return {
+      warningText: `然而權能跌至 0……失去最後自保之力的你，喺暗湧四伏嘅亂世瞬間成為待宰羔羊……`,
+      causeSummary: `權能歸零（0），徹底失去自保與震懾之力，最終喺亂世暗巷中橫死。`
+    };
+  }
+
+  if (code === "power_100") {
+    return {
+      warningText: `然而權能滿溢至 100 已久！過盛鋒芒終引來天地神忌與各方聯手反噬，再無餘地退縮……`,
+      causeSummary: `權能達 100 觸發「神忌／反噬」危機後未能壓低鋒芒，終遭力量反噬與天下圍剿。`
+    };
+  }
+
+  if (code === "karma_pos_100") {
+    return {
+      warningText: `然而業力已飆至 +100 極端！過分刺目嘅純白光輝令狂熱信徒與聖座將你奉上祭壇……`,
+      causeSummary: `業力達 +100 極端正向，淪為狂熱殉道與神聖秩序獻祭的祭品。`
+    };
+  }
+
+  if (code === "karma_neg_100") {
+    return {
+      warningText: `然而業力已沉至 -100 深底！人性最後一絲餘溫熄滅，深淵徹底奪走咗你嘅名字與自我……`,
+      causeSummary: `業力沉底至 -100 極端負向，徹底墮入深淵失去自我，靈魂永囚。`
+    };
+  }
+
   if (code === "age_limit") {
     return {
       warningText: `歲月終於行到盡頭（${age} / ${maxAge} 歲）。肉身慢慢沉重落嚟，但呢一世嘅記憶並唔會白費……`,
@@ -1594,8 +2029,8 @@ export function describeEndingCause(endingId, run, ctx = {}) {
 export function buildEndingAnalysis(run, meta, endingId, opts = {}) {
   const logs = (run.log || []).filter((l) => (Number(l.step) || 0) > 0);
   const causeCode = opts.causeCode || "";
-  const isThreat = causeCode === "threat_100" || ["E03", "E04", "E05", "E07", "E10"].includes(endingId);
-  const isMind = causeCode === "mind_0" || ["E08", "E09", "E11"].includes(endingId);
+  const isThreat = ["threat_100", "power_100", "power_0"].includes(causeCode) || ["E03", "E04", "E05", "E07", "E10"].includes(endingId);
+  const isMind = ["mind_0", "mind_100"].includes(causeCode) || ["E08", "E09", "E11"].includes(endingId);
   const isAge = causeCode === "age_limit" || ["E01", "E02"].includes(endingId);
 
   const scored = logs.map((entry) => {
@@ -1829,17 +2264,19 @@ export function rollMidRoadAmbush(run, meta, cardsById, rng = Math.random) {
   if (!run || !run.active || run.status !== "playing") return null;
   const step = Number(run.step) || 0;
   const lastAmbush = Number(run.flags && run.flags.lastAmbushStep) || 0;
-  const highThreat = (Number(run.stats.threat) || 0) >= 55;
-  const tallPoppy = (Number(run.stats.power) || 0) >= 85;
+  const threat = Number(run.stats.threat) || 0;
+  const highThreat = threat >= 50;
+  const tallPoppy = (Number(run.stats.power) || 0) >= 82;
   // 兩次突襲之間至少間隔 3 段正常路程（step - lastAmbush >= 4）
   if (step < 4 || (!highThreat && !tallPoppy) || (lastAmbush > 0 && step - lastAmbush < 4)) {
     return null;
   }
 
-  let chance = 0.30;
-  if ((Number(run.stats.threat) || 0) >= 72) chance += 0.12;
-  if (tallPoppy && highThreat) chance += 0.10;
-  chance = Math.min(0.55, chance);
+  let chance = 0.38;
+  if (threat >= 68) chance += 0.18;
+  if (threat >= 82) chance += 0.22;
+  if (tallPoppy && highThreat) chance += 0.08;
+  chance = Math.min(0.78, chance);
   if (rng() > chance) return null;
 
   // 同一世絕不可重複觸發相同半路突襲
@@ -1991,9 +2428,15 @@ export function confirmFateFlip(run, meta, cardsById, rng = Math.random) {
   const selectedOutcome = ref.fateFlip.outcomes[tier] || ref.fateFlip.outcomes.mid;
   const view = resolveCardView(ref.card, run, meta);
   const trumpTriggered = pf.trumpTriggered || null;
+  const cardId = pf.cardId;
+  const choiceId = pf.choiceId;
+  if (tier === "great") {
+    if (!run.flags || typeof run.flags !== "object") run.flags = {};
+    run.flags.fateFlipWon = true;
+  }
   run.pendingFateFlip = null;
 
-  const res = applyOutcome(run, meta, selectedOutcome, view, rng, { trumpTriggered });
+  const res = applyOutcome(run, meta, selectedOutcome, view, rng, { trumpTriggered, cardId, choiceId });
   return {
     kind: "outcome",
     fateTier: tier,
