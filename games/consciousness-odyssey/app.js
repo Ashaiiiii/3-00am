@@ -1,6 +1,6 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261228a：
+   v20261228b：
      - 修復半路突襲同世重複觸發、冷卻間隔與無惡魔標籤亂出討債；接通惡魔討債使者立繪
      - 移除選項上「底牌呼應」劇透字樣與金光邊框，維持選前神秘感
      - 新增五大數值／徽章／標籤懸停與手機點擊說明浮窗、極簡新手玩法指引
@@ -18,8 +18,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261228a";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261228a";
+} from "./data-meta.js?v=20261228b";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261228b";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -33,17 +33,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261228a";
-import { audio } from "./audio.js?v=20261228a";
-import { ParticleField } from "./particles.js?v=20261228a";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261228a";
+} from "./cloud.js?v=20261228b";
+import { audio } from "./audio.js?v=20261228b";
+import { ParticleField } from "./particles.js?v=20261228b";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261228b";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261228a";
+} from "./icons.js?v=20261228b";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -63,7 +63,7 @@ import {
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261228a";
+} from "./engine.js?v=20261228b";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -167,63 +167,63 @@ function getInfoHelpPayload(key) {
   switch (key) {
     case "stat_age":
       return {
-        title: "壽元（年歲 / 上限）",
-        body: "每行一段路程會增長年歲；凡人達壽限會老死，若尋得「永生」則突破壽限進入永生紀元。"
+        title: "壽元（光陰）",
+        body: "凡軀在世間流轉的光陰。每踏出一步，歲月便會悄然推進；當光陰所剩無幾之時，命運往往不再容人喘息。"
       };
     case "stat_mind":
       return {
-        title: "意識（精神防線）",
-        body: "承受禁忌、古神與記憶衝擊的精神防線；歸 0 將意識崩解落幕。"
+        title: "意識（心智）",
+        body: "維繫自我與理智的微光。面對難以言喻的異象時，它會替你守住心神；若微光漸漸黯淡，眼前的世界恐怕會變得不再可信。"
       };
     case "stat_power":
       return {
-        title: "權能（實力與震懾）",
-        body: "戰鬥、震懾與破局的實力；達 85 以上會觸發「樹大招風」引來強敵忌憚。"
+        title: "權能（鋒芒）",
+        body: "你所掌握的力量與威勢。鋒芒愈盛，越能撬動常人難以觸及的局勢——只是過於耀眼的光芒，難免會引來暗處的目光。"
       };
     case "stat_karma":
       return {
-        title: "業力（光明 / 混沌）",
-        body: "正值偏光明守序、負值偏混沌黑暗，影響王城民心、審判庭與深淵路線分支。"
+        title: "業力（因果）",
+        body: "世間對你所作所為的無聲迴響。偏於明淨或沉於幽暗，都會在不知不覺間，改變旁人看你的眼神與前路的氣息。"
       };
     case "stat_threat":
       return {
-        title: "殺機（敵意與通緝）",
-        body: "樹敵與通緝程度；達 55 以上可能觸發半路突襲，滿 100 將遭圍剿致死。"
+        title: "殺機（暗湧）",
+        body: "潛伏在身後的寒意與敵意。當這股氣息愈積愈濃，平靜的長夜或許很快就會被打破。"
       };
     case "badge_act": {
       const actInfo = getCurrentAct(r);
       const actDescMap = {
-        act1: "探索發育期（第 1–5 段）：累積盟友、標籤與裝備，尚未進入高危終局。",
-        act2: "命運風暴期（第 6–12 段）：惡魔契約、煉金永生與因果連鎖陸續爆發。",
-        act3: "終局收束期（第 13 段起）：各方勢力進入總清算，迎向命運終章。",
-        immortal_warmup: "永生紀元・百年見證：你已踏入永生，正經歷百年見聞與宿敵預警鋪墊。",
-        immortal_climax: "永生紀元・終局決戰：弒神者與終極危機現身，迎向不朽終局。"
+        act1: "初入迷霧的起點：你正一步步摸索世間脈絡，留下的選擇將成為往後的伏筆。",
+        act2: "暗湧漸起之時：過往種下的因果開始在暗處交織，前路將不再平靜。",
+        act3: "命運收束之際：所有累積的迴響正朝你聚攏，終局的帷幕緩緩拉開。",
+        immortal_warmup: "漫長歲月的新篇：你已跨越凡塵光陰，靜看世事更迭與遠方的暗影。",
+        immortal_climax: "長夜將至之刻：跨越世代的因果正匯聚於眼前，真正的考驗近在咫尺。"
       };
       return {
         title: actInfo.label || "當前幕次",
-        body: actDescMap[actInfo.key] || "標示目前所處的旅程階段（探索發育／命運風暴／永生與終局）。"
+        body: actDescMap[actInfo.key] || "標示你此刻身處的旅程篇章。"
       };
     }
     case "badge_tension": {
       const parts = [];
       if ((Number(r.stats.power) || 0) >= 85) {
-        parts.push("樹大招風：權能過高（≥85）名震大陸，每段路程會額外招來殺機與強敵挑戰。");
+        parts.push("樹大招風：你的名聲與鋒芒已引起暗處注意。");
       }
       if ((Number(r.stats.karma) || 0) >= 60) {
-        parts.push("暗影窺伺：業力極正，容易招惹刺客與深淵勢力針對。");
+        parts.push("暗影窺伺：過於明淨的光，往往會招來陰影中的凝視。");
       } else if ((Number(r.stats.karma) || 0) <= -55) {
-        parts.push("聖光通緝：業力極負，容易引來白塔與光明陣營圍剿。");
+        parts.push("聖光通緝：沉於幽暗的足跡，已被某些目光悄然記下。");
       }
       return {
         title: "警戒狀態",
-        body: parts.join(" ") || "目前未觸發特殊警戒。"
+        body: parts.join(" ") || "四周暫時風平浪靜。"
       };
     }
     case "badge_causal": {
       const cnt = Number(r.causalCardsTriggered) || 0;
       return {
         title: `因果連鎖（${cnt}）`,
-        body: "本世因先前選擇觸發的因果連鎖事件次數，代表你的伏筆正在改寫命運。"
+        body: "過往抉擇在今世激起的暗中迴響，你的足跡正悄然改寫前路。"
       };
     }
     default:
@@ -568,6 +568,36 @@ function setTutPreviewStats(vals) {
   if (threatFill) threatFill.style.width = `${Math.max(0, Math.min(100, vals.threat))}%`;
 }
 
+function setTutDeltas(deltas = {}) {
+  const keys = ["age", "mind", "power", "karma", "threat"];
+  for (const k of keys) {
+    const item = $(`tut-stat-${k}`);
+    const badge = $(`tut-${k}-delta`);
+    if (item) item.classList.remove("is-changed");
+    if (!badge) continue;
+    const v = Number(deltas[k]) || 0;
+    badge.classList.remove("is-pos", "is-neg", "is-gold");
+    if (!v) {
+      badge.textContent = "";
+      badge.classList.add("hidden");
+      continue;
+    }
+    badge.textContent = v > 0 ? `+${v}` : String(v);
+    if (k === "power" && v > 0) {
+      badge.classList.add("is-gold");
+    } else if (k === "threat") {
+      badge.classList.add(v < 0 ? "is-pos" : "is-neg");
+    } else {
+      badge.classList.add(v > 0 ? "is-pos" : "is-neg");
+    }
+    badge.classList.remove("hidden");
+    if (item) {
+      void item.offsetWidth;
+      item.classList.add("is-changed");
+    }
+  }
+}
+
 let activeTutorialCleanup = null;
 
 function playInteractiveTutorial({ previewOnly = false } = {}) {
@@ -579,6 +609,7 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
 
   const stepPill = $("tut-step-pill");
   const statsBox = $("tut-stats-preview");
+  const choicesWrap = $("tut-choices");
   const bubble = $("tut-stat-bubble");
   const step1 = $("tut-step-1");
   const step2 = $("tut-step-2");
@@ -590,24 +621,30 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
   const skipBtn = $("btn-tutorial-skip");
 
   const baseStats = { age: 20, maxAge: 82, mind: 75, power: 42, karma: 0, threat: 10 };
+  const clearBubble = () => {
+    if (!bubble) return;
+    bubble.innerHTML = "";
+    bubble.classList.add("hidden");
+  };
   const resetToStep1 = () => {
     setTutPreviewStats(baseStats);
+    setTutDeltas({});
     if (stepPill) stepPill.textContent = "1 / 2";
     if (step1) step1.classList.remove("hidden");
     if (step2) step2.classList.add("hidden");
-    if (bubble) {
-      bubble.classList.add("hidden");
-      bubble.textContent = "";
-    }
+    if (skipBtn) skipBtn.classList.remove("hidden");
+    clearBubble();
     if (statsBox) statsBox.classList.remove("is-tut-pulse");
+    if (choicesWrap) choicesWrap.classList.remove("has-pick");
     if (t1) t1.classList.remove("is-picked");
     if (t2) t2.classList.remove("is-picked");
     if (toStep2Btn) toStep2Btn.classList.add("hidden");
   };
 
   resetToStep1();
+  if (reviewBtn) reviewBtn.textContent = "← 返回迷霧試煉";
   if (finishBtn) {
-    finishBtn.textContent = previewOnly ? "返回遊戲 →" : "我準備好了，正式出發 →";
+    finishBtn.textContent = previewOnly ? "返回遊戲 →" : "踏入今世 →";
   }
   overlay.classList.remove("hidden", "is-leaving");
 
@@ -617,13 +654,18 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
     const onTrial = (which) => {
       audio.unlock();
       audio.playChoice();
+      if (choicesWrap) choicesWrap.classList.add("has-pick");
       if (t1) t1.classList.toggle("is-picked", which === 1);
       if (t2) t2.classList.toggle("is-picked", which === 2);
 
+      // 每次切換均由初始基準值套用絕對結果，避免重複疊加
+      setTutPreviewStats(baseStats);
       if (which === 1) {
         setTutPreviewStats({ age: 20, maxAge: 82, mind: 83, power: 42, karma: 8, threat: 8 });
+        setTutDeltas({ mind: 8, karma: 8, threat: -2 });
       } else {
         setTutPreviewStats({ age: 20, maxAge: 82, mind: 71, power: 54, karma: -4, threat: 16 });
+        setTutDeltas({ mind: -4, power: 12, karma: -4, threat: 6 });
       }
 
       if (statsBox) {
@@ -632,9 +674,9 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
         statsBox.classList.add("is-tut-pulse");
       }
       if (bubble) {
-        bubble.textContent = which === 1
-          ? "星砂令意識 +8、業力 +8、殺機 -2！記住：壽元耗盡、意識歸 0 或殺機滿 100 都會結束今世；權能與業力則會改寫你遇上嘅勢力同結局。"
-          : "斷劍令權能 +12、意識 -4、殺機 +6！力量越強越易惹麻煩：壽元耗盡、意識歸 0 或殺機滿 100 都會結束今世，權能與業力會悄悄改寫命運。";
+        bubble.innerHTML = which === 1
+          ? '<div class="tut-bubble-deltas">星砂回應：<span class="tut-kw is-pos">意識 +8</span><span class="tut-kw is-pos">業力 +8</span><span class="tut-kw is-pos">殺機 -2</span></div><p class="tut-bubble-note">微小的抉擇已悄悄撥動命運的天秤。<span class="tut-kw is-soft">數值高低</span>之間藏著無聲的<span class="tut-kw is-gold">代價與機緣</span>，往後的因果，<span class="nowrap">留待你親身去體會。</span></p>'
+          : '<div class="tut-bubble-deltas">斷劍回應：<span class="tut-kw is-gold">權能 +12</span><span class="tut-kw is-neg">意識 -4</span><span class="tut-kw is-neg">業力 -4</span><span class="tut-kw is-neg">殺機 +6</span></div><p class="tut-bubble-note">微小的抉擇已悄悄撥動命運的天秤。<span class="tut-kw is-soft">數值高低</span>之間藏著無聲的<span class="tut-kw is-gold">代價與機緣</span>，往後的因果，<span class="nowrap">留待你親身去體會。</span></p>';
         bubble.classList.remove("hidden");
       }
       if (toStep2Btn) toStep2Btn.classList.remove("hidden");
@@ -644,7 +686,11 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
     const onTrial2 = () => onTrial(2);
     const onToStep2 = () => {
       audio.playBranch();
+      clearBubble();
+      setTutDeltas({});
+      if (statsBox) statsBox.classList.remove("is-tut-pulse");
       if (stepPill) stepPill.textContent = "2 / 2";
+      if (skipBtn) skipBtn.classList.add("hidden");
       if (step1) step1.classList.add("hidden");
       if (step2) step2.classList.remove("hidden");
     };
@@ -677,6 +723,8 @@ function playInteractiveTutorial({ previewOnly = false } = {}) {
       setTimeout(() => {
         overlay.classList.add("hidden");
         overlay.classList.remove("is-leaving");
+        clearBubble();
+        setTutDeltas({});
         resolve();
       }, 260);
     };

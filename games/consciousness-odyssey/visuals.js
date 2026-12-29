@@ -3,10 +3,10 @@
    支援：
      - 室內宮廷／戶外懸崖／雲端茶亭／燭火晚宴精準區分（sceneVariant 光影與取景差異）
      - 依前世印記／節點即時切換登場生物（如紅髮女惡魔繼任者、被囚天使等）
-     - 已繪製 16 / 18 油畫立繪無縫羽化融圖（全部突襲與特殊事件皆已配圖）；其餘 2 個待補槽位零幾何剪影
+     - 全 18 / 18 油畫立繪已完成並無縫羽化融圖（含全套突襲、前世重逢與永生紀元登場角色）
    ========================================================================== */
 
-const V = "20261228a";
+const V = "20261228b";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -95,7 +95,7 @@ export const ENTITIES = {
     name: "紅髮女繼任者",
     subtitle: "HEIR OF CRIMSON",
     image: `./images/entities/redhead_demon_heir.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "crimson"
   },
   demon_collector: {
@@ -223,7 +223,7 @@ export const ENTITIES = {
     name: "雲端永生旅人",
     subtitle: "AGELESS WANDERER",
     image: `./images/entities/immortal_traveler.webp?v=${V}`,
-    hasArt: false,
+    hasArt: true,
     aura: "cyan"
   }
 };
