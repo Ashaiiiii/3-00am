@@ -183,6 +183,7 @@
   let currentChatId = null;
   let currentGalleryFilter = "all";
   let currentLightboxPhotoId = null;
+  let _preLightboxAmbient = null;
   let hasShownDrawerHint = false;
   let waveformRAF = null;
   let cinemaTimer = null;
@@ -485,6 +486,9 @@
         } catch (_) {}
       }
       if (this.ambientMode !== "off" && this.enabled) {
+        if (!this._ambientFileActive) {
+          this._tryStartAmbientFile(this.ambientMode);
+        }
         if (this.ctx.state === "running") {
           this._applyAmbientState(this.ambientMode, gameState ? gameState.anomalyLevel : 25);
         } else {
@@ -500,7 +504,7 @@
     bindGlobalUnlock() {
       // 輕量常駐恢復監聽：避免 iOS Safari 切換分頁或鎖屏後進入 "interrupted" 無法恢復
       const handler = () => {
-        if (!this.ctx || this.ctx.state !== "running" || !this.unlocked) {
+        if (!this.ctx || this.ctx.state !== "running" || !this.unlocked || (this.enabled && this.ambientMode !== "off" && !this._ambientFileActive)) {
           this.unlock();
         }
       };
@@ -532,6 +536,7 @@
         this.stopCallStatic();
         this.stopCorruptAudio();
         this.stopVoicePlayback();
+        this._stopAllSfxAudio();
         this._stopAmbientFile();
         this._stopHospitalPulse();
       } else {
@@ -767,8 +772,120 @@
       src.stop(now + duration + 0.02);
     },
 
-    /* 4. 數位雜訊爆音 + 低頻悶響（同步 RGB 色差抖動） */
-    playGlitch(duration = 0.24) {
+    /* 4. 實裝真實音效資產表（MP3 優先，載入失敗時靜默降級回 Web Audio 合成） */
+    SFX_AUDIO_FILES: {
+      doorKnock: "audio/sfx_door_knock.mp3",
+      inspectDread: "audio/sfx_inspect_dread.mp3",
+      staticGlitch: "audio/sfx_static_glitch.mp3",
+      heartbeatReal: "audio/sfx_heartbeat_real.mp3"
+    },
+    _activeSfxAudios: new Set(),
+    _heartbeatAudio: null,
+    _heartbeatSession: 0,
+
+    _stopAllSfxAudio() {
+      this._activeSfxAudios.forEach((entry) => {
+        if (entry.timer) clearTimeout(entry.timer);
+        try {
+          entry.audio.pause();
+          entry.audio.src = "";
+        } catch (_) {}
+      });
+      this._activeSfxAudios.clear();
+    },
+
+    _stopHeartbeatAudio() {
+      this._activeSfxAudios.forEach((entry) => {
+        if (entry.key !== "heartbeatReal") return;
+        if (entry.timer) clearTimeout(entry.timer);
+        try {
+          entry.audio.pause();
+          entry.audio.src = "";
+        } catch (_) {}
+        this._activeSfxAudios.delete(entry);
+      });
+      if (this._heartbeatAudio) {
+        try {
+          this._heartbeatAudio.pause();
+          this._heartbeatAudio.src = "";
+        } catch (_) {}
+        this._heartbeatAudio = null;
+      }
+    },
+
+    _playSfxFile(key, { volume = 0.62, loop = false, playbackRate = 1.0, maxDurationMs = 0, onFallback } = {}) {
+      if (!this.enabled) return false;
+      const src = this.SFX_AUDIO_FILES[key];
+      if (!src || this._missingAudioUrls.has(src) || typeof Audio !== "function") {
+        if (typeof onFallback === "function") onFallback();
+        return false;
+      }
+      let fellBack = false;
+      let audio = null;
+      const entry = { key, audio: null, timer: null };
+      const cleanup = () => {
+        if (entry.timer) {
+          clearTimeout(entry.timer);
+          entry.timer = null;
+        }
+        this._activeSfxAudios.delete(entry);
+        if (audio) {
+          if (this._heartbeatAudio === audio) {
+            this._heartbeatAudio = null;
+          }
+          try {
+            audio.pause();
+            audio.src = "";
+          } catch (_) {}
+        }
+      };
+      const fallbackOnce = (isMissing = true) => {
+        if (fellBack) return;
+        fellBack = true;
+        if (isMissing) this._missingAudioUrls.add(src);
+        cleanup();
+        if (typeof onFallback === "function") onFallback();
+      };
+      try {
+        audio = new Audio();
+        entry.audio = audio;
+        audio.preload = "auto";
+        audio.loop = Boolean(loop);
+        audio.volume = clamp(volume, 0.05, 1.0);
+        try { audio.playbackRate = clamp(playbackRate, 0.75, 1.35); } catch (_) {}
+
+        if (loop && key === "heartbeatReal") {
+          this._heartbeatAudio = audio;
+        } else {
+          this._activeSfxAudios.add(entry);
+        }
+
+        audio.addEventListener("error", () => fallbackOnce(true), { once: true });
+        audio.addEventListener("ended", () => {
+          if (!loop) cleanup();
+        }, { once: true });
+
+        if (maxDurationMs > 0 && !loop) {
+          entry.timer = setTimeout(cleanup, maxDurationMs);
+        }
+
+        audio.src = src;
+        const p = audio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch((err) => {
+            const isPolicyBlock = err && (err.name === "NotAllowedError" || err.name === "AbortError");
+            fallbackOnce(!isPolicyBlock);
+          });
+        }
+        return true;
+      } catch (_) {
+        fallbackOnce(true);
+        return false;
+      }
+    },
+
+    /* 4. 數位雜訊爆音 + 低頻悶響（優先播放 sfx_static_glitch.mp3，失敗降級 Web Audio） */
+    _playGlitchSynth(duration = 0.24) {
       if (!this.enabled || !this._ensureContext()) return;
       this._resumeIfNeeded();
       const now = this.ctx.currentTime;
@@ -790,12 +907,57 @@
       thud.stop(now + 0.22);
     },
 
+    playGlitch(duration = 0.24) {
+      if (!this.enabled) return;
+      const vol = clamp(0.42 + duration * 0.22, 0.38, 0.62);
+      const maxMs = Math.max(380, Math.min(1060, Math.round(duration * 1000 + 300)));
+      this._playSfxFile("staticGlitch", {
+        volume: vol,
+        maxDurationMs: maxMs,
+        onFallback: () => this._playGlitchSynth(duration)
+      });
+    },
+
     playGlitchNoise(duration = 0.22) {
       this.playGlitch(duration);
     },
 
-    /* 4.5 放大檢視異常細節專屬心理壓迫音效：低頻下沉 Drone + 類比錄影帶暗噪 + 極微弱耳鳴 */
-    playInspectDread(duration = 1.4) {
+    /* 4.3 深夜三下緩慢敲門與門鎖轉動（優先播放 sfx_door_knock.mp3） */
+    _playDoorKnockSynth() {
+      if (!this.enabled || !this._ensureContext()) return;
+      this._resumeIfNeeded();
+      const triggerKnock = (vol = 0.15) => {
+        if (!this.enabled || !this.ctx) return;
+        const t0 = this.ctx.currentTime;
+        const thud = this.ctx.createOscillator();
+        const tg = this.ctx.createGain();
+        thud.type = "sine";
+        thud.frequency.setValueAtTime(112, t0);
+        thud.frequency.exponentialRampToValueAtTime(52, t0 + 0.12);
+        tg.gain.setValueAtTime(vol, t0);
+        tg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+        thud.connect(tg);
+        tg.connect(this.masterGain);
+        thud.start(t0);
+        thud.stop(t0 + 0.15);
+        this._burstNoise(0.055, 420, vol * 0.45);
+      };
+      this._burstNoise(0.075, 1200, 0.08);
+      setTimeout(() => triggerKnock(0.14), 1150);
+      setTimeout(() => triggerKnock(0.16), 1850);
+      setTimeout(() => triggerKnock(0.18), 2550);
+    },
+
+    playDoorKnock(volume = 0.68) {
+      if (!this.enabled) return;
+      this._playSfxFile("doorKnock", {
+        volume: clamp(volume, 0.2, 0.9),
+        onFallback: () => this._playDoorKnockSynth()
+      });
+    },
+
+    /* 4.5 放大檢視異常細節專屬心理壓迫音效（優先播放 sfx_inspect_dread.mp3，失敗降級 Web Audio） */
+    _playInspectDreadSynth(duration = 1.4) {
       if (!this.enabled || !this._ensureContext()) return;
       this._resumeIfNeeded();
       const now = this.ctx.currentTime;
@@ -898,12 +1060,19 @@
       ringOsc.stop(now + 1.12);
     },
 
-    /* 5. 低沉逼真「咚—咚」心跳聲（支援單次或依張力持續加速循環） */
-    playHeartbeat(intensity = 0.65, loop = false) {
+    playInspectDread(duration = 1.4) {
+      if (!this.enabled) return;
+      this._playSfxFile("inspectDread", {
+        volume: 0.66,
+        onFallback: () => this._playInspectDreadSynth(duration)
+      });
+    },
+
+    /* 5. 低沉逼真心跳聲（優先播放 sfx_heartbeat_real.mp3，失敗降級 Web Audio） */
+    _playHeartbeatSynth(clamped, loop = false) {
       if (!this.enabled || !this._ensureContext()) return;
       this._resumeIfNeeded();
 
-      const clamped = clamp(intensity, 0.25, 1.0);
       const triggerOnce = () => {
         if (!this.enabled || !this.ctx) return;
         const now = this.ctx.currentTime;
@@ -932,7 +1101,10 @@
         return;
       }
 
-      this.stopHeartbeat();
+      if (this.heartbeatTimer) {
+        clearInterval(this.heartbeatTimer);
+        this.heartbeatTimer = null;
+      }
       this.heartbeatIntensity = clamped;
       triggerOnce();
       // 張力越高心跳越快（約 62 BPM -> 108 BPM）
@@ -940,11 +1112,35 @@
       this.heartbeatTimer = setInterval(triggerOnce, intervalMs);
     },
 
+    playHeartbeat(intensity = 0.65, loop = false) {
+      if (!this.enabled) return;
+      const clamped = clamp(intensity, 0.25, 1.0);
+      let session = this._heartbeatSession;
+      if (loop) {
+        this.stopHeartbeat();
+        session = this._heartbeatSession;
+        this.heartbeatIntensity = clamped;
+      }
+      this._playSfxFile("heartbeatReal", {
+        volume: clamp(0.36 + clamped * 0.34, 0.28, 0.70),
+        loop,
+        playbackRate: loop ? clamp(0.86 + clamped * 0.30, 0.82, 1.18) : 1.0,
+        maxDurationMs: loop ? 0 : 1650,
+        onFallback: () => {
+          if (!loop || this._heartbeatSession === session) {
+            this._playHeartbeatSynth(clamped, loop);
+          }
+        }
+      });
+    },
+
     stopHeartbeat() {
+      this._heartbeatSession += 1;
       if (this.heartbeatTimer) {
         clearInterval(this.heartbeatTimer);
         this.heartbeatTimer = null;
       }
+      this._stopHeartbeatAudio();
       this.heartbeatIntensity = 0;
     },
 
@@ -1008,13 +1204,29 @@
     AMBIENT_AUDIO_FILES: {
       rain: "audio/ambient_rain.mp3",
       hospital: "audio/ambient_hospital.mp3",
-      night0300: "audio/ambient_0300.mp3"
+      night0300: "audio/ambient_0300_drone.mp3"
     },
     _missingAudioUrls: new Set(),
     _ambientAudio: null,
     _ambientAudioMode: null,
     _ambientFileActive: false,
+    _ambientDucked: false,
     _hospitalPulseTimer: null,
+
+    _ambientBaseVolume(mode) {
+      if (mode === "night0300") return 0.24;
+      if (mode === "rain") return 0.30;
+      if (mode === "hospital") return 0.32;
+      return 0.26;
+    },
+
+    _setAmbientDuck(ducked) {
+      this._ambientDucked = Boolean(ducked);
+      if (this._ambientAudio && this._ambientAudioMode) {
+        const base = this._ambientBaseVolume(this._ambientAudioMode);
+        this._ambientAudio.volume = this._ambientDucked ? Number((base * 0.32).toFixed(3)) : base;
+      }
+    },
 
     _stopHospitalPulse() {
       if (this._hospitalPulseTimer) {
@@ -1066,22 +1278,25 @@
         const audio = new Audio();
         audio.loop = true;
         audio.preload = "auto";
-        audio.volume = mode === "night0300" ? 0.24 : 0.34;
+        const baseVol = this._ambientBaseVolume(mode);
+        audio.volume = this._ambientDucked ? Number((baseVol * 0.32).toFixed(3)) : baseVol;
         this._ambientAudio = audio;
         this._ambientAudioMode = mode;
 
-        const fail = () => {
-          this._missingAudioUrls.add(src);
+        const fail = (markMissing = true) => {
+          if (markMissing) this._missingAudioUrls.add(src);
           if (this._ambientAudio === audio) {
             this._stopAmbientFile();
           }
         };
-        audio.addEventListener("error", fail, { once: true });
+        audio.addEventListener("error", () => fail(true), { once: true });
         audio.addEventListener("playing", () => {
           if (this._ambientAudio !== audio || this.ambientMode !== mode || !this.enabled) {
             try { audio.pause(); } catch (_) {}
             return;
           }
+          const curBase = this._ambientBaseVolume(mode);
+          audio.volume = this._ambientDucked ? Number((curBase * 0.32).toFixed(3)) : curBase;
           this._ambientFileActive = true;
           this._stopHospitalPulse();
           if (this.ctx && this.ambientGain) {
@@ -1094,7 +1309,10 @@
         audio.src = src;
         const p = audio.play();
         if (p && typeof p.catch === "function") {
-          p.catch(() => fail());
+          p.catch((err) => {
+            const isPolicyBlock = err && (err.name === "NotAllowedError" || err.name === "AbortError");
+            fail(!isPolicyBlock);
+          });
         }
       } catch (_) {
         this._missingAudioUrls.add(src);
@@ -1399,6 +1617,7 @@
         } catch (_) {}
         this._activeVoiceAudio = null;
       }
+      this._setAmbientDuck(false);
     },
 
     _startVoiceProgressTimer(session, durationSec, onProgress, onEnd) {
@@ -1618,11 +1837,12 @@
 
       let fellBack = false;
       let startGuard = null;
-      const triggerFallback = () => {
+      const triggerFallback = (markMissing = true) => {
         if (fellBack || this._activeVoiceSession !== session) return;
         fellBack = true;
         if (startGuard) { clearTimeout(startGuard); startGuard = null; }
-        this._missingAudioUrls.add(src);
+        if (markMissing) this._missingAudioUrls.add(src);
+        this._setAmbientDuck(false);
         if (this._activeVoiceAudio) {
           try {
             this._activeVoiceAudio.pause();
@@ -1636,19 +1856,20 @@
       try {
         const audio = new Audio();
         audio.preload = "auto";
-        audio.volume = 0.88;
+        audio.volume = 0.90;
         this._activeVoiceAudio = audio;
 
-        startGuard = setTimeout(triggerFallback, 900);
+        startGuard = setTimeout(() => triggerFallback(true), 2600);
         this._activeVoiceTimers.push(startGuard);
 
-        audio.addEventListener("error", triggerFallback, { once: true });
+        audio.addEventListener("error", () => triggerFallback(true), { once: true });
         audio.addEventListener("playing", () => {
           if (fellBack || this._activeVoiceSession !== session) {
             try { audio.pause(); } catch (_) {}
             return;
           }
           if (startGuard) { clearTimeout(startGuard); startGuard = null; }
+          this._setAmbientDuck(true);
           if (typeof onMode === "function") onMode("mp3");
         }, { once: true });
         audio.addEventListener("timeupdate", () => {
@@ -1668,10 +1889,13 @@
         audio.src = src;
         const p = audio.play();
         if (p && typeof p.catch === "function") {
-          p.catch(() => triggerFallback());
+          p.catch((err) => {
+            const isPolicyBlock = err && (err.name === "NotAllowedError" || err.name === "AbortError");
+            triggerFallback(!isPolicyBlock);
+          });
         }
       } catch (_) {
-        triggerFallback();
+        triggerFallback(true);
       }
     }
   };
@@ -2177,13 +2401,20 @@
     const relSel = $("input-player-rel");
     if (relSel && relSel.options) {
       Array.from(relSel.options).forEach((opt) => {
-        opt.textContent = (loc && loc.relationships && loc.relationships[opt.value]) || opt.value;
+        opt.textContent = (loc && loc.relationships && loc.relationships[opt.value])
+          || (DATA.meta.relationshipLabels && DATA.meta.relationshipLabels[opt.value] && DATA.meta.relationshipLabels[opt.value].label)
+          || opt.value;
       });
     }
     const viewSel = $("input-view-mode");
     if (viewSel && viewSel.options && viewSel.options.length >= 2) {
       viewSel.options[0].textContent = t("init.viewCinema");
       viewSel.options[1].textContent = t("init.viewFirstPerson");
+    }
+    const viewModeLbl = $("label-view-mode");
+    if (viewModeLbl) {
+      const modeVal = gameState ? gameState.viewMode : (viewSel ? viewSel.value : "cinema");
+      viewModeLbl.textContent = modeVal === "cinema" ? t("home.modeCinema") : t("home.modeFirstPerson");
     }
     const revSel = $("input-revelation-mode");
     if (revSel && revSel.options && revSel.options.length >= 2) {
@@ -3396,6 +3627,11 @@
     const lb = $("gallery-lightbox");
     if (lb) lb.classList.add("hidden");
     document.body.classList.remove("lightbox-active");
+    if (_preLightboxAmbient !== null) {
+      const prev = _preLightboxAmbient;
+      _preLightboxAmbient = null;
+      SoundEngine.setAmbient(prev, gameState ? gameState.anomalyLevel : 25);
+    }
   }
 
   function showScreen(screenId) {
@@ -8305,6 +8541,17 @@
     document.body.classList.add("lightbox-active");
     $("gallery-lightbox").classList.remove("hidden");
 
+    if (photo.scene === "hospital_corridor") {
+      if (_preLightboxAmbient === null && SoundEngine.ambientMode !== "hospital") {
+        _preLightboxAmbient = SoundEngine.ambientMode;
+      }
+      SoundEngine.setAmbient("hospital", gameState ? gameState.anomalyLevel : 25);
+    } else if (_preLightboxAmbient !== null) {
+      const prev = _preLightboxAmbient;
+      _preLightboxAmbient = null;
+      SoundEngine.setAmbient(prev, gameState ? gameState.anomalyLevel : 25);
+    }
+
     if (isMutated && gameState.silentMutated && !gameState.flags.discoveredMandela) {
       triggerMandelaDiscovered();
       triggerLightboxGlitch();
@@ -11218,7 +11465,7 @@
         id: "call_0300",
         src: "audio/voice_call_0300.mp3",
         fallbackProfile: "call_0300",
-        durationSec: 10,
+        durationSec: 6,
         onMode: (mode) => {
           if (mode !== "mp3" && isIncomingCallActive) {
             SoundEngine.playCallStatic();
@@ -13300,7 +13547,7 @@
       if (!gameState) {
         const sel = $("input-view-mode");
         sel.value = sel.value === "cinema" ? "first_person" : "cinema";
-        $("label-view-mode").textContent = sel.value === "cinema" ? "電影模式" : "第一人稱";
+        $("label-view-mode").textContent = sel.value === "cinema" ? t("home.modeCinema") : t("home.modeFirstPerson");
         return;
       }
       gameState.viewMode = gameState.viewMode === "cinema" ? "first_person" : "cinema";

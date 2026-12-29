@@ -6003,29 +6003,29 @@ window.STORY_DATA = {
       id: "voice_nian_01",
       audioFile: "audio/voice_nian_01.mp3",
       fallbackProfile: "nian_whisper",
-      durationSec: 6,
-      durationLabel: "0:06",
+      durationSec: 14,
+      durationLabel: "0:14",
       ambientHint: "背景：壓低嗓音與靜止的樓道微響",
       transcript: "……哥，你還沒睡吧？剛才我好像聽見舊家樓梯間有人慢慢走上來，停在門外沒按電鈴……可我從貓眼看出去走廊燈是暗的，什麼都沒有。我不知道是不是自己太敏感，你這兩天晚上千萬別一個人出門，好不好？"
     },
     unknown_knock: {
       id: "voice_door_knock",
-      audioFile: "audio/voice_door_knock.mp3",
+      audioFile: "audio/voice_call_0300.mp3",
       fallbackProfile: "door_knock",
-      durationSec: 5,
-      durationLabel: "0:05",
-      ambientHint: "背景：低頻靜默底噪 → 尾段門鎖轉動與輕叩門聲",
-      transcript: "（前 3.5 秒僅有極微弱的低頻電流與近距離靜默雜音——第 4 秒尾段突然傳來一聲金屬門鎖轉動與兩下極輕微的指節叩門聲，彷彿就貼在你房門外。）",
+      durationSec: 6,
+      durationLabel: "0:06",
+      ambientHint: "背景：低頻靜默底噪 → 尾段門鎖轉動與緩慢敲門聲",
+      transcript: "（前 3.5 秒僅有壓抑的電流靜噪與極微弱呼吸聲——尾段突然傳來金屬門鎖轉動與三下緩慢的敲門聲，彷彿就貼在你房門外，隨後戛然而止。）",
       clueId: "clue_voice_door_knock",
       clueTitle: "03:00 空白語音尾段異常",
-      clueText: "Day 4 凌晨未知聯絡人傳來一段 5 秒空白雜音語音，尾段錄到極清晰的門鎖轉動與輕叩門聲。"
+      clueText: "Day 4 凌晨未知聯絡人傳來一段 6 秒空白雜音語音，尾段錄到極清晰的門鎖轉動與緩慢敲門聲。"
     },
     gu_hospital: {
       id: "voice_gu_hospital",
       audioFile: "audio/voice_gu_hospital.mp3",
       fallbackProfile: "hospital_ecg",
-      durationSec: 7,
-      durationLabel: "0:07",
+      durationSec: 13,
+      durationLabel: "0:13",
       ambientHint: "背景：聖安醫院急診走廊低鳴與規律心電監護儀聲",
       transcript: "（背景隱約傳來規律的心電監護儀「嗶——嗶——」聲與推床滾輪聲）……剛下夜班，抽空給你留句話。這兩天急診系統的舊日期索引跳了兩次錯碼，如果你手上有任何寫著三年前日期的奇怪紀錄，別一個人硬扛，天黑前拿來聖安醫院給我看一眼。"
     }
