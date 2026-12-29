@@ -1,8 +1,9 @@
 /* ==========================================================================
-   《意識之途：無盡命運》 — 特殊隱藏彩蛋與半路突襲卡池（C121–C125）
+   《意識之途：無盡命運》 — 特殊隱藏彩蛋、半路突襲與前世宿敵卡池（C121–C126）
      - C121《雙重宿命的裂響》：同一世後天覺醒 2 個以上宿命標籤
      - C122《無名者的石碑》：第 5–7 段仍保持零宿命標籤嘅純粹凡人
      - C123–C125：高殺機／樹大招風觸發嘅半路突襲緊急遭遇
+     - C126《鏡中殘影：前世的審判》：第 2 世起第二／三幕必定觸發嘅前世自己宿敵事件
    ========================================================================== */
 
 export const POOL_SPECIAL = [
@@ -733,6 +734,73 @@ export const POOL_SPECIAL = [
                 "removeTags": [
                   "#假國王替死鬼"
                 ]
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "id": "C126",
+    "pool": "SPECIAL",
+    "era": "both",
+    "category": "前世宿敵",
+    "icon": "mirror",
+    "title": "鏡中殘影：前世的審判",
+    "isCausal": true,
+    "isRivalEcho": true,
+    "weight": 0,
+    "nodes": {
+      "start": {
+        "text": "前行嘅霧氣突然凝成一面碎裂銀鏡。鏡面裡慢步走出一個與你眉眼一模一樣嘅影子，身後還滲住上一段輪迴未散盡嘅餘燼。\n\n「{echoRunLabel}你喺 {echoAge} 歲{echoDeathPhrase}，最終以『{echoArchetype}』收場（{echoStatLine}）。今世換張白紙，你仲敢行同一條路？」",
+        "choices": [
+          {
+            "id": "c126_devour",
+            "label": "吞噬殘影：強行奪回前世遺留嘅力量與記憶",
+            "outcome": {
+              "sound": "demon",
+              "text": "你五指刺入碎裂鏡面，將前世嘅執念、餘溫與未盡嘅力量連根扯入胸口！冰冷殺意瞬間灌滿腦海，連同前世未能甩掉嘅因果重壓一併壓落雙肩。",
+              "effects": {
+                "power": 18,
+                "consciousness": -14,
+                "threat": 18,
+                "karma": -10,
+                "inheritEchoPower": true
+              }
+            }
+          },
+          {
+            "id": "c126_sever",
+            "label": "斬斷宿命：親手擊碎鏡中嘅上一世自己",
+            "outcome": {
+              "sound": "immortal",
+              "text": "你反手劈碎銀鏡！鏡片穿透掌心帶走幾分氣血與光陰，卻將纏繞喺腦海與心口嘅前世噪聲一舉斬斷——失衡嘅局勢忽然清晰下來，而你嘅名字亦刻低咗破局之痕。",
+              "effects": {
+                "threat": -16,
+                "power": -12,
+                "ageDelta": 7,
+                "maxAgeDelta": -5,
+                "stabilizeStats": true,
+                "recordSelfSlay": true,
+                "addTags": [
+                  "#弒我破局"
+                ]
+              }
+            }
+          },
+          {
+            "id": "c126_reconcile",
+            "label": "與前世對話／和解：放低兵刃，問出輪迴真相",
+            "outcome": {
+              "sound": "branch",
+              "text": "你收起敵意靜坐鏡前。前世嘅自己沉默半晌，終於露出一個疲憊微笑，喺消散前低聲留低一句足以震動輪迴嘅真相線索，同時悄悄替你扶正咗傾斜嘅心秤。",
+              "effects": {
+                "consciousness": 8,
+                "ageDelta": 4,
+                "threat": 8,
+                "reconcileBalance": true,
+                "grantTruthClue": true
               }
             }
           }

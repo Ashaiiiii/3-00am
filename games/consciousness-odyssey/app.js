@@ -1,8 +1,9 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261229b：
+   v20261229c：
+     - 大作化第一階段升級：前世殘影宿敵《鏡中殘影：前世的審判》× 逆命燃燒（焚牌改命／窺視天機）
      - 《Reigns》式雙向走鋼絲平衡：四維極端歸零／爆滿皆具致命風險、取消免費午餐與拉大抉擇代價
-     - 選項懸停／長按圓點預告（中性大小圓點，不劇透升跌與數字）＋ 瀕危暗紅／幽藍呼吸邊緣
+     - 選項懸停／長按圓點預告（中性大小圓點；窺視天機時顯示克制升跌箭頭）＋ 瀕危暗紅／幽藍呼吸邊緣
      - 稱號與前世宿命提高門檻貴精不貴多，並於結算畫面與稱號牆顯示具體「獲得原因」
      - 暗黑奇幻低頻擬音系統（羊皮紙摩擦、古木輕拍、幽霧大提琴、心跳低鳴與古老暗銅鐘）
    ========================================================================== */
@@ -18,8 +19,8 @@ import {
   TITLES_BY_ID,
   ENDINGS,
   ENDINGS_BY_ID
-} from "./data-meta.js?v=20261229b";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229b";
+} from "./data-meta.js?v=20261229c";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229c";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -33,17 +34,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261229b";
-import { audio } from "./audio.js?v=20261229b";
-import { ParticleField } from "./particles.js?v=20261229b";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229b";
+} from "./cloud.js?v=20261229c";
+import { audio } from "./audio.js?v=20261229c";
+import { ParticleField } from "./particles.js?v=20261229c";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229c";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261229b";
+} from "./icons.js?v=20261229c";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -54,18 +55,22 @@ import {
   determineVisualTheme,
   evaluateDangerState,
   evaluateDestinies,
+  executeFateBurnInsight,
+  executeFateBurnTear,
   getCurrentAct,
+  getFateBurnStatus,
   getFateFlipChoice,
   normalizeMeta,
   normalizeRun,
   peekFateFlip,
   pickFateFlip,
+  previewChoiceDirections,
   previewChoiceImpacts,
   rerollFateFlip,
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261229b";
+} from "./engine.js?v=20261229c";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -106,9 +111,11 @@ const state = {
   activeSceneId: "",
   activeEntityKey: "",
   traveling: false,
+  burningFate: false,
   travelTimer: null,
   travelFadeTimer: null,
   ambushTimer: null,
+  fateBurnTimer: null,
   fateRevealTimer: null,
   trumpTimer: null,
   destinyQueue: [],
@@ -1206,25 +1213,102 @@ async function doCloudUpload(showMessage = false, includeLeaderboard = false) {
   }
 }
 
-// ---------- 《Reigns》懸停／長按圓點預告控制 ----------
+// ---------- 《Reigns》懸停／長按圓點預告控制（窺視天機時顯示克制升跌箭頭） ----------
 const PREVIEW_DOT_KEYS = ["age", "mind", "power", "karma", "threat"];
 
 function clearChoicePreviewDots() {
   PREVIEW_DOT_KEYS.forEach((k) => {
     const dot = $(`preview-dot-${k}`);
-    if (dot) dot.classList.remove("is-small", "is-large");
+    if (!dot) return;
+    dot.classList.remove("is-small", "is-large", "is-dir-up", "is-dir-down", "is-dir-mixed");
+    dot.textContent = "";
   });
 }
 
-function showChoicePreviewDots(impacts) {
+function showChoicePreviewDots(impacts, directions = null) {
   clearChoicePreviewDots();
   if (!impacts || typeof impacts !== "object") return;
   PREVIEW_DOT_KEYS.forEach((k) => {
     const dot = $(`preview-dot-${k}`);
     if (!dot) return;
-    if (impacts[k] === "large") dot.classList.add("is-large");
-    else if (impacts[k] === "small") dot.classList.add("is-small");
+    const mag = impacts[k];
+    const dir = directions && typeof directions === "object" ? directions[k] : "none";
+    if (mag === "large") dot.classList.add("is-large");
+    else if (mag === "small") dot.classList.add("is-small");
+
+    if (dir === "up") {
+      dot.classList.add("is-dir-up");
+      dot.textContent = "▲";
+    } else if (dir === "down") {
+      dot.classList.add("is-dir-down");
+      dot.textContent = "▼";
+    } else if (dir === "mixed") {
+      dot.classList.add("is-dir-mixed");
+      dot.textContent = "↕";
+    }
   });
+}
+
+function renderFateBurnBar() {
+  const bar = $("fate-burn-bar");
+  const btn = $("btn-fate-burn");
+  const label = $("fate-burn-label");
+  const insightPill = $("fate-insight-pill");
+  const cardEl = $("event-card");
+  if (!bar || !btn || !label) return;
+
+  const status = getFateBurnStatus(state.run);
+  if (!status.visible) {
+    bar.classList.add("hidden");
+    if (insightPill) insightPill.classList.add("hidden");
+    if (cardEl) cardEl.classList.remove("is-insight-active");
+    return;
+  }
+
+  bar.classList.remove("hidden");
+  if (insightPill) insightPill.classList.toggle("hidden", !status.insightActiveHere);
+  if (cardEl) cardEl.classList.toggle("is-insight-active", status.insightActiveHere);
+
+  if (status.canOpen) {
+    btn.disabled = false;
+    btn.classList.remove("is-locked");
+    label.textContent = `逆命燃燒（剩餘 ${status.chargesLeft} 次）`;
+    btn.title = "消耗意識與壽元，強行改寫當前命運卡";
+  } else {
+    btn.disabled = true;
+    btn.classList.add("is-locked");
+    const shortReason = status.chargesLeft <= 0 ? "已用盡" : (status.lockReason || "無法使用");
+    label.textContent = `逆命燃燒（${shortReason}）`;
+    btn.title = shortReason;
+  }
+}
+
+function openFateBurnModal() {
+  const status = getFateBurnStatus(state.run);
+  if (!status.visible || !status.canOpen) {
+    if (status.lockReason) showToast(`逆命燃燒：${status.lockReason}`);
+    return;
+  }
+  const metaEl = $("fate-burn-modal-meta");
+  if (metaEl) {
+    const ageStr = state.run.isImmortal ? `${status.age} 歲 / 永生` : `${status.age} / ${status.maxAge}`;
+    metaEl.textContent = `剩餘 ${status.chargesLeft} 次 · 意識 ${status.mind} · 壽元 ${ageStr}`;
+  }
+  const tearBtn = $("btn-burn-tear");
+  const tearHint = $("burn-tear-hint");
+  if (tearBtn) tearBtn.disabled = !status.canTearCard;
+  if (tearHint) {
+    tearHint.classList.toggle("hidden", status.canTearCard);
+    tearHint.textContent = status.canTearCard ? "" : status.tearBlockReason;
+  }
+  const insightBtn = $("btn-burn-insight");
+  const insightHint = $("burn-insight-hint");
+  if (insightBtn) insightBtn.disabled = !status.canPeekCard;
+  if (insightHint) {
+    insightHint.classList.toggle("hidden", status.canPeekCard);
+    insightHint.textContent = status.canPeekCard ? "" : status.peekBlockReason;
+  }
+  openModal("modal-fate-burn");
 }
 
 // ---------- 畫面切換 ----------
@@ -1541,6 +1625,10 @@ function renderPlay({ playEntitySound = false } = {}) {
   $("card-location-pill").textContent = vis.location || vis.scene.name;
   $("card-category").textContent = cardView.category;
   $("card-causal-pill").classList.toggle("hidden", !cardView.isCausal);
+  const rivalPill = $("card-rival-pill");
+  if (rivalPill) rivalPill.classList.toggle("hidden", !cardView.isRivalEcho);
+  const eventCardEl = $("event-card");
+  if (eventCardEl) eventCardEl.classList.toggle("is-rival-card", Boolean(cardView.isRivalEcho));
   const depthEl = $("card-depth-pill");
   if (r.currentNodeId === "start") {
     depthEl.classList.add("hidden");
@@ -1571,6 +1659,7 @@ function renderPlay({ playEntitySound = false } = {}) {
   }
 
   $("card-body-text").textContent = node ? node.text : "";
+  renderFateBurnBar();
 
   const choicesEl = $("choices-list");
   const fateEl = $("fate-flip-panel");
@@ -1597,6 +1686,7 @@ function renderPlay({ playEntitySound = false } = {}) {
     choicesEl.classList.remove("hidden");
     choicesEl.innerHTML = "";
     const visibleChoices = node.choices || [];
+    const insightActive = Boolean(r.fateInsightCardId && r.fateInsightCardId === r.currentCardId);
     choicesEl.dataset.choiceCount = String(visibleChoices.length);
     visibleChoices.forEach((ch, idx) => {
       const btn = document.createElement("button");
@@ -1618,22 +1708,23 @@ function renderPlay({ playEntitySound = false } = {}) {
 
       if (!ch.locked) {
         const impacts = previewChoiceImpacts(ch, cardView);
+        const directions = insightActive ? previewChoiceDirections(ch, cardView) : null;
         let touchCancelled = false;
 
         btn.addEventListener("mouseenter", () => {
-          showChoicePreviewDots(impacts);
+          showChoicePreviewDots(impacts, directions);
           audio.playHover();
         });
         btn.addEventListener("mouseleave", clearChoicePreviewDots);
         btn.addEventListener("focus", () => {
-          showChoicePreviewDots(impacts);
+          showChoicePreviewDots(impacts, directions);
           audio.playHover();
         });
         btn.addEventListener("blur", clearChoicePreviewDots);
 
         btn.addEventListener("touchstart", () => {
           touchCancelled = false;
-          showChoicePreviewDots(impacts);
+          showChoicePreviewDots(impacts, directions);
           audio.playHover();
         }, { passive: true });
         btn.addEventListener("touchmove", (ev) => {
@@ -1913,7 +2004,7 @@ function applyChoiceResolution(res) {
 }
 
 function handleChoice(choiceId) {
-  if (state.traveling) return;
+  if (state.traveling || state.burningFate) return;
   audio.unlock();
   const res = chooseOption(state.run, state.meta, choiceId, CARDS_BY_ID);
   if (res.kind === "error") {
@@ -1924,7 +2015,7 @@ function handleChoice(choiceId) {
 }
 
 function handleNextStep() {
-  if (state.traveling) return;
+  if (state.traveling || state.burningFate) return;
   audio.unlock();
 
   // 若正等待玩家確認最終結局，於此正式結算寫入雲端並切換結局頁
@@ -2131,6 +2222,13 @@ function renderEnding(endingId, analysisArg = null) {
         </div>`);
     }
   });
+  if (r.flags && r.flags.selfSlainThisRun) {
+    unlockPills.push(`
+      <div class="unlock-pill-card is-imprint">
+        <div class="unlock-pill-head">${svgIcon("mirror", 13, "icon-gold")}<span>跨世紀錄：弒我破局</span></div>
+        <div class="unlock-reason">獲得原因：於《鏡中殘影：前世的審判》親手擊碎上一世殘影，改寫輪迴軌跡</div>
+      </div>`);
+  }
   const uBox = $("ending-unlocks-box");
   if (unlockPills.length > 0) {
     uBox.classList.remove("hidden");
@@ -2544,6 +2642,39 @@ function renderArchiveModal() {
   }).join("");
 
   // 分頁三：歷代輪迴紀錄（合併舊 archive 與新版 pastLivesArchive，支援展開覆盤前世關鍵選項與轉折）
+  const echoesBox = $("archive-echoes-box");
+  if (echoesBox) {
+    const echoes = Array.isArray(m.pastEchoes) ? m.pastEchoes : [];
+    const slays = Array.isArray(m.selfSlayRecords) ? m.selfSlayRecords : [];
+    const clues = Array.isArray(m.truthClues) ? m.truthClues : [];
+    if (echoes.length === 0 && slays.length === 0 && clues.length === 0) {
+      echoesBox.classList.add("hidden");
+      echoesBox.innerHTML = "";
+    } else {
+      echoesBox.classList.remove("hidden");
+      const echoesHtml = echoes.map((ec) => {
+        const hi = ec.highestStatKey === "karma" && ec.highestStatValue > 0
+          ? `+${ec.highestStatValue}`
+          : ec.highestStatValue;
+        return `<div class="archive-echo-item">第 ${ec.runNumber} 世 · <strong>${escapeHtml(ec.archetype)}</strong>（${ec.finalAge} 歲 · 最高${escapeHtml(ec.highestStatLabel)} ${hi}）<br /><span class="dim-text">${escapeHtml(ec.deathPhrase)}</span></div>`;
+      }).join("");
+      const slayHtml = slays.length > 0
+        ? `<div class="tags-bar">${slays.slice(0, 3).map((s) => `<span class="archive-slay-pill">${svgIcon("mirror", 11, "icon-gold")}<span>弒我破局 · 第 ${s.runNumber} 世斬碎「${escapeHtml(s.targetArchetype)}」</span></span>`).join("")}</div>`
+        : "";
+      const clueHtml = clues.length > 0
+        ? `<div class="dim-text" style="font-size:11px;line-height:1.5;">輪迴真相線索（${clues.length}）：${escapeHtml(clues[clues.length - 1])}</div>`
+        : "";
+      echoesBox.innerHTML = `
+        <div class="archive-echoes-head">
+          <span class="inline-svg-wrap">${svgIcon("mirror", 13, "icon-gold")}<span>已銘刻前世殘影（${echoes.length} / 3）</span></span>
+          ${slays.length > 0 ? `<span class="dim-text">弒我破局 ×${slays.length}</span>` : ""}
+        </div>
+        ${echoesHtml ? `<div class="archive-echoes-list">${echoesHtml}</div>` : ""}
+        ${slayHtml}
+        ${clueHtml}`;
+    }
+  }
+
   const mergedMap = new Map();
   (Array.isArray(m.archive) ? m.archive : []).forEach((rec) => {
     if (rec && typeof rec === "object") {
@@ -2734,12 +2865,18 @@ function bindEvents() {
     if (state.travelTimer) clearTimeout(state.travelTimer);
     if (state.travelFadeTimer) clearTimeout(state.travelFadeTimer);
     if (state.ambushTimer) clearTimeout(state.ambushTimer);
+    if (state.fateBurnTimer) clearTimeout(state.fateBurnTimer);
     if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
     state.traveling = false;
+    state.burningFate = false;
     hideInfoPopover();
     document.body.classList.remove("is-traveling", "is-ambush-hit");
     const ambOv = $("ambush-fx-overlay");
     if (ambOv) ambOv.classList.add("hidden");
+    const burnOv = $("fate-burn-fx-overlay");
+    if (burnOv) burnOv.classList.add("hidden");
+    const cardElReset = $("event-card");
+    if (cardElReset) cardElReset.classList.remove("is-burning-tear", "is-insight-active");
     particles.setTraveling(false);
     state.saveCode = alloc.saveCode;
     state.meta = createDefaultMeta();
@@ -2813,13 +2950,19 @@ function bindEvents() {
     if (state.travelTimer) clearTimeout(state.travelTimer);
     if (state.travelFadeTimer) clearTimeout(state.travelFadeTimer);
     if (state.ambushTimer) clearTimeout(state.ambushTimer);
+    if (state.fateBurnTimer) clearTimeout(state.fateBurnTimer);
     if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
     state.traveling = false;
+    state.burningFate = false;
     hideInfoPopover();
     renderEntityStage(null);
     document.body.classList.remove("is-traveling", "is-ambush-hit");
     const ambOv = $("ambush-fx-overlay");
     if (ambOv) ambOv.classList.add("hidden");
+    const burnOv = $("fate-burn-fx-overlay");
+    if (burnOv) burnOv.classList.add("hidden");
+    const cardElReset = $("event-card");
+    if (cardElReset) cardElReset.classList.remove("is-burning-tear", "is-insight-active");
     particles.setTraveling(false);
     // 放棄今世時亦記低本世已抽卡片，避免下一世開局立刻撞回同一張卡
     if (state.run && Array.isArray(state.run.seenCards) && state.run.seenCards.length > 0) {
@@ -2884,6 +3027,83 @@ function bindEvents() {
         return;
       }
       applyChoiceResolution(res);
+    });
+  }
+
+  // ---------- 逆命燃燒互動綁定 ----------
+  const fateBurnBtn = $("btn-fate-burn");
+  if (fateBurnBtn) {
+    fateBurnBtn.addEventListener("click", () => {
+      if (state.traveling || state.burningFate) return;
+      audio.unlock();
+      openFateBurnModal();
+    });
+  }
+
+  const burnTearBtn = $("btn-burn-tear");
+  if (burnTearBtn) {
+    burnTearBtn.addEventListener("click", () => {
+      if (state.traveling || state.burningFate) return;
+      const status = getFateBurnStatus(state.run);
+      if (!status.canTearCard) {
+        showToast(status.tearBlockReason || "目前無法焚牌改命");
+        return;
+      }
+      audio.unlock();
+      closeModal("modal-fate-burn");
+      state.burningFate = true;
+      clearChoicePreviewDots();
+      audio.playFateBurn();
+
+      const cardEl = $("event-card");
+      const fxOv = $("fate-burn-fx-overlay");
+      const fxSub = $("fate-burn-fx-sub");
+      const prevCard = CARDS_BY_ID[state.run.currentCardId];
+      if (fxSub) {
+        fxSub.textContent = `燃燒 8 點意識與 5 年壽元，焚毀《${(prevCard && prevCard.title) || "此局"}》……`;
+      }
+      if (cardEl) cardEl.classList.add("is-burning-tear");
+      if (fxOv) fxOv.classList.remove("hidden");
+
+      if (state.fateBurnTimer) clearTimeout(state.fateBurnTimer);
+      state.fateBurnTimer = setTimeout(() => {
+        const res = executeFateBurnTear(state.run, state.meta, CARDS_ALL, CARDS_BY_ID);
+        if (cardEl) cardEl.classList.remove("is-burning-tear");
+        if (fxOv) fxOv.classList.add("hidden");
+        state.burningFate = false;
+        if (!res.ok) {
+          showToast(res.reason || "焚牌改命失敗");
+          renderPlay();
+          return;
+        }
+        state.nodeDepth = 1;
+        persistAll(false);
+        renderPlay({ playEntitySound: true });
+        showToast(`已焚毀《${res.burnedCardTitle}》（意識 ${res.mindDelta} · 壽元 +5 年 · 剩餘 ${res.chargesLeft} 次）`);
+      }, 620);
+    });
+  }
+
+  const burnInsightBtn = $("btn-burn-insight");
+  if (burnInsightBtn) {
+    burnInsightBtn.addEventListener("click", () => {
+      if (state.traveling || state.burningFate) return;
+      const status = getFateBurnStatus(state.run);
+      if (!status.canPeekCard) {
+        showToast(status.peekBlockReason || "目前無法窺視天機");
+        return;
+      }
+      audio.unlock();
+      closeModal("modal-fate-burn");
+      const res = executeFateBurnInsight(state.run);
+      if (!res.ok) {
+        showToast(res.reason || "窺視天機失敗");
+        return;
+      }
+      audio.playFateInsight();
+      persistAll(false);
+      renderPlay();
+      showToast(`天機已開（意識 ${res.mindDelta} · 剩餘 ${res.chargesLeft} 次）：懸停選項可窺見升跌方向`);
     });
   }
 }

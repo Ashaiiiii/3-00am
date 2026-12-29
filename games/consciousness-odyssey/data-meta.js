@@ -4,7 +4,7 @@
 
 export const GAME_ID = "consciousness-odyssey";
 export const GAME_VERSION = "1.0";
-export const ASSET_VERSION = "20261229b";
+export const ASSET_VERSION = "20261229c";
 
 export const DESTINY_TAG_IDS = [
   "#王權血脈",
@@ -159,6 +159,7 @@ export const TAGS = [
   "#星火先知",
   "#凡人本心",
   "#雙重宿命",
+  "#弒我破局",
   // 負面與枷鎖標籤
   "#惡魔契約",
   "#被通緝",
@@ -203,6 +204,7 @@ export const TAG_META = {
   "#星火先知": { desc: "被星火教團奉為先知，威望非凡。", tone: "gold" },
   "#凡人本心": { desc: "於無名石碑刻下真名所覺醒嘅純粹凡心，強力抵抗古神低語與深淵精神侵蝕。", tone: "gold" },
   "#雙重宿命": { desc: "強行融合體內兩股衝突宿命所得嘅異變共鳴，全面強化關鍵檢定與權柄。", tone: "astral" },
+  "#弒我破局": { desc: "親手擊碎前世殘影所留下的破局印記，心志與執念不再輕易被輪迴牽動。", tone: "astral" },
   "#惡魔契約": { desc: "紅字血契纏身，午夜討債人隨時敲門，亦會引發契約反噬。", tone: "danger" },
   "#被通緝": { desc: "王國與公會懸賞令在身，暗巷殺機四伏。", tone: "danger" },
   "#白塔公敵": { desc: "審判庭將你列為頭號異端，隨時派遣聖騎士圍剿。", tone: "danger" },
@@ -547,3 +549,10 @@ export const ENDINGS = [
 ];
 
 export const ENDINGS_BY_ID = Object.fromEntries(ENDINGS.map((e) => [e.id, e]));
+
+export const REINCARNATION_TRUTH_CLUES = [
+  "「這條石路從來冇終點——每次你以為逃出輪迴，只係走入下一面更深嘅鏡。」",
+  "「白塔、深淵同星界議會都在等一個『唔肯照劇本行』嘅異數，而你前世差半步就撕開咗幕布。」",
+  "「你身上每一道跨世印記，都唔係恩賜，而係你留俾下一世嘅求救暗號。」",
+  "「當一個意識同時記得自己點死、又敢親手燒毀命運牌嗰一刻，觀察者先至會真正望向你。」"
+];

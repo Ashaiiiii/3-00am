@@ -10,10 +10,11 @@ import {
   NEGATIVE_TAGS,
   IMPRINTS_BY_ID,
   TITLES_BY_ID,
-  ENDINGS_BY_ID
-} from "./data-meta.js?v=20261229b";
-import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261229b";
-import { CARD_VISUALS } from "./visuals.js?v=20261229b";
+  ENDINGS_BY_ID,
+  REINCARNATION_TRUTH_CLUES
+} from "./data-meta.js?v=20261229c";
+import { createIdleRunSnapshot, toArray } from "./cloud.js?v=20261229c";
+import { CARD_VISUALS } from "./visuals.js?v=20261229c";
 
 // ---------- 樹大招風 & 極端業力針對卡池 ----------
 const TALL_POPPY_CARDS = new Set(["C024", "C027", "C061", "C063", "C069", "C092", "C094", "C106"]);
@@ -164,6 +165,189 @@ function uniquePush(arr, item) {
   return arr;
 }
 
+export function classifyPastLifeEcho({ endingId = "", causeCode = "", finalAge = 0, karma = 0 } = {}) {
+  const eid = String(endingId || "E01");
+  const code = String(causeCode || "");
+  if (code === "power_100") {
+    return { archetype: "權能反噬的狂王", deathPhrase: "因為權能爆頂引來神忌與天下圍剿", coreImprint: "tyrant_overthrown" };
+  }
+  if (code === "power_0") {
+    return { archetype: "失勢殞落的殘影", deathPhrase: "因為權能耗盡而在亂世暗巷橫死", coreImprint: "betrayed_shadow" };
+  }
+  if (code === "karma_pos_100") {
+    return { archetype: "高業力殉道者", deathPhrase: "因為業力過盛而被狂熱秩序奉上祭壇", coreImprint: "spark_legacy" };
+  }
+  if (code === "karma_neg_100" || eid === "E05") {
+    return {
+      archetype: "深淵墮落者",
+      deathPhrase: eid === "E05" ? "因為血契到期而被深淵鎖鏈拖入永夜" : "因為業力沉底徹底墮入深淵失去自我",
+      coreImprint: "demon_debt_claimed"
+    };
+  }
+  if (code === "mind_100") {
+    return { archetype: "直視真相的消融者", deathPhrase: "因為意識滿溢看透禁忌而被深界吞噬", coreImprint: "time_looped" };
+  }
+  if (code === "mind_0" || eid === "E08" || eid === "E09" || eid === "E11") {
+    return {
+      archetype: "碎神迷失的亡魂",
+      deathPhrase: eid === "E09" ? "因為聆聽古神低語過久而意識同化" : "因為心智耗盡而在虛空中崩解",
+      coreImprint: "devoured_mirror"
+    };
+  }
+  if (code === "threat_100" || eid === "E03" || eid === "E04" || eid === "E07" || eid === "E10") {
+    if (eid === "E04") {
+      return { archetype: "血座孤王的殘魂", deathPhrase: "因為殺機爆發而在王座前遭近衛圍殺", coreImprint: "tyrant_overthrown" };
+    }
+    if (eid === "E07") {
+      return { archetype: "火刑架上的異端", deathPhrase: "因為與白塔審判庭為敵到底而步上火刑", coreImprint: "killed_demon" };
+    }
+    if (eid === "E10") {
+      return { archetype: "銀矛貫心的不朽者", deathPhrase: "因為永生之軀被弒神者白銀長矛貫穿", coreImprint: "killed_by_godslayer" };
+    }
+    return { archetype: "暗刃伏屍的亡魂", deathPhrase: "因為殺機四伏而在雨夜暗巷遭仇家圍剿", coreImprint: "betrayed_shadow" };
+  }
+  if (eid === "E06") {
+    return { archetype: "觸怒銀龍的貪徒", deathPhrase: "因為觸碰古龍逆鱗而被龍焰吞沒", coreImprint: "saved_dragon" };
+  }
+  if (code === "age_limit" || eid === "E01" || eid === "E02") {
+    return {
+      archetype: "油盡燈枯的長者",
+      deathPhrase: "因為壽元耗盡而在黃昏裡悄然謝幕",
+      coreImprint: Number(karma) >= 20 ? "golden_king" : "time_looped"
+    };
+  }
+  const epicMap = {
+    E12: { archetype: "見證星滅的孤旅者", deathPhrase: "一路行至宇宙熄滅盡頭才化作微塵", coreImprint: "was_immortal" },
+    E13: { archetype: "黃金盛世的舊王", deathPhrase: "在鐘樓禮讚中完成盛世才隱入輪迴", coreImprint: "golden_king" },
+    E14: { archetype: "深淵王座的舊主", deathPhrase: "踏平舊深淵後仍逃不過重啟之局", coreImprint: "killed_demon" },
+    E15: { archetype: "破曉登神的舊星", deathPhrase: "以聖劍斬開永夜後選擇再試一世", coreImprint: "spark_legacy" },
+    E16: { archetype: "高維星海的觀者", deathPhrase: "捨棄凡軀飛昇後又回望人間岔路", coreImprint: "time_looped" },
+    E17: { archetype: "時間閉環的另一端", deathPhrase: "在鏡面湖裂隙將自己摺進無盡圓環", coreImprint: "time_looped" },
+    E18: { archetype: "散盡星火的先知", deathPhrase: "把不朽微光分予萬民後沉入長夜", coreImprint: "spark_legacy" },
+    E19: { archetype: "點燃新世的燼火", deathPhrase: "喺熱寂最後一秒點燃自己重開宇宙", coreImprint: "spark_legacy" },
+    E20: { archetype: "寫下法則的舊影", deathPhrase: "合上造物主空白書頁後重新降臨", coreImprint: "devoured_mirror" }
+  };
+  if (epicMap[eid]) return epicMap[eid];
+  return {
+    archetype: finalAge >= 65 ? "油盡燈枯的長者" : "暗刃伏屍的亡魂",
+    deathPhrase: "喺上一場未竟嘅選擇中落幕",
+    coreImprint: "devoured_mirror"
+  };
+}
+
+function getStatLabelZh(key) {
+  return { consciousness: "意識", power: "權能", karma: "業力", threat: "殺機" }[key] || "權能";
+}
+
+function pickHighestStat(stats = {}) {
+  const candidates = [
+    { key: "consciousness", value: Number(stats.consciousness) || 0, raw: Number(stats.consciousness) || 0 },
+    { key: "power", value: Number(stats.power) || 0, raw: Number(stats.power) || 0 },
+    { key: "karma", value: Math.abs(Number(stats.karma) || 0), raw: Number(stats.karma) || 0 },
+    { key: "threat", value: Number(stats.threat) || 0, raw: Number(stats.threat) || 0 }
+  ];
+  candidates.sort((a, b) => b.value - a.value);
+  const top = candidates[0] || { key: "power", raw: 0 };
+  return {
+    highestStatKey: top.key,
+    highestStatLabel: getStatLabelZh(top.key),
+    highestStatValue: top.raw
+  };
+}
+
+function normalizeEchoRecord(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const runNumber = Math.max(1, Number(raw.runNumber) || 1);
+  const finalAge = Math.max(0, Number(raw.finalAge) || 0);
+  const endingId = String(raw.endingId || "E01");
+  const causeCode = String(raw.causeCode || "");
+  const fallback = classifyPastLifeEcho({ endingId, causeCode, finalAge });
+  const key = ["consciousness", "power", "karma", "threat"].includes(raw.highestStatKey)
+    ? raw.highestStatKey
+    : "power";
+  const coreImprint = IMPRINTS_BY_ID[raw.coreImprint] ? raw.coreImprint : fallback.coreImprint;
+  return {
+    runNumber,
+    finalAge,
+    isImmortal: Boolean(raw.isImmortal),
+    endingId,
+    endingTitle: String(raw.endingTitle || (ENDINGS_BY_ID[endingId] && ENDINGS_BY_ID[endingId].title) || "未竟終局").slice(0, 48),
+    causeCode,
+    archetype: String(raw.archetype || fallback.archetype).slice(0, 28),
+    deathPhrase: String(raw.deathPhrase || fallback.deathPhrase).slice(0, 64),
+    highestStatKey: key,
+    highestStatLabel: String(raw.highestStatLabel || getStatLabelZh(key)).slice(0, 8),
+    highestStatValue: Number(raw.highestStatValue) || 0,
+    coreTag: String(raw.coreTag || "").slice(0, 24),
+    coreImprint,
+    originName: String(raw.originName || "無名凡人").slice(0, 28),
+    titleName: String(raw.titleName || "").slice(0, 28),
+    createdAt: Math.max(0, Number(raw.createdAt) || Date.now())
+  };
+}
+
+function synthesizeEchoFromArchive(rec) {
+  if (!rec || typeof rec !== "object") return null;
+  const snap = rec.finalSnapshot && typeof rec.finalSnapshot === "object" ? rec.finalSnapshot : {};
+  const highest = pickHighestStat({
+    consciousness: snap.consciousness ?? 60,
+    power: snap.power ?? 50,
+    karma: snap.karma ?? 0,
+    threat: snap.threat ?? 30
+  });
+  const tags = toArray(rec.tags).map(String);
+  const coreTag = tags.find((t) => !NEGATIVE_TAGS.includes(t)) || tags[0] || "";
+  const endingId = String(rec.endingId || "E01");
+  const cls = classifyPastLifeEcho({ endingId, causeCode: "", finalAge: Number(rec.finalAge) || 0, karma: Number(snap.karma) || 0 });
+  return normalizeEchoRecord({
+    runNumber: rec.runNumber || 1,
+    finalAge: rec.finalAge || 0,
+    isImmortal: Boolean(rec.isImmortal),
+    endingId,
+    endingTitle: rec.endingTitle || "",
+    causeCode: "",
+    archetype: cls.archetype,
+    deathPhrase: cls.deathPhrase,
+    ...highest,
+    coreTag,
+    coreImprint: cls.coreImprint,
+    originName: rec.originName || "無名凡人",
+    titleName: "",
+    createdAt: rec.endedAt || Date.now()
+  });
+}
+
+export function buildPastLifeEcho(run, meta, ending, causeCode = "", unlockedTitles = []) {
+  const safeEnding = ending || ENDINGS_BY_ID.E01;
+  const cls = classifyPastLifeEcho({
+    endingId: safeEnding.id,
+    causeCode,
+    finalAge: run.age,
+    karma: run.stats ? run.stats.karma : 0
+  });
+  const highest = pickHighestStat(run.stats || {});
+  const tags = Array.isArray(run.tags) ? run.tags : [];
+  const coreTag = tags.find((t) => !NEGATIVE_TAGS.includes(t)) || tags[0] || "";
+  const equipped = meta.equippedTitleId && TITLES_BY_ID[meta.equippedTitleId] ? TITLES_BY_ID[meta.equippedTitleId].name : "";
+  const latestTitle = Array.isArray(unlockedTitles) && unlockedTitles[0] ? unlockedTitles[0].name : "";
+  return normalizeEchoRecord({
+    runNumber: meta.totalRuns || 1,
+    finalAge: run.age || 0,
+    isImmortal: Boolean(run.isImmortal),
+    endingId: safeEnding.id,
+    endingTitle: safeEnding.title,
+    causeCode: causeCode || "",
+    archetype: cls.archetype,
+    deathPhrase: cls.deathPhrase,
+    ...highest,
+    coreTag,
+    coreImprint: cls.coreImprint,
+    originName: run.originName || "無名凡人",
+    titleName: latestTitle || equipped || "",
+    createdAt: Date.now()
+  });
+}
+
 export function createDefaultMeta() {
   return {
     nickname: "無名意識",
@@ -185,10 +369,14 @@ export function createDefaultMeta() {
     deathTypes: [],
     counters: {
       dreamAuctionBids: 0,
-      mysteryPotionsDrunk: 0
+      mysteryPotionsDrunk: 0,
+      selfEchoSlain: 0
     },
     archive: [],
     pastLivesArchive: [],
+    pastEchoes: [],
+    selfSlayRecords: [],
+    truthClues: [],
     unlockReasons: {
       titles: {},
       destinies: {}
@@ -215,6 +403,26 @@ export function normalizeMeta(raw) {
   const pastLivesArchive = toArray(raw.pastLivesArchive)
     .filter((entry) => entry && typeof entry === "object")
     .slice(0, 20);
+  let pastEchoes = toArray(raw.pastEchoes)
+    .map((entry) => normalizeEchoRecord(entry))
+    .filter(Boolean)
+    .slice(0, 3);
+  if (pastEchoes.length === 0 && (pastLivesArchive.length > 0 || archive.length > 0)) {
+    const src = pastLivesArchive.length > 0 ? pastLivesArchive : archive;
+    pastEchoes = src.slice(0, 3).map((rec) => synthesizeEchoFromArchive(rec)).filter(Boolean);
+  }
+  const selfSlayRecords = toArray(raw.selfSlayRecords)
+    .filter((entry) => entry && typeof entry === "object")
+    .slice(0, 10)
+    .map((entry) => ({
+      runNumber: Math.max(1, Number(entry.runNumber) || 1),
+      targetRunNumber: Math.max(0, Number(entry.targetRunNumber) || 0),
+      targetArchetype: String(entry.targetArchetype || "前世殘影").slice(0, 28),
+      targetAge: Math.max(0, Number(entry.targetAge) || 0),
+      step: Math.max(1, Number(entry.step) || 1),
+      defeatedAt: Math.max(0, Number(entry.defeatedAt) || Date.now())
+    }));
+  const truthClues = [...new Set(toArray(raw.truthClues).map((s) => String(s || "").trim()).filter(Boolean))].slice(0, 6);
   const unlockedDestinies = [
     ...new Set(toArray(raw.unlockedDestinies).map(String).filter((id) => Boolean(DESTINIES_BY_ID[id])))
   ];
@@ -253,10 +461,14 @@ export function normalizeMeta(raw) {
     deathTypes: [...new Set(toArray(raw.deathTypes).map(String))],
     counters: {
       dreamAuctionBids: Math.max(0, Number(counters.dreamAuctionBids) || 0),
-      mysteryPotionsDrunk: Math.max(0, Number(counters.mysteryPotionsDrunk) || 0)
+      mysteryPotionsDrunk: Math.max(0, Number(counters.mysteryPotionsDrunk) || 0),
+      selfEchoSlain: Math.max(0, Number(counters.selfEchoSlain) || 0)
     },
     archive,
     pastLivesArchive,
+    pastEchoes,
+    selfSlayRecords,
+    truthClues,
     unlockReasons: {
       titles: normReasonMap(rawReasons.titles),
       destinies: normReasonMap(rawReasons.destinies)
@@ -377,6 +589,9 @@ export function normalizeRun(raw) {
     currentStepChoices: toArray(raw.currentStepChoices).map(String),
     lastEndingAnalysis: raw.lastEndingAnalysis && typeof raw.lastEndingAnalysis === "object" ? raw.lastEndingAnalysis : null,
     lastDrawWasAmbush: Boolean(raw.lastDrawWasAmbush),
+    fateBurnsLeft: raw.fateBurnsLeft === undefined ? (raw.active ? 2 : 0) : clamp(Number(raw.fateBurnsLeft) || 0, 0, 2),
+    fateBurnsUsed: Math.max(0, Number(raw.fateBurnsUsed) || 0),
+    fateInsightCardId: String(raw.fateInsightCardId || ""),
     causalCardsTriggered: Math.max(0, Number(raw.causalCardsTriggered) || 0),
     ageReversedTotal: Math.max(0, Number(raw.ageReversedTotal) || 0),
     immortalSteps: Math.max(0, Number(raw.immortalSteps) || 0),
@@ -413,6 +628,12 @@ export function getCurrentAct(run) {
 
 export function isCardBlockedByAct(card, run, fromQueue = false) {
   if (!card || !run) return false;
+  if (card.id === "C126") {
+    if (!run.flags || !run.flags.activeRivalEcho) return true;
+    const step = Number(run.step) || 1;
+    if (!run.isImmortal && step < 6) return true;
+    return false;
+  }
   if (card.pool === "SPECIAL") return false;
   const step = Number(run.step) || 1;
   const immSteps = Number(run.immortalSteps) || 0;
@@ -486,6 +707,195 @@ export function previewChoiceImpacts(choice, cardView) {
 
   scanChoice(choice, 0);
   return level;
+}
+
+// ---------- 窺視天機：純升跌方向預告（絕不洩露具體數字） ----------
+export function previewChoiceDirections(choice, cardView) {
+  const seen = {
+    age: new Set(),
+    mind: new Set(),
+    power: new Set(),
+    karma: new Set(),
+    threat: new Set()
+  };
+  const mark = (key, dir) => {
+    if (seen[key]) seen[key].add(dir);
+  };
+  const scanEffects = (fx) => {
+    if (!fx || typeof fx !== "object") return;
+    if (fx.setImmortal) mark("age", "up");
+    if (fx.revertToMortal) mark("age", "down");
+    const ageDelta = Number(fx.ageDelta) || 0;
+    const maxAgeDelta = Number(fx.maxAgeDelta) || 0;
+    if (ageDelta < 0 || maxAgeDelta > 0) mark("age", "up");
+    if (ageDelta > 0 || maxAgeDelta < 0) mark("age", "down");
+
+    const map = [
+      ["mind", fx.consciousness],
+      ["power", fx.power],
+      ["karma", fx.karma],
+      ["threat", fx.threat]
+    ];
+    map.forEach(([key, raw]) => {
+      const v = Number(raw) || 0;
+      if (v > 0) mark(key, "up");
+      else if (v < 0) mark(key, "down");
+    });
+  };
+  const visited = new Set();
+  const scanChoice = (ch, depth) => {
+    if (!ch || typeof ch !== "object" || depth > 2) return;
+    if (ch.outcome?.effects) scanEffects(ch.outcome.effects);
+    if (ch.outcomeCheck?.success?.effects) scanEffects(ch.outcomeCheck.success.effects);
+    if (ch.outcomeCheck?.fail?.effects) scanEffects(ch.outcomeCheck.fail.effects);
+    if (ch.fateFlip?.outcomes) {
+      Object.values(ch.fateFlip.outcomes).forEach((o) => scanEffects(o?.effects));
+    }
+    if (ch.next && cardView?.nodes?.[ch.next] && !visited.has(ch.next)) {
+      visited.add(ch.next);
+      const nextNode = cardView.nodes[ch.next];
+      (nextNode.choices || []).forEach((sub) => scanChoice(sub, depth + 1));
+    }
+  };
+  scanChoice(choice, 0);
+
+  const out = {};
+  Object.entries(seen).forEach(([k, set]) => {
+    if (set.size === 0) out[k] = "none";
+    else if (set.size > 1) out[k] = "mixed";
+    else out[k] = [...set][0];
+  });
+  return out;
+}
+
+// ---------- 逆命燃燒（每世限用 2 次：焚牌改命 / 窺視天機） ----------
+export function getFateBurnStatus(run) {
+  const visible = Boolean(
+    run &&
+      run.active &&
+      run.status === "playing" &&
+      !run.pendingOutcome &&
+      !run.pendingFateFlip &&
+      !run.pendingEnding
+  );
+  const chargesLeft = Math.max(0, Number(run?.fateBurnsLeft ?? 0));
+  const mind = Number(run?.stats?.consciousness) || 0;
+  const age = Number(run?.age) || 0;
+  const maxAge = Number(run?.maxAge) || 0;
+  const ageOk = Boolean(run?.isImmortal) || age + 5 < maxAge;
+  const insightActiveHere = Boolean(run?.fateInsightCardId && run.fateInsightCardId === run.currentCardId);
+  const canTearCard = visible && chargesLeft > 0 && mind >= 9 && ageOk;
+  const canPeekCard = visible && chargesLeft > 0 && mind >= 11 && !insightActiveHere;
+  const canOpen = visible && (canTearCard || canPeekCard);
+
+  let tearBlockReason = "";
+  if (chargesLeft <= 0) tearBlockReason = "本世次數已用盡";
+  else if (mind < 9) tearBlockReason = "意識不足（需至少 9 點，保留 1 點理智）";
+  else if (!ageOk) tearBlockReason = "壽元不足（燃燒 5 年將立即老死）";
+
+  let peekBlockReason = "";
+  if (chargesLeft <= 0) peekBlockReason = "本世次數已用盡";
+  else if (insightActiveHere) peekBlockReason = "此張命運卡已窺破天機";
+  else if (mind < 11) peekBlockReason = "意識不足（需至少 11 點，保留 1 點理智）";
+
+  let lockReason = "";
+  if (!canOpen) {
+    if (chargesLeft <= 0) lockReason = "已用盡";
+    else if (insightActiveHere && mind < 9) lockReason = "本局已開天機・意識不足";
+    else if (insightActiveHere && !ageOk) lockReason = "本局已開天機・壽元不足";
+    else if (mind < 9 && !ageOk) lockReason = "意識與壽元不足";
+    else if (mind < 9) lockReason = "意識不足";
+    else if (!ageOk && mind < 11) lockReason = "壽元與意識不足";
+    else lockReason = "無法燃燒";
+  }
+
+  return {
+    visible,
+    chargesLeft,
+    mind,
+    age,
+    maxAge,
+    ageOk,
+    insightActiveHere,
+    canTearCard,
+    canPeekCard,
+    canOpen,
+    lockReason,
+    tearBlockReason,
+    peekBlockReason
+  };
+}
+
+export function executeFateBurnTear(run, meta, cardsAll, cardsById, rng = Math.random) {
+  const status = getFateBurnStatus(run);
+  if (!status.canTearCard) {
+    return { ok: false, reason: status.tearBlockReason || "UNAVAILABLE" };
+  }
+  const prevCardId = run.currentCardId;
+  const prevCard = cardsById[prevCardId];
+  const prevTitle = (prevCard && prevCard.title) || prevCardId || "未知命運卡";
+
+  run.fateBurnsLeft = Math.max(0, status.chargesLeft - 1);
+  run.fateBurnsUsed = (Number(run.fateBurnsUsed) || 0) + 1;
+  const beforeMind = run.stats.consciousness;
+  run.stats.consciousness = clamp(beforeMind - 8, 1, 100);
+  const actualMindDelta = run.stats.consciousness - beforeMind;
+  run.age = (Number(run.age) || 0) + 5;
+  if (run.age > (Number(meta.maxAgeReached) || 0)) meta.maxAgeReached = run.age;
+
+  run.fateInsightCardId = "";
+  run.currentStepChoices = [];
+  run.pendingOutcome = null;
+  run.pendingFateFlip = null;
+  run.lastDrawWasAmbush = false;
+
+  if (!Array.isArray(run.log)) run.log = [];
+  run.log.push({
+    step: run.step,
+    age: run.age,
+    cardId: prevCardId,
+    title: `逆命燃燒 · 撕毀《${prevTitle}》`,
+    choices: ["焚牌改命（撕毀此卡）"],
+    summary: `燃燒 ${Math.abs(actualMindDelta)} 點意識與 5 年壽元，強行焚毀眼前命運卡並改抽新局。`,
+    statDeltas: { consciousness: actualMindDelta },
+    ageDelta: 5,
+    maxAgeDelta: 0,
+    addedTags: [],
+    removedTags: [],
+    isFateBurn: true
+  });
+  if (run.log.length > 60) run.log = run.log.slice(-60);
+
+  // 原卡已位於 seenCards，抽卡保證不撞回剛撕毀的卡片且不推進 step
+  const nextCard = drawNextCard(run, meta, cardsAll, cardsById, rng);
+  return {
+    ok: true,
+    burnedCardId: prevCardId,
+    burnedCardTitle: prevTitle,
+    nextCard,
+    chargesLeft: run.fateBurnsLeft,
+    mindDelta: actualMindDelta,
+    ageDelta: 5
+  };
+}
+
+export function executeFateBurnInsight(run) {
+  const status = getFateBurnStatus(run);
+  if (!status.canPeekCard) {
+    return { ok: false, reason: status.peekBlockReason || "UNAVAILABLE" };
+  }
+  run.fateBurnsLeft = Math.max(0, status.chargesLeft - 1);
+  run.fateBurnsUsed = (Number(run.fateBurnsUsed) || 0) + 1;
+  const beforeMind = run.stats.consciousness;
+  run.stats.consciousness = clamp(beforeMind - 10, 1, 100);
+  const actualMindDelta = run.stats.consciousness - beforeMind;
+  run.fateInsightCardId = run.currentCardId;
+  return {
+    ok: true,
+    cardId: run.currentCardId,
+    chargesLeft: run.fateBurnsLeft,
+    mindDelta: actualMindDelta
+  };
 }
 
 // ---------- 雙向瀕危警戒評估（<=18 或 >=82 皆亮起呼吸微光） ----------
@@ -619,12 +1029,24 @@ export function checkCondition(cond, run, meta) {
 
 export function interpolateText(text, run, meta) {
   if (!text) return "";
+  const echo = run && run.flags && run.flags.activeRivalEcho ? run.flags.activeRivalEcho : null;
+  const echoStatLine = echo
+    ? `最高「${echo.highestStatLabel || "權能"}」${echo.highestStatKey === "karma" && echo.highestStatValue > 0 ? `+${echo.highestStatValue}` : echo.highestStatValue}`
+    : "";
   return String(text)
     .replace(/\{age\}/g, String(run.age || 0))
     .replace(/\{maxAge\}/g, run.isImmortal ? "無窮" : String(run.maxAge || 0))
     .replace(/\{nickname\}/g, meta.nickname || "旅人")
     .replace(/\{lastEndingName\}/g, meta.lastEndingName || "上一場未竟之夢")
-    .replace(/\{totalRuns\}/g, String((meta.totalRuns || 0) + 1));
+    .replace(/\{totalRuns\}/g, String((meta.totalRuns || 0) + 1))
+    .replace(/\{echoRunLabel\}/g, echo ? (echo.runNumber === (Number(meta.totalRuns) || 0) ? "上一世" : `第 ${echo.runNumber} 世`) : "上一世")
+    .replace(/\{echoAge\}/g, echo ? String(echo.finalAge || 0) : "0")
+    .replace(/\{echoArchetype\}/g, echo ? String(echo.archetype || "前世殘影") : "前世殘影")
+    .replace(/\{echoDeathPhrase\}/g, echo ? String(echo.deathPhrase || "喺未竟之局中落幕") : "喺未竟之局中落幕")
+    .replace(/\{echoStatLine\}/g, echoStatLine)
+    .replace(/\{echoCoreTag\}/g, echo && echo.coreTag ? echo.coreTag : "無名之痕")
+    .replace(/\{echoOrigin\}/g, echo ? String(echo.originName || "無名凡人") : "無名凡人")
+    .replace(/\{echoEndingTitle\}/g, echo ? String(echo.endingTitle || "未竟終局") : "未竟終局");
 }
 
 const NPC_BETRAYAL_EVENTS = {
@@ -798,6 +1220,7 @@ export function resolveCardView(card, run, meta) {
     icon: card.icon || "",
     title: card.title,
     isCausal: Boolean(card.isCausal),
+    isRivalEcho: Boolean(card.isRivalEcho),
     mutationNote: "",
     npcReunion: null,
     nodes: {}
@@ -911,6 +1334,9 @@ export function startNewRun(originId, meta, cardsAll, cardsById, rng = Math.rand
   run.currentStepChoices = [];
   run.pendingEnding = null;
   run.lastEndingAnalysis = null;
+  run.fateBurnsLeft = 2;
+  run.fateBurnsUsed = 0;
+  run.fateInsightCardId = "";
   run.stats = { ...chosenOrigin.stats };
   run.tags = [...chosenOrigin.tags];
   run.flags = chosenOrigin.flags ? { ...chosenOrigin.flags } : {};
@@ -922,6 +1348,27 @@ export function startNewRun(originId, meta, cardsAll, cardsById, rng = Math.rand
       summary: chosenOrigin.summary
     }
   ];
+
+  // 第 2 世起且存在前世殘影時，於第二幕／第三幕關鍵節點必定安排 1 次《鏡中殘影：前世的審判》
+  if (
+    (Number(meta.totalRuns) || 0) >= 1 &&
+    Array.isArray(meta.pastEchoes) &&
+    meta.pastEchoes.length > 0 &&
+    cardsById &&
+    cardsById.C126
+  ) {
+    const pickIdx =
+      meta.pastEchoes.length > 1 && rng() >= 0.7
+        ? 1 + Math.floor(rng() * (meta.pastEchoes.length - 1))
+        : 0;
+    const chosenEcho = meta.pastEchoes[pickIdx] || meta.pastEchoes[0];
+    run.flags.activeRivalEcho = { ...chosenEcho };
+    run.delayedQueue.push({
+      cardId: "C126",
+      dueStep: randomInt(6, 11, rng),
+      priority: 260
+    });
+  }
 
   // 前世印記 12：前世被惡魔收債拖入深淵 → 開局前 3 步必觸發 C112
   if (meta.imprints && meta.imprints.includes("demon_debt_claimed")) {
@@ -1119,6 +1566,7 @@ export function drawNextCard(run, meta, cardsAll, cardsById, rng = Math.random) 
   run.currentCardId = picked.id;
   run.currentNodeId = "start";
   run.pendingOutcome = null;
+  run.fateInsightCardId = "";
   uniquePush(run.seenCards, picked.id);
   meta.cardHistory[picked.id] = (Number(meta.cardHistory[picked.id]) || 0) + 1;
   if (picked.isCausal) {
@@ -1613,6 +2061,107 @@ export function applyOutcome(run, meta, outcome, cardView, rng = Math.random, op
   }
   if (fx.incMetaCounter && typeof fx.incMetaCounter === "string") {
     meta.counters[fx.incMetaCounter] = (Number(meta.counters[fx.incMetaCounter]) || 0) + 1;
+  }
+
+  // 5b. 前世殘影宿敵專屬效果（吞噬殘影／斬斷宿命／與前世和解）
+  const activeEcho = run.flags && run.flags.activeRivalEcho ? run.flags.activeRivalEcho : null;
+  if (fx.inheritEchoPower) {
+    if (activeEcho && activeEcho.highestStatKey === "consciousness") {
+      const beforeM = run.stats.consciousness;
+      run.stats.consciousness = clamp(beforeM + 10, 0, 100);
+      statDeltas.consciousness = (statDeltas.consciousness || 0) + (run.stats.consciousness - beforeM);
+    } else {
+      const beforeP = run.stats.power;
+      run.stats.power = clamp(beforeP + 6, 0, 100);
+      statDeltas.power = (statDeltas.power || 0) + (run.stats.power - beforeP);
+    }
+    const candidateImps = [
+      activeEcho && activeEcho.coreImprint,
+      "devoured_mirror",
+      "time_looped",
+      "spark_legacy",
+      "saved_dragon",
+      "golden_king",
+      "killed_demon"
+    ].filter((id) => id && IMPRINTS_BY_ID[id]);
+    const inheritedImp = candidateImps.find((id) => !meta.imprints.includes(id));
+    if (inheritedImp) {
+      meta.imprints.push(inheritedImp);
+      addedImprints.push(inheritedImp);
+      notes.push(`吞噬殘影：繼承前世印記「${IMPRINTS_BY_ID[inheritedImp].name}」`);
+    } else {
+      const beforeP2 = run.stats.power;
+      run.stats.power = clamp(beforeP2 + 6, 0, 100);
+      statDeltas.power = (statDeltas.power || 0) + (run.stats.power - beforeP2);
+      notes.push("已集齊全部印記，前世殘影化為純粹力量");
+    }
+    if (
+      activeEcho &&
+      activeEcho.coreTag &&
+      !NEGATIVE_TAGS.includes(activeEcho.coreTag) &&
+      !run.tags.includes(activeEcho.coreTag)
+    ) {
+      run.tags.push(activeEcho.coreTag);
+      addedTags.push(activeEcho.coreTag);
+      notes.push(`奪回前世特質 ${activeEcho.coreTag}`);
+    }
+  }
+  if (fx.stabilizeStats) {
+    const beforeM = run.stats.consciousness;
+    const shiftM = clamp(Math.round((52 - beforeM) * 0.55), -22, 22);
+    if (shiftM !== 0) {
+      run.stats.consciousness = clamp(beforeM + shiftM, 0, 100);
+      statDeltas.consciousness = (statDeltas.consciousness || 0) + (run.stats.consciousness - beforeM);
+    }
+    const beforeK = run.stats.karma;
+    const shiftK = clamp(Math.round((0 - beforeK) * 0.55), -34, 34);
+    if (shiftK !== 0) {
+      run.stats.karma = clamp(beforeK + shiftK, -100, 100);
+      statDeltas.karma = (statDeltas.karma || 0) + (run.stats.karma - beforeK);
+    }
+    notes.push("斬碎執念：失衡的意識與業力已大幅回穩");
+  }
+  if (fx.recordSelfSlay) {
+    if (!run.flags || typeof run.flags !== "object") run.flags = {};
+    run.flags.selfSlainThisRun = true;
+    if (!Array.isArray(meta.selfSlayRecords)) meta.selfSlayRecords = [];
+    meta.selfSlayRecords.unshift({
+      runNumber: (Number(meta.totalRuns) || 0) + 1,
+      targetRunNumber: activeEcho ? Number(activeEcho.runNumber) || 0 : 0,
+      targetArchetype: activeEcho ? String(activeEcho.archetype || "前世殘影") : "前世殘影",
+      targetAge: activeEcho ? Number(activeEcho.finalAge) || 0 : 0,
+      step: run.step,
+      defeatedAt: Date.now()
+    });
+    if (meta.selfSlayRecords.length > 10) meta.selfSlayRecords = meta.selfSlayRecords.slice(0, 10);
+    if (!meta.counters || typeof meta.counters !== "object") meta.counters = {};
+    meta.counters.selfEchoSlain = (Number(meta.counters.selfEchoSlain) || 0) + 1;
+    notes.push("獲得跨世紀錄「弒我破局」：親手斬碎前世執念，將銘刻於前世檔案館！");
+  }
+  if (fx.reconcileBalance) {
+    const beforeM = run.stats.consciousness;
+    const shiftM = clamp(Math.round((52 - beforeM) * 0.28), -8, 8);
+    if (shiftM !== 0) {
+      run.stats.consciousness = clamp(beforeM + shiftM, 0, 100);
+      statDeltas.consciousness = (statDeltas.consciousness || 0) + (run.stats.consciousness - beforeM);
+    }
+    const beforeK = run.stats.karma;
+    const shiftK = clamp(Math.round((0 - beforeK) * 0.35), -12, 12);
+    if (shiftK !== 0) {
+      run.stats.karma = clamp(beforeK + shiftK, -100, 100);
+      statDeltas.karma = (statDeltas.karma || 0) + (run.stats.karma - beforeK);
+    }
+  }
+  if (fx.grantTruthClue && Array.isArray(REINCARNATION_TRUTH_CLUES) && REINCARNATION_TRUTH_CLUES.length > 0) {
+    if (!Array.isArray(meta.truthClues)) meta.truthClues = [];
+    const nextClue =
+      REINCARNATION_TRUTH_CLUES.find((c) => !meta.truthClues.includes(c)) ||
+      REINCARNATION_TRUTH_CLUES[(Number(meta.totalRuns) || 0) % REINCARNATION_TRUTH_CLUES.length];
+    if (!meta.truthClues.includes(nextClue)) {
+      meta.truthClues.push(nextClue);
+      if (meta.truthClues.length > 6) meta.truthClues = meta.truthClues.slice(-6);
+    }
+    notes.push(`輪迴真相線索：${nextClue}`);
   }
 
   // 6. 延遲因果注入（依三幕門檻夾緊最早觸發步數）
@@ -2257,7 +2806,15 @@ export function finalizeRun(run, meta, endingId, opts = {}) {
   });
   if (meta.pastLivesArchive.length > 20) meta.pastLivesArchive = meta.pastLivesArchive.slice(0, 20);
 
-  return { ending, unlockedTitles, unlockedDestinies, analysis };
+  // 記錄「前世殘影」（最多保留最近 3 世，供後續輪迴《鏡中殘影：前世的審判》宿敵登場）
+  if (!Array.isArray(meta.pastEchoes)) meta.pastEchoes = [];
+  const echoRec = buildPastLifeEcho(run, meta, ending, opts.causeCode || "", unlockedTitles);
+  if (echoRec) {
+    meta.pastEchoes.unshift(echoRec);
+    if (meta.pastEchoes.length > 3) meta.pastEchoes = meta.pastEchoes.slice(0, 3);
+  }
+
+  return { ending, unlockedTitles, unlockedDestinies, analysis, echo: echoRec };
 }
 
 export function rollMidRoadAmbush(run, meta, cardsById, rng = Math.random) {
@@ -2317,6 +2874,7 @@ export function rollMidRoadAmbush(run, meta, cardsById, rng = Math.random) {
   run.currentNodeId = "start";
   run.pendingOutcome = null;
   run.pendingFateFlip = null;
+  run.fateInsightCardId = "";
   run.currentStepChoices = [];
   run.lastDrawWasAmbush = true;
   run.causalCardsTriggered = (Number(run.causalCardsTriggered) || 0) + 1;
@@ -2329,6 +2887,7 @@ export function advanceAfterOutcome(run, meta, cardsAll, cardsById, rng = Math.r
   if (!run.active || run.status !== "playing") return null;
   run.pendingOutcome = null;
   run.pendingFateFlip = null;
+  run.fateInsightCardId = "";
   run.currentStepChoices = [];
   run.lastDrawWasAmbush = false;
   run.step = (Number(run.step) || 0) + 1;

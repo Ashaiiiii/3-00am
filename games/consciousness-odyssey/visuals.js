@@ -6,7 +6,7 @@
      - 全 18 / 18 油畫立繪已完成並無縫羽化融圖（含全套突襲、前世重逢與永生紀元登場角色）
    ========================================================================== */
 
-const V = "20261229b";
+const V = "20261229c";
 
 export const SCENES = {
   misty_star_crossroads: {
@@ -371,12 +371,13 @@ export const CARD_VISUALS = {
   C119: { scene: "astral_time_gate", location: "十世輪迴古井", entity: "mirror_self" },
   C120: { scene: "astral_time_gate", location: "造物主素白書桌" },
 
-  // 隱藏彩蛋卡（C121–C122）與半路突襲卡（C123–C125）
+  // 隱藏彩蛋卡（C121–C122）、半路突襲卡（C123–C125）與前世宿敵卡（C126）
   C121: { scene: "astral_time_gate", location: "意識深處・雙重命運裂隙", variant: "double_destiny", entity: "mirror_self" },
   C122: { scene: "misty_star_crossroads", location: "荒原盡頭・無名石碑", variant: "monolith_glow", weatherOverride: "golden_leaves" },
   C123: { scene: "misty_tavern_alley", location: "雨夜暗巷・半路伏擊", variant: "clocktower", weatherOverride: "bloodmoon", entity: "shadow_assassin" },
   C124: { scene: "white_tower_cathedral", location: "白塔關卡・攔路封鎖", variant: "plaza_dusk", weatherOverride: "holy_beams", entity: "inquisitor_paladin" },
-  C125: { scene: "crimson_abyss_crossroads", location: "紅月荒徑・深淵截殺", weatherOverride: "bloodmoon", entity: "demon_collector" }
+  C125: { scene: "crimson_abyss_crossroads", location: "紅月荒徑・深淵截殺", weatherOverride: "bloodmoon", entity: "demon_collector" },
+  C126: { scene: "astral_time_gate", location: "鏡面裂隙・前世審判場", variant: "double_destiny", weatherOverride: "time_rift", entity: "mirror_self" }
 };
 
 export function resolveCardVisual(card, run, meta) {
@@ -411,6 +412,13 @@ export function resolveCardVisual(card, run, meta) {
 
   const entity = entityId && ENTITIES[entityId] ? { ...ENTITIES[entityId] } : null;
   if (entity && auraOverride) entity.aura = auraOverride;
+
+  if (cid === "C126" && entity && run && run.flags && run.flags.activeRivalEcho) {
+    const echo = run.flags.activeRivalEcho;
+    entity.name = echo.archetype || "前世殘影";
+    entity.subtitle = "PAST-LIFE RIVAL";
+    entity.aura = "crimson";
+  }
 
   return {
     scene,

@@ -1,16 +1,16 @@
 /* ==========================================================================
-   《意識之途：無盡命運》 — 125 張事件卡總索引（8 個核心卡池 × 15 張 + 2 張隱藏彩蛋 + 3 張半路突襲）
+   《意識之途：無盡命運》 — 126 張事件卡總索引（8 個核心卡池 × 15 張 + 2 張隱藏彩蛋 + 3 張半路突襲 + 1 張前世宿敵）
    ========================================================================== */
 
-import { POOL_A } from "./pool-a.js?v=20261229b";
-import { POOL_B } from "./pool-b.js?v=20261229b";
-import { POOL_C } from "./pool-c.js?v=20261229b";
-import { POOL_D } from "./pool-d.js?v=20261229b";
-import { POOL_E } from "./pool-e.js?v=20261229b";
-import { POOL_F } from "./pool-f.js?v=20261229b";
-import { POOL_G } from "./pool-g.js?v=20261229b";
-import { POOL_H } from "./pool-h.js?v=20261229b";
-import { POOL_SPECIAL } from "./pool-special.js?v=20261229b";
+import { POOL_A } from "./pool-a.js?v=20261229c";
+import { POOL_B } from "./pool-b.js?v=20261229c";
+import { POOL_C } from "./pool-c.js?v=20261229c";
+import { POOL_D } from "./pool-d.js?v=20261229c";
+import { POOL_E } from "./pool-e.js?v=20261229c";
+import { POOL_F } from "./pool-f.js?v=20261229c";
+import { POOL_G } from "./pool-g.js?v=20261229c";
+import { POOL_H } from "./pool-h.js?v=20261229c";
+import { POOL_SPECIAL } from "./pool-special.js?v=20261229c";
 
 export const CARD_POOLS = {
   A: POOL_A,

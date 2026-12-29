@@ -1,12 +1,12 @@
 /* ==========================================================================
-   《意識之途：無盡命運》 — 暗黑奇幻低頻擬音 Web Audio 合成引擎 (v20261229b)
+   《意識之途：無盡命運》 — 暗黑奇幻低頻擬音 Web Audio 合成引擎 (v20261229c)
    設計原則：
      - 徹底廢除高頻電子嗶嗶聲與方波提示音
      - 以低頻、柔和、有材質感的羊皮紙摩擦、古木輕叩、幽霧氣流、大提琴低鳴、心跳與暗銅鐘為核心
      - 內建動態壓縮防爆音總線與一鍵靜音持久化
    ========================================================================== */
 
-import { GAME_ID } from "./data-meta.js?v=20261229b";
+import { GAME_ID } from "./data-meta.js?v=20261229c";
 
 const LS_MUTE_KEY = `${GAME_ID}_audioMuted`;
 
@@ -475,6 +475,53 @@ class FantasyAudioEngine {
       this._tone(ctx, 74 - i * 4, off, 0.22, "sine", 0.105, 32, 130, 0.012);
     });
     this._celloChord(ctx, [61.74, 92.5], 0.04, 0.72, 0.044, 240);
+  }
+
+  // 逆命燃燒・焚牌改命：羊皮紙撕裂 + 暗火悶燃低噪 + 低頻大提琴共鳴（零高頻電子音）
+  playFateBurn() {
+    const ctx = this.unlock();
+    if (!ctx) return;
+    // 撕裂羊皮紙質感
+    this._filteredNoise(ctx, {
+      startOffset: 0,
+      duration: 0.18,
+      filterType: "bandpass",
+      freqStart: 1280,
+      freqEnd: 520,
+      q: 1.7,
+      attack: 0.008,
+      peak: 0.068
+    });
+    // 火焰瞬間吞沒與餘燼爆裂低鳴
+    this._filteredNoise(ctx, {
+      startOffset: 0.09,
+      duration: 0.62,
+      filterType: "lowpass",
+      freqStart: 460,
+      freqEnd: 120,
+      q: 1.15,
+      attack: 0.06,
+      peak: 0.075
+    });
+    this._woodKnock(ctx, 0.04, 0.1, 88);
+    this._celloChord(ctx, [65.41, 98.0], 0.08, 0.95, 0.042, 240);
+  }
+
+  // 逆命燃燒・窺視天機：屏息氣流 + 低溫柔和五度弦音
+  playFateInsight() {
+    const ctx = this.unlock();
+    if (!ctx) return;
+    this._filteredNoise(ctx, {
+      duration: 0.36,
+      filterType: "bandpass",
+      freqStart: 700,
+      freqEnd: 340,
+      q: 2.2,
+      attack: 0.09,
+      peak: 0.036
+    });
+    this._celloChord(ctx, [98.0, 146.83], 0.04, 0.88, 0.034, 300);
+    this._tone(ctx, 196.0, 0.06, 0.56, "sine", 0.026, 174.61, 340, 0.11);
   }
 }
 
