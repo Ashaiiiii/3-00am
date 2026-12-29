@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#030305" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon-0300.svg" />
+  <link rel="apple-touch-icon" href="icon-0300.svg" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="03:00 AM" />
   <title>凌晨三點的手機 — 03:00 AM</title>
   <link rel="stylesheet" href="style.css" />
 </head>
@@ -12,9 +19,9 @@
   <div id="ambient-backdrop" aria-hidden="true"></div>
 
   <!-- 統一返回遊戲大廳按鈕 -->
-  <a href="../../" id="hub-back-btn" class="hub-back-btn" aria-label="返回遊戲大廳" title="返回遊戲大廳">
+  <a href="../../" id="hub-back-btn" class="hub-back-btn" aria-label="返回遊戲大廳" title="返回遊戲大廳" data-i18n-aria="common.backToHubFull" data-i18n-title="common.backToHubFull">
     <span aria-hidden="true">←</span>
-    <span>返回大廳</span>
+    <span data-i18n="common.backToHub">返回大廳</span>
   </a>
 
   <!-- 主舞台：置中 9:16 擬真手機 + 側邊半透明控制台 -->
@@ -73,7 +80,7 @@
         </header>
 
         <!-- 二周目裏視角：頂部右上微弱浮現提示 -->
-        <div id="revelation-flash-hint" class="revelation-flash-hint hidden" aria-live="polite">
+        <div id="revelation-flash-hint" class="revelation-flash-hint hidden" aria-live="polite" data-i18n="home.revelationHint">
           你現在能看見聊天室裡，他們「打出來又刪掉」的那半句話。
         </div>
 
@@ -92,8 +99,8 @@
 
         <!-- 暫時收起夜間／黃昏行動配額後的常駐提示條 -->
         <button type="button" id="pending-quota-banner" class="pending-quota-banner hidden" aria-live="polite">
-          <span class="pending-quota-text" id="pending-quota-text">📌 尚未完成今晚行動：點擊返回選擇</span>
-          <span class="pending-quota-cta">返回選擇 &rsaquo;</span>
+          <span class="pending-quota-text" id="pending-quota-text" data-i18n="home.pendingQuotaBanner">📌 尚未完成今晚行動：點擊返回選擇</span>
+          <span class="pending-quota-cta" data-i18n="home.pendingQuotaCta">返回選擇 ›</span>
         </button>
 
         <!-- =========================================================
@@ -106,21 +113,31 @@
                 <span class="pulse-dot"></span>
                 <span id="init-attempt-badge">CONNECTION ATTEMPT #19</span>
               </div>
-              <h1 class="init-title">凌晨三點的手機</h1>
+              <div id="init-demo-badge" class="init-demo-badge hidden" data-i18n="demo.badge">ITCH.IO DEMO // DAY 1–2 試玩版</div>
+              <h1 class="init-title" data-i18n="init.title">凌晨三點的手機</h1>
               <p class="init-subtitle">03:00 AM — THE OTHER TIMELINE</p>
-              <p class="init-tagline">有些消息，不該被收到。</p>
+              <p class="init-tagline" data-i18n="init.tagline">有些消息，不該被收到。</p>
             </div>
 
             <form id="init-form" class="init-form" novalidate>
+              <div class="form-row" id="init-lang-switcher">
+                <span class="form-label" data-i18n="init.language">語言 / Language</span>
+                <div class="lang-switcher-pills" role="group" aria-label="Language / 語言">
+                  <button type="button" class="lang-pill active" data-lang="zh-TW">繁體中文</button>
+                  <button type="button" class="lang-pill" data-lang="zh-HK">香港粵語</button>
+                  <button type="button" class="lang-pill" data-lang="en">English</button>
+                </div>
+              </div>
+
               <div class="form-row">
-                <label class="form-label" for="input-player-name">姓名</label>
+                <label class="form-label" for="input-player-name" data-i18n="init.name">姓名</label>
                 <input
                   id="input-player-name"
                   name="playerName"
                   type="text"
                   class="form-control"
                   maxlength="12"
-                  placeholder="輸入你的名字（例如：林澄）"
+                  placeholder="輸入你的名字（例如：林澄）" data-i18n-placeholder="init.namePlaceholder"
                   value="林澄"
                   autocomplete="off"
                 />
@@ -128,14 +145,14 @@
 
               <div class="form-grid-2">
                 <div class="form-row">
-                  <label class="form-label" for="input-player-gender">性別</label>
+                  <label class="form-label" for="input-player-gender" data-i18n="init.gender">性別</label>
                   <select id="input-player-gender" name="gender" class="form-control">
                     <option value="male" selected>男性</option>
                   </select>
                 </div>
 
                 <div class="form-row">
-                  <label class="form-label" for="input-player-city">居住城市</label>
+                  <label class="form-label" for="input-player-city" data-i18n="init.city">居住城市</label>
                   <select id="input-player-city" name="city" class="form-control">
                     <option value="香港">香港</option>
                     <option value="台北">台北</option>
@@ -148,7 +165,7 @@
 
               <div class="form-grid-2">
                 <div class="form-row">
-                  <label class="form-label" for="input-player-job">職業</label>
+                  <label class="form-label" for="input-player-job" data-i18n="init.job">職業</label>
                   <select id="input-player-job" name="job" class="form-control">
                     <option value="上班族">上班族</option>
                     <option value="自由設計師">自由設計師</option>
@@ -158,7 +175,7 @@
                 </div>
 
                 <div class="form-row">
-                  <label class="form-label" for="input-player-rel">初始感情狀態</label>
+                  <label class="form-label" for="input-player-rel" data-i18n="init.relationship">初始感情狀態</label>
                   <select id="input-player-rel" name="relationship" class="form-control">
                     <option value="single">單身</option>
                     <option value="ambiguous">曖昧中</option>
@@ -169,7 +186,7 @@
               </div>
 
               <div class="form-row">
-                <label class="form-label" for="input-view-mode">觀察模式</label>
+                <label class="form-label" for="input-view-mode" data-i18n="init.viewMode">觀察模式</label>
                 <select id="input-view-mode" name="viewMode" class="form-control">
                   <option value="cinema">電影模式 ＋ 懸疑保護（推薦）</option>
                   <option value="first_person">第一人稱模式（純主觀視角）</option>
@@ -177,7 +194,7 @@
               </div>
 
               <div id="row-revelation-mode" class="form-row hidden">
-                <label class="form-label" for="input-revelation-mode">二周目裏視角（暴露模式）</label>
+                <label class="form-label" for="input-revelation-mode" data-i18n="init.revelationMode">二周目裏視角（暴露模式）</label>
                 <select id="input-revelation-mode" name="revelationMode" class="form-control">
                   <option value="off">關閉（標準周目對話）</option>
                   <option value="on">開啟（顯示聯絡人打出來又刪掉的 1209 真意）</option>
@@ -193,28 +210,28 @@
                     <line x1="15" y1="15" x2="21" y2="21"></line>
                     <line x1="4" y1="4" x2="9" y2="9"></line>
                   </svg>
-                  <span>隨機生成背景</span>
+                  <span data-i18n="init.randomBg">隨機生成背景</span>
                 </button>
 
                 <button type="submit" id="btn-start-game" class="btn btn-primary">
-                  <span>開始連線</span>
+                  <span data-i18n="init.startBtn">開始連線</span>
                 </button>
 
                 <button type="button" id="btn-continue-save" class="btn btn-secondary hidden">
-                  <span>繼續上次時間線存檔</span>
+                  <span data-i18n="init.continueBtn">繼續上次時間線存檔</span>
                 </button>
 
                 <button type="button" id="btn-init-cloud-save" class="btn btn-ghost">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
                   </svg>
-                  <span>雲端存檔編號同步</span>
+                  <span data-i18n="init.cloudBtn">雲端存檔編號同步</span>
                 </button>
               </div>
             </form>
 
             <p class="init-footnote">
-              建議佩戴耳機於低光環境遊玩。本遊戲不包含低廉突發驚嚇，所有異常皆發生於細節之中。
+              <span data-i18n="init.footnote">建議佩戴耳機於低光環境遊玩。本遊戲不包含低廉突發驚嚇，所有異常皆發生於細節之中。</span>
             </p>
           </div>
         </section>
@@ -255,7 +272,7 @@
               </span>
               <button type="button" id="btn-unlock-phone" class="btn-unlock">
                 <span class="unlock-chevron"></span>
-                <span>點擊解鎖手機</span>
+                <span data-i18n="lock.unlockBtn">點擊解鎖手機</span>
               </button>
               <span class="lock-circle-btn">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
@@ -293,7 +310,7 @@
                 <span class="action-banner-dot"></span>
                 <span id="home-action-label">已完成當前調查</span>
               </div>
-              <button type="button" id="btn-advance-time" class="btn-advance">
+              <button type="button" id="btn-advance-time" class="btn-advance" data-i18n="home.advanceDefault">
                 進入下一時段
               </button>
             </div>
@@ -308,7 +325,7 @@
                   </svg>
                   <span id="badge-messages" class="app-badge hidden">0</span>
                 </span>
-                <span class="app-label">訊息</span>
+                <span class="app-label" data-i18n="apps.messages">訊息</span>
               </button>
 
               <!-- 2. 相簿 -->
@@ -321,7 +338,7 @@
                   </svg>
                   <span id="badge-gallery" class="app-badge hidden">0</span>
                 </span>
-                <span class="app-label">相簿</span>
+                <span class="app-label" data-i18n="apps.gallery">相簿</span>
               </button>
 
               <!-- 3. 動態與新聞 -->
@@ -335,7 +352,7 @@
                   </svg>
                   <span id="badge-feed" class="app-badge hidden">0</span>
                 </span>
-                <span class="app-label">動態與新聞</span>
+                <span class="app-label" data-i18n="apps.feed">動態與新聞</span>
               </button>
 
               <!-- 4. 銀行與日曆 -->
@@ -348,7 +365,7 @@
                   </svg>
                   <span id="badge-finance" class="app-badge hidden">0</span>
                 </span>
-                <span class="app-label">銀行與日曆</span>
+                <span class="app-label" data-i18n="apps.finance">銀行與日曆</span>
               </button>
 
               <!-- 5. 備忘錄 -->
@@ -362,7 +379,7 @@
                   </svg>
                   <span id="badge-notes" class="app-badge hidden">0</span>
                 </span>
-                <span class="app-label">備忘錄</span>
+                <span class="app-label" data-i18n="apps.notes">備忘錄</span>
               </button>
 
               <!-- 6. 隱藏 App：03:00（預設隱藏，Day 4 解鎖且帶有暗紅光暈） -->
@@ -428,17 +445,17 @@
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                     <polyline points="15 18 9 12 15 6"></polyline>
                   </svg>
-                  <span>桌面</span>
+                  <span data-i18n="common.desktop">桌面</span>
                 </button>
-                <h2 class="app-title">訊息</h2>
+                <h2 class="app-title" data-i18n="apps.messages">訊息</h2>
                 <span id="msg-total-unread" class="header-meta"></span>
               </div>
 
               <div class="app-scroll">
-                <div class="list-section-label">置頂異常訊號</div>
+                <div class="list-section-label" data-i18n="msg.pinnedSection">置頂異常訊號</div>
                 <div id="msg-pinned-list" class="contact-list"></div>
 
-                <div class="list-section-label">日常聯絡人</div>
+                <div class="list-section-label" data-i18n="msg.normalSection">日常聯絡人</div>
                 <div id="msg-normal-list" class="contact-list"></div>
               </div>
             </div>
@@ -458,17 +475,17 @@
                     <div id="chat-contact-status" class="chat-contact-status">無號碼・無法封鎖</div>
                   </div>
                 </div>
-                <button type="button" id="btn-chat-profile" class="btn-header-action" aria-label="查看檔案">檔案</button>
+                <button type="button" id="btn-chat-profile" class="btn-header-action" aria-label="查看檔案" data-i18n="msg.profileBtn" data-i18n-aria="msg.profileAria">檔案</button>
               </div>
 
               <!-- 凌晨 03:00 專屬高壓狀態條：今日正式提問 1/1 -->
               <div id="chat-question-bar" class="question-pressure-bar hidden">
                 <div class="qbar-left">
                   <span class="qbar-pulse"></span>
-                  <span class="qbar-label">03:00 異常連線</span>
+                  <span class="qbar-label" data-i18n="msg.qbarLabel">03:00 異常連線</span>
                 </div>
                 <div class="qbar-right">
-                  今日正式提問：<strong id="question-quota-count">1 / 1</strong>
+                  <span data-i18n="msg.qbarQuota">今日正式提問：</span><strong id="question-quota-count">1 / 1</strong>
                 </div>
               </div>
 
@@ -479,7 +496,7 @@
 
               <!-- 對方正在輸入中動態點點 -->
               <div id="chat-typing-indicator" class="typing-indicator hidden" aria-live="polite">
-                <span id="typing-sender-name" class="typing-name">對方正在輸入</span>
+                <span id="typing-sender-name" class="typing-name" data-i18n="msg.typing">對方正在輸入</span>
                 <span class="typing-dots" aria-hidden="true">
                   <i></i><i></i><i></i>
                 </span>
@@ -489,7 +506,7 @@
               <div id="chat-reply-panel" class="chat-reply-panel">
                 <div id="chat-reply-options" class="reply-options"></div>
                 <div class="chat-input-mock">
-                  <span id="chat-input-placeholder" class="chat-input-text">請選擇回覆或提問…</span>
+                  <span id="chat-input-placeholder" class="chat-input-text" data-i18n="msg.inputPlaceholder">請選擇回覆或提問…</span>
                   <span class="chat-send-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
                       <line x1="22" y1="2" x2="11" y2="13"></line>
@@ -510,16 +527,16 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="15 18 9 12 15 6"></polyline>
                 </svg>
-                <span>桌面</span>
+                <span data-i18n="common.desktop">桌面</span>
               </button>
-              <h2 class="app-title">相簿</h2>
+              <h2 class="app-title" data-i18n="apps.gallery">相簿</h2>
               <span id="gallery-count" class="header-meta">0 張</span>
             </div>
 
             <div class="segmented-tabs" role="tablist" aria-label="相簿分類">
-              <button type="button" class="seg-tab active" data-gallery-filter="all" role="tab">全部</button>
-              <button type="button" class="seg-tab" data-gallery-filter="normal" role="tab">日常相簿</button>
-              <button type="button" class="seg-tab" data-gallery-filter="anomaly" role="tab">異常照片</button>
+              <button type="button" class="seg-tab active" data-gallery-filter="all" role="tab" data-i18n="gallery.tabAll">全部</button>
+              <button type="button" class="seg-tab" data-gallery-filter="normal" role="tab" data-i18n="gallery.tabNormal">日常相簿</button>
+              <button type="button" class="seg-tab" data-gallery-filter="anomaly" role="tab" data-i18n="gallery.tabAnomaly">異常照片</button>
             </div>
 
             <div class="app-scroll">
@@ -540,15 +557,15 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="15 18 9 12 15 6"></polyline>
                 </svg>
-                <span>桌面</span>
+                <span data-i18n="common.desktop">桌面</span>
               </button>
-              <h2 class="app-title">動態與新聞</h2>
+              <h2 class="app-title" data-i18n="apps.feed">動態與新聞</h2>
               <span id="feed-city-tag" class="header-meta">香港</span>
             </div>
 
             <div class="segmented-tabs" role="tablist" aria-label="動態與新聞切換">
-              <button type="button" id="feed-tab-social" class="seg-tab active" data-feed-tab="social" role="tab">社群動態</button>
-              <button type="button" id="feed-tab-news" class="seg-tab" data-feed-tab="news" role="tab">城市新聞</button>
+              <button type="button" id="feed-tab-social" class="seg-tab active" data-feed-tab="social" role="tab" data-i18n="feed.tabSocial">社群動態</button>
+              <button type="button" id="feed-tab-news" class="seg-tab" data-feed-tab="news" role="tab" data-i18n="feed.tabNews">城市新聞</button>
             </div>
 
             <div class="app-scroll">
@@ -574,15 +591,15 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="15 18 9 12 15 6"></polyline>
                 </svg>
-                <span>桌面</span>
+                <span data-i18n="common.desktop">桌面</span>
               </button>
-              <h2 class="app-title">銀行與日曆</h2>
+              <h2 class="app-title" data-i18n="apps.finance">銀行與日曆</h2>
               <span id="finance-header-meta" class="header-meta"></span>
             </div>
 
             <div class="segmented-tabs" role="tablist" aria-label="銀行與日曆切換">
-              <button type="button" id="finance-tab-bank" class="seg-tab active" data-finance-tab="bank" role="tab">銀行帳戶</button>
-              <button type="button" id="finance-tab-calendar" class="seg-tab" data-finance-tab="calendar" role="tab">行事曆</button>
+              <button type="button" id="finance-tab-bank" class="seg-tab active" data-finance-tab="bank" role="tab" data-i18n="finance.tabBank">銀行帳戶</button>
+              <button type="button" id="finance-tab-calendar" class="seg-tab" data-finance-tab="calendar" role="tab" data-i18n="finance.tabCalendar">行事曆</button>
             </div>
 
             <div class="app-scroll">
@@ -593,7 +610,7 @@
                     <span class="bank-name">EAST ASIA DIGITAL BANK</span>
                     <span id="bank-currency-badge" class="bank-currency">HKD</span>
                   </div>
-                  <div class="bank-balance-label">可用餘額</div>
+                  <div class="bank-balance-label" data-i18n="finance.balanceLabel">可用餘額</div>
                   <div id="bank-balance" class="bank-balance">HK$ 48,620.00</div>
                   <div class="bank-card-bottom">
                     <span id="bank-holder-name">林澄</span>
@@ -601,7 +618,7 @@
                   </div>
                 </div>
 
-                <div class="list-section-label">近期交易明細</div>
+                <div class="list-section-label" data-i18n="finance.txSection">近期交易明細</div>
                 <div id="bank-transactions" class="tx-list"></div>
               </div>
 
@@ -612,7 +629,7 @@
                   <div id="calendar-grid" class="cal-mini-grid"></div>
                 </div>
 
-                <div class="list-section-label">日程與提醒</div>
+                <div class="list-section-label" data-i18n="finance.eventsSection">日程與提醒</div>
                 <div id="calendar-events" class="cal-event-list"></div>
               </div>
             </div>
@@ -627,40 +644,40 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="15 18 9 12 15 6"></polyline>
                 </svg>
-                <span>桌面</span>
+                <span data-i18n="common.desktop">桌面</span>
               </button>
-              <h2 class="app-title">備忘錄</h2>
+              <h2 class="app-title" data-i18n="apps.notes">備忘錄</h2>
               <span id="notes-clue-count" class="header-meta">0 條線索</span>
             </div>
 
             <div class="segmented-tabs tabs-3" role="tablist" aria-label="備忘錄分類">
-              <button type="button" id="notes-tab-predictions" class="seg-tab active" data-notes-tab="predictions" role="tab">預言驗證</button>
-              <button type="button" id="notes-tab-timelines" class="seg-tab" data-notes-tab="timelines" role="tab">時間線</button>
-              <button type="button" id="notes-tab-profiles" class="seg-tab" data-notes-tab="profiles" role="tab">人物檔案</button>
+              <button type="button" id="notes-tab-predictions" class="seg-tab active" data-notes-tab="predictions" role="tab" data-i18n="notes.tabPredictions">預言驗證</button>
+              <button type="button" id="notes-tab-timelines" class="seg-tab" data-notes-tab="timelines" role="tab" data-i18n="notes.tabTimelines">時間線</button>
+              <button type="button" id="notes-tab-profiles" class="seg-tab" data-notes-tab="profiles" role="tab" data-i18n="notes.tabProfiles">人物檔案</button>
             </div>
 
             <div class="app-scroll">
               <!-- 分頁 1：預言驗證 -->
               <div id="panel-notes-predictions" class="tab-panel active">
-                <div class="list-section-label">03:00 預言查核紀錄</div>
+                <div class="list-section-label" data-i18n="notes.predSection">03:00 預言查核紀錄</div>
                 <div id="notes-predictions-list" class="notes-card-list"></div>
 
-                <div class="list-section-label">已收集真相碎片</div>
+                <div class="list-section-label" data-i18n="notes.cluesSection">已收集真相碎片</div>
                 <div id="notes-clues-list" class="notes-card-list"></div>
 
-                <div class="list-section-label">加密檔案（密碼保險庫）</div>
+                <div class="list-section-label" data-i18n="notes.lockedSection">加密檔案（密碼保險庫）</div>
                 <div id="notes-locked-list" class="notes-card-list"></div>
               </div>
 
               <!-- 分頁 2：時間線分歧 -->
               <div id="panel-notes-timelines" class="tab-panel">
-                <div class="list-section-label">時間線分歧軌跡（T0 / T1 / T2 / TX）</div>
+                <div class="list-section-label" data-i18n="notes.tlSection">時間線分歧軌跡（T0 / T1 / T2 / TX）</div>
                 <div id="notes-timelines-list" class="timeline-track"></div>
               </div>
 
               <!-- 分頁 3：人物檔案 -->
               <div id="panel-notes-profiles" class="tab-panel">
-                <div class="list-section-label">已掌握人物情報</div>
+                <div class="list-section-label" data-i18n="notes.profilesSection">已掌握人物情報</div>
                 <div id="notes-profiles-list" class="profile-card-list"></div>
               </div>
             </div>
@@ -675,7 +692,7 @@
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
                   <polyline points="15 18 9 12 15 6"></polyline>
                 </svg>
-                <span>返回</span>
+                <span data-i18n="common.back">返回</span>
               </button>
               <h2 class="app-title terminal-title">03:00 // TERMINAL</h2>
               <span id="term-node" class="header-meta terminal-node">SYNC: TX</span>
@@ -710,7 +727,7 @@
               <!-- 異常截獲音檔：倒帶／調速解碼互動 -->
               <div id="term-audio-card" class="term-audio-card">
                 <div class="term-wave-head">
-                  <span>異常截獲音檔：REC_1209_CORRUPT.WAV</span>
+                  <span data-i18n="terminal.audioTitle">異常截獲音檔：REC_1209_CORRUPT.WAV</span>
                   <span id="term-audio-badge" class="term-audio-badge">CORRUPTED</span>
                 </div>
                 <canvas id="term-audio-canvas" width="320" height="62"></canvas>
@@ -723,11 +740,11 @@
                 </div>
                 <input type="range" id="term-audio-slider" class="term-audio-slider" min="-1.5" max="1.5" step="0.05" value="1.0" aria-label="錄音播放速度與倒帶方向" />
                 <div class="term-audio-scale" aria-hidden="true">
-                  <span>-1.5x 倒播</span>
+                  <span data-i18n="terminal.revLabel">-1.5x 倒播</span>
                   <span>0x</span>
-                  <span>+1.5x 順播</span>
+                  <span data-i18n="terminal.fwdLabel">+1.5x 順播</span>
                 </div>
-                <p id="term-audio-hint" class="term-audio-hint">拖動調速與倒帶滑桿以校正失真頻段</p>
+                <p id="term-audio-hint" class="term-audio-hint" data-i18n="terminal.audioHint">拖動調速與倒帶滑桿以校正失真頻段</p>
                 <div id="term-audio-transcript" class="term-audio-transcript hidden" aria-live="polite"></div>
               </div>
 
@@ -744,8 +761,8 @@
               <div id="term-code-gate" class="term-code-gate hidden">
                 <div class="term-section-head">TEMPORAL GATE // 跨時間線校驗門</div>
                 <div class="term-code-row">
-                  <input id="input-term-code" type="text" class="term-code-input" maxlength="16" placeholder="輸入驗證碼 / 碎片代碼…" autocomplete="off" />
-                  <button type="button" id="btn-submit-term-code" class="btn-term-submit">執行</button>
+                  <input id="input-term-code" type="text" class="term-code-input" maxlength="16" placeholder="輸入驗證碼 / 碎片代碼…" data-i18n-placeholder="terminal.codePlaceholder" autocomplete="off" />
+                  <button type="button" id="btn-submit-term-code" class="btn-term-submit" data-i18n="terminal.codeSubmit">執行</button>
                 </div>
                 <div id="term-code-feedback" class="term-code-feedback" aria-live="polite"></div>
               </div>
@@ -789,19 +806,19 @@
 
               <div class="dossier-stats-grid">
                 <div class="dossier-stat">
-                  <span class="dossier-stat-label">最終時間線</span>
+                  <span class="dossier-stat-label" data-i18n="ending.statTimeline">最終時間線</span>
                   <strong id="dossier-stat-timeline">T0</strong>
                 </div>
                 <div class="dossier-stat">
-                  <span class="dossier-stat-label">現實穩定度</span>
+                  <span class="dossier-stat-label" data-i18n="ending.statStability">現實穩定度</span>
                   <strong id="dossier-stat-stability">100%</strong>
                 </div>
                 <div class="dossier-stat">
-                  <span class="dossier-stat-label">異常入侵度</span>
+                  <span class="dossier-stat-label" data-i18n="ending.statAnomaly">異常入侵度</span>
                   <strong id="dossier-stat-anomaly">0%</strong>
                 </div>
                 <div class="dossier-stat">
-                  <span class="dossier-stat-label">結局收錄</span>
+                  <span class="dossier-stat-label" data-i18n="ending.statCollection">結局收錄</span>
                   <strong id="dossier-stat-collection">1 / 14</strong>
                 </div>
               </div>
@@ -819,22 +836,22 @@
               <div id="ending-observer-card" class="ending-observer-card hidden" role="note" aria-label="無名觀察者短評">
                 <div class="ending-observer-head">
                   <span class="ending-observer-dot"></span>
-                  <span>無名觀察者・殘留短評</span>
+                  <span data-i18n="ending.observerTitle">無名觀察者・殘留短評</span>
                 </div>
                 <p id="ending-observer-text" class="ending-observer-text"></p>
               </div>
               <button type="button" id="btn-toggle-ending-report" class="btn btn-ghost btn-full">
-                展開【時間線解密報告】（含本局真相）
+                <span data-i18n="ending.toggleReport">展開【時間線解密報告】（含本局真相）</span>
               </button>
               <div id="ending-report" class="ending-report hidden"></div>
             </div>
 
             <div class="ending-actions">
               <button type="button" id="btn-ending-open-archive" class="btn btn-secondary btn-full">
-                檢視 1209 跨周目檔案庫
+                <span data-i18n="ending.openArchive">檢視 1209 跨周目檔案庫</span>
               </button>
               <button type="button" id="btn-next-loop" class="btn btn-primary btn-full">
-                開啟下一次輪迴
+                <span data-i18n="ending.nextLoop">開啟下一次輪迴</span>
               </button>
             </div>
           </div>
@@ -848,7 +865,7 @@
                   <div id="lightbox-meta" class="lightbox-meta">拍攝日期：2029-10-21 03:00</div>
                 </div>
                 <div class="lightbox-header-btns">
-                  <button type="button" id="btn-photo-exif" class="btn-exif-toggle" aria-expanded="false" aria-controls="lightbox-exif-panel">ⓘ 檔案詳情</button>
+                  <button type="button" id="btn-photo-exif" class="btn-exif-toggle" aria-expanded="false" aria-controls="lightbox-exif-panel" data-i18n="lightbox.exifBtn">ⓘ 檔案詳情</button>
                   <button type="button" id="btn-close-lightbox" class="btn-close-icon" aria-label="關閉預覽">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -887,10 +904,10 @@
                   <div id="lightbox-exif-panel" class="lightbox-exif-panel hidden" aria-live="polite"></div>
                   <p id="lightbox-caption" class="lightbox-caption"></p>
                   <div class="lightbox-actions">
-                    <button type="button" id="btn-forward-photo" class="btn btn-secondary">
+                    <button type="button" id="btn-forward-photo" class="btn btn-secondary" data-i18n="lightbox.forwardBtn">
                       轉傳給聯絡人核對
                     </button>
-                    <button type="button" id="btn-inspect-photo" class="btn btn-danger-outline">
+                    <button type="button" id="btn-inspect-photo" class="btn btn-danger-outline" data-i18n="lightbox.inspectBtn">
                       放大檢視異常細節
                     </button>
                   </div>
@@ -914,8 +931,8 @@
               <span class="typewriter-cursor" aria-hidden="true"></span>
             </div>
             <div class="cinema-footer">
-              <button type="button" id="btn-cinema-next" class="btn-cinema-next">
-                繼續 &rsaquo;
+              <button type="button" id="btn-cinema-next" class="btn-cinema-next" data-i18n="cinema.nextBtn">
+                繼續 ›
               </button>
             </div>
           </div>
@@ -947,11 +964,11 @@
                   <line x1="6" y1="6" x2="18" y2="18"></line>
                 </svg>
               </span>
-              <span class="call-btn-text">掛斷</span>
+              <span class="call-btn-text" data-i18n="call.decline">掛斷</span>
             </button>
             <button type="button" id="btn-call-accept" class="call-circle-btn call-btn-accept" aria-label="接聽">
               <span class="call-btn-icon">☎</span>
-              <span class="call-btn-text">接聽</span>
+              <span class="call-btn-text" data-i18n="call.accept">接聽</span>
             </button>
           </div>
 
@@ -959,7 +976,7 @@
             <div class="call-wave-indicator">
               <span></span><span></span><span></span><span></span><span></span>
             </div>
-            <div class="call-active-hint">訊號加密中・無法手動中斷</div>
+            <div class="call-active-hint" data-i18n="call.activeHint">訊號加密中・無法手動中斷</div>
           </div>
         </div>
 
@@ -971,7 +988,7 @@
             <div class="archive-modal-header">
               <div>
                 <div class="archive-kicker">ARCHIVE // 1209</div>
-                <h3 class="archive-title">1209 檔案庫與聯絡人圖鑑</h3>
+                <h3 class="archive-title" data-i18n="archive.title">1209 檔案庫與聯絡人圖鑑</h3>
               </div>
               <button type="button" id="btn-close-archive" class="btn-close-icon" aria-label="關閉檔案庫">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -981,20 +998,20 @@
               </button>
             </div>
             <div class="segmented-tabs archive-tabs" role="tablist" aria-label="檔案庫與時間軸分歧圖切換">
-              <button type="button" id="archive-tab-codex" class="seg-tab active" data-archive-tab="codex" role="tab">1209 檔案庫與圖鑑</button>
-              <button type="button" id="archive-tab-flowchart" class="seg-tab" data-archive-tab="flowchart" role="tab">時間軸分歧圖</button>
+              <button type="button" id="archive-tab-codex" class="seg-tab active" data-archive-tab="codex" role="tab" data-i18n="archive.tabCodex">1209 檔案庫與圖鑑</button>
+              <button type="button" id="archive-tab-flowchart" class="seg-tab" data-archive-tab="flowchart" role="tab" data-i18n="archive.tabFlowchart">時間軸分歧圖</button>
             </div>
             <div class="archive-stats-bar">
               <div class="archive-stat-pill">
-                <span class="archive-stat-label">已解鎖結局</span>
+                <span class="archive-stat-label" data-i18n="archive.statEndings">已解鎖結局</span>
                 <strong id="archive-endings-progress">0 / 14</strong>
               </div>
               <div class="archive-stat-pill">
-                <span class="archive-stat-label">1209 核心拼圖</span>
+                <span class="archive-stat-label" data-i18n="archive.statShards">1209 核心拼圖</span>
                 <strong id="archive-fragments-progress">0 / 3</strong>
               </div>
               <div class="archive-stat-pill">
-                <span class="archive-stat-label">跨周目輪迴</span>
+                <span class="archive-stat-label" data-i18n="archive.statAttempts">跨周目輪迴</span>
                 <strong id="archive-attempt-count">#1</strong>
               </div>
             </div>
@@ -1010,7 +1027,7 @@
             <div class="archive-modal-header">
               <div>
                 <div class="archive-kicker">CLOUD SYNC // 03:00</div>
-                <h3 class="archive-title">雲端存檔管理</h3>
+                <h3 class="archive-title" data-i18n="cloud.title">雲端存檔管理</h3>
               </div>
               <button type="button" id="btn-close-cloud-save" class="btn-close-icon" aria-label="關閉雲端存檔管理">
                 <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1021,37 +1038,37 @@
             </div>
             <div class="cloud-modal-body">
               <div class="cloud-section">
-                <div class="cloud-section-label">我的雲端存檔編號</div>
+                <div class="cloud-section-label" data-i18n="cloud.myCode">我的雲端存檔編號</div>
                 <div class="cloud-code-row">
-                  <code id="cloud-save-code-display" class="cloud-code-value">尚未建立</code>
-                  <button type="button" id="btn-copy-cloud-code" class="cloud-copy-btn" disabled>一鍵複製</button>
+                  <code id="cloud-save-code-display" class="cloud-code-value" data-i18n="cloud.notCreated">尚未建立</code>
+                  <button type="button" id="btn-copy-cloud-code" class="cloud-copy-btn" disabled data-i18n="cloud.copyBtn">一鍵複製</button>
                 </div>
-                <div id="cloud-last-synced" class="cloud-sync-meta">尚未同步至雲端</div>
+                <div id="cloud-last-synced" class="cloud-sync-meta" data-i18n="cloud.notSynced">尚未同步至雲端</div>
                 <div class="cloud-btn-row">
-                  <button type="button" id="btn-cloud-upload" class="btn btn-primary cloud-action-btn">☁️ 上傳／更新雲端存檔</button>
-                  <button type="button" id="btn-cloud-new-code" class="btn btn-ghost cloud-action-btn-sm">產生新編號</button>
+                  <button type="button" id="btn-cloud-upload" class="btn btn-primary cloud-action-btn" data-i18n="cloud.uploadBtn">☁️ 上傳／更新雲端存檔</button>
+                  <button type="button" id="btn-cloud-new-code" class="btn btn-ghost cloud-action-btn-sm" data-i18n="cloud.newCodeBtn">產生新編號</button>
                 </div>
               </div>
 
               <div class="cloud-section">
-                <label class="cloud-section-label" for="input-cloud-code">輸入存檔編號同步進度</label>
-                <input type="text" id="input-cloud-code" class="cloud-code-input" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="輸入編號，例如 0300-K7M9P2" />
-                <button type="button" id="btn-cloud-download" class="btn btn-secondary cloud-action-btn">📥 讀取雲端進度</button>
+                <label class="cloud-section-label" for="input-cloud-code" data-i18n="cloud.inputLabel">輸入存檔編號同步進度</label>
+                <input type="text" id="input-cloud-code" class="cloud-code-input" maxlength="16" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="輸入編號，例如 0300-K7M9P2" data-i18n-placeholder="cloud.inputPlaceholder" />
+                <button type="button" id="btn-cloud-download" class="btn btn-secondary cloud-action-btn" data-i18n="cloud.downloadBtn">📥 讀取雲端進度</button>
                 <div id="cloud-save-status" class="cloud-save-status hidden" aria-live="polite"></div>
               </div>
 
               <details class="cloud-advanced-backup">
-                <summary>進階備用：本機 JSON 檔案匯出／匯入</summary>
+                <summary data-i18n="cloud.advancedSummary">進階備用：本機 JSON 檔案匯出／匯入</summary>
                 <div class="cloud-advanced-body">
-                  <button type="button" id="btn-export-save" class="btn btn-ghost cloud-action-btn">匯出本機 JSON 存檔</button>
-                  <button type="button" id="btn-import-save" class="btn btn-ghost cloud-action-btn">匯入本機 JSON 存檔</button>
+                  <button type="button" id="btn-export-save" class="btn btn-ghost cloud-action-btn" data-i18n="cloud.exportBtn">匯出本機 JSON 存檔</button>
+                  <button type="button" id="btn-import-save" class="btn btn-ghost cloud-action-btn" data-i18n="cloud.importBtn">匯入本機 JSON 存檔</button>
                   <input type="file" id="input-import-save" accept=".json,application/json,text/plain" class="hidden" />
                 </div>
               </details>
 
               <div class="cloud-switch-wrap">
-                <button type="button" id="btn-cloud-switch-player" class="btn cloud-switch-player-btn">🔄 切換玩家／開全新紀錄（不刪除雲端）</button>
-                <p class="cloud-security-tip">請妥善保管你的存檔編號，切勿公開分享。</p>
+                <button type="button" id="btn-cloud-switch-player" class="btn cloud-switch-player-btn" data-i18n="cloud.switchPlayerBtn">🔄 切換玩家／開全新紀錄（不刪除雲端）</button>
+                <p class="cloud-security-tip" data-i18n="cloud.securityTip">請妥善保管你的存檔編號，切勿公開分享。</p>
               </div>
             </div>
           </div>
@@ -1072,7 +1089,7 @@
                 <path d="M8 11V7a4 4 0 0 1 8 0v4"></path>
               </svg>
             </div>
-            <h3 id="passcode-title" class="passcode-title">輸入密碼</h3>
+            <h3 id="passcode-title" class="passcode-title" data-i18n="passcode.title">輸入密碼</h3>
             <p id="passcode-hint" class="passcode-hint"></p>
             <div id="passcode-dots" class="passcode-dots" aria-label="已輸入位數">
               <span class="passcode-dot"></span>
@@ -1091,7 +1108,7 @@
               <button type="button" class="passcode-key" data-pass-key="7">7</button>
               <button type="button" class="passcode-key" data-pass-key="8">8</button>
               <button type="button" class="passcode-key" data-pass-key="9">9</button>
-              <button type="button" class="passcode-key passcode-key-action" data-pass-key="cancel">取消</button>
+              <button type="button" class="passcode-key passcode-key-action" data-pass-key="cancel" data-i18n="common.cancel">取消</button>
               <button type="button" class="passcode-key" data-pass-key="0">0</button>
               <button type="button" class="passcode-key passcode-key-action" data-pass-key="back" aria-label="退格">⌫</button>
             </div>
@@ -1100,9 +1117,31 @@
 
         <div id="sys-modal-overlay" class="sys-modal-overlay hidden" role="alertdialog" aria-modal="true" aria-labelledby="sys-modal-title">
           <div id="sys-modal-card" class="sys-modal-card">
-            <h3 id="sys-modal-title" class="sys-modal-title">系統提示</h3>
+            <h3 id="sys-modal-title" class="sys-modal-title" data-i18n="modal.defaultTitle">系統提示</h3>
             <p id="sys-modal-body" class="sys-modal-body"></p>
             <div id="sys-modal-actions" class="sys-modal-actions"></div>
+          </div>
+        </div>
+
+        <!-- itch.io 試玩版結束推廣畫面（僅在 DEMO_MODE = true 時於 Day 2 凌晨懸念處觸發） -->
+        <div id="demo-end-overlay" class="demo-end-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="demo-end-title">
+          <div class="demo-end-scroll">
+            <div class="demo-end-card">
+              <div class="demo-end-kicker"><span class="pulse-dot"></span><span data-i18n="demo.kicker">SIGNAL CUT // END OF DEMO</span></div>
+              <div class="demo-end-clock">03:00</div>
+              <h2 id="demo-end-title" class="demo-end-title" data-i18n="demo.title">試玩版至此中斷</h2>
+              <p id="demo-end-hook" class="demo-end-hook" data-i18n="demo.hook">明天凌晨三點，門外響起的敲門聲究竟是誰？</p>
+              <ul class="demo-feature-list">
+                <li data-i18n="demo.feat1">完整 7 日心理懸疑時間軸 × 8 套隨機主線事件鏈</li>
+                <li data-i18n="demo.feat2">5＋1 位神秘聯絡人深度偽裝對決 × 14 個多分支結局</li>
+                <li data-i18n="demo.feat3">相片熱點搜證、加密檔案鎖、03:00 倒帶音檔與多周目真相</li>
+              </ul>
+              <div class="demo-end-actions">
+                <button type="button" id="btn-demo-wishlist" class="btn btn-primary btn-full" data-i18n="demo.ctaFull">前往 itch.io 關注完整版</button>
+                <button type="button" id="btn-demo-replay" class="btn btn-secondary btn-full" data-i18n="demo.ctaReplay">重玩試玩版（探索不同預言與主線）</button>
+                <button type="button" id="btn-demo-return" class="btn btn-ghost btn-full" data-i18n="demo.ctaInspect">返回手機暫時翻看紀錄</button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1116,10 +1155,10 @@
                 <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path>
               </svg>
             </div>
-            <p class="intro-wake-title">建議佩戴耳機、調暗燈光</p>
-            <p class="intro-wake-sub">本體驗包含低頻環境聲與細節異常，無突發驚嚇</p>
+            <p class="intro-wake-title" data-i18n="intro.title">建議佩戴耳機、調暗燈光</p>
+            <p class="intro-wake-sub" data-i18n="intro.sub">本體驗包含低頻環境聲與細節異常，無突發驚嚇</p>
             <div class="intro-wake-bar"><span id="intro-wake-progress" class="intro-wake-progress"></span></div>
-            <button type="button" id="btn-intro-enter" class="intro-wake-btn">輕觸螢幕開啟連線</button>
+            <button type="button" id="btn-intro-enter" class="intro-wake-btn" data-i18n="intro.enterBtn">輕觸螢幕開啟連線</button>
           </div>
         </div>
 
@@ -1137,7 +1176,7 @@
         <circle cx="12" cy="12" r="3"></circle>
         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
       </svg>
-      <span>03:00 設定</span>
+      <span data-i18n="console.drawerLabel">03:00 設定</span>
       <span class="drawer-caret" aria-hidden="true">▾</span>
     </button>
     <div id="sys-drawer-backdrop" class="sys-drawer-backdrop hidden" aria-hidden="true"></div>
@@ -1172,12 +1211,30 @@
           <span class="console-btn-label" id="label-audio-state">音效：開</span>
         </button>
 
-        <button type="button" id="btn-toggle-view-mode" class="console-btn" title="切換觀察模式">
+        <button type="button" id="btn-toggle-view-mode" class="console-btn" title="切換觀察模式" data-i18n-title="console.viewModeTitle">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
             <circle cx="12" cy="12" r="3"></circle>
           </svg>
           <span class="console-btn-label" id="label-view-mode">電影模式</span>
+        </button>
+
+        <button type="button" id="btn-toggle-display-mode" class="console-btn" title="切換介面顯示模式（沉浸體感 / 透明數值）" data-i18n-title="console.displayModeTitle" aria-pressed="true">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3a9 9 0 1 0 9 9"></path>
+            <path d="M12 7v5l3 2"></path>
+            <circle cx="19" cy="5" r="2"></circle>
+          </svg>
+          <span class="console-btn-label" id="label-display-mode">介面：沉浸模式</span>
+        </button>
+
+        <button type="button" id="btn-toggle-language" class="console-btn" title="切換語言 / Language" data-i18n-title="console.languageTitle">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+          </svg>
+          <span class="console-btn-label" id="label-language">語言：繁體中文</span>
         </button>
 
         <button type="button" id="btn-toggle-revelation" class="console-btn hidden" title="切換二周目裏視角（暴露模式）" aria-pressed="false">
@@ -1202,14 +1259,14 @@
             <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
           </svg>
-          <span class="console-btn-label">1209 檔案庫</span>
+          <span class="console-btn-label" data-i18n="console.archive">1209 檔案庫</span>
         </button>
 
         <button type="button" id="btn-open-cloud-save" class="console-btn" title="雲端存檔編號同步與本機備份">
           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path>
           </svg>
-          <span class="console-btn-label">雲端存檔</span>
+          <span class="console-btn-label" data-i18n="console.cloudSave">雲端存檔</span>
         </button>
 
         <button type="button" id="btn-restart-loop" class="console-btn console-btn-danger" title="重啟輪迴（保留跨周目次數）">
@@ -1217,7 +1274,7 @@
             <polyline points="1 4 1 10 7 10"></polyline>
             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
           </svg>
-          <span class="console-btn-label">重啟輪迴</span>
+          <span class="console-btn-label" data-i18n="console.restart">重啟輪迴</span>
         </button>
 
         <a href="../../" id="btn-console-hub" class="console-btn console-btn-hub" title="返回遊戲大廳">
@@ -1225,7 +1282,7 @@
             <polyline points="15 18 9 12 15 6"></polyline>
             <path d="M9 12h11"></path>
           </svg>
-          <span class="console-btn-label">返回大廳</span>
+          <span class="console-btn-label" data-i18n="common.backToHub">返回大廳</span>
         </a>
       </div>
 

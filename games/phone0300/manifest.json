@@ -1,0 +1,26 @@
+{
+  "name": "凌晨三點的手機 — 03:00 AM",
+  "short_name": "03:00 AM",
+  "description": "寫實手機介面多周目心理懸疑解謎遊戲。每晚凌晨三點，未知聯絡人傳來關於七天後的訊息。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#030305",
+  "theme_color": "#030305",
+  "lang": "zh-Hant",
+  "icons": [
+    {
+      "src": "icon-0300.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "images/sleeping_photo.jpg",
+      "sizes": "1120x1500",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

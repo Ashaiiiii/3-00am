@@ -4560,7 +4560,8 @@ body.incoming-call-active .sys-drawer-toggle,
 body.archive-modal-active .sys-drawer-toggle,
 body.cloud-modal-active .sys-drawer-toggle,
 body.lightbox-active .sys-drawer-toggle,
-body.passcode-modal-active .sys-drawer-toggle {
+body.passcode-modal-active .sys-drawer-toggle,
+body.demo-modal-active .sys-drawer-toggle {
   opacity: 0;
   pointer-events: none;
 }
@@ -5795,7 +5796,8 @@ body.tier-pollution::after {
   body.archive-modal-active .hub-back-btn,
   body.cloud-modal-active .hub-back-btn,
   body.lightbox-active .hub-back-btn,
-  body.passcode-modal-active .hub-back-btn {
+  body.passcode-modal-active .hub-back-btn,
+  body.demo-modal-active .hub-back-btn {
     opacity: 0;
     pointer-events: none;
   }
@@ -6690,6 +6692,185 @@ body.tier-pollution::after {
   background: linear-gradient(180deg, rgba(22, 24, 32, 0.88), rgba(14, 15, 21, 0.94));
   border-color: rgba(255, 255, 255, 0.08);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* ==========================================================================
+   Phase 3 商業級升級：多語系切換器、試玩版徽章與 itch.io 試玩結束推廣頁
+   ========================================================================== */
+.init-demo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8px auto 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  font-weight: 700;
+  color: #fda4af;
+  background: rgba(159, 18, 57, 0.24);
+  border: 1px solid rgba(244, 63, 94, 0.42);
+}
+
+.lang-switcher-pills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.lang-pill {
+  min-height: 36px;
+  padding: 6px 6px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(14, 16, 24, 0.78);
+  color: rgba(226, 232, 240, 0.78);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lang-pill:hover {
+  border-color: rgba(255, 255, 255, 0.28);
+  color: #f8fafc;
+}
+
+.lang-pill.active {
+  color: #fff1f2;
+  background: linear-gradient(135deg, rgba(159, 18, 57, 0.46), rgba(30, 18, 28, 0.92));
+  border-color: rgba(251, 113, 133, 0.56);
+  box-shadow: 0 0 12px rgba(225, 29, 72, 0.2);
+}
+
+.lang-pill:active {
+  transform: scale(0.97);
+}
+
+.demo-end-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 94;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(159, 18, 57, 0.28), transparent 56%),
+    rgba(4, 4, 8, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  display: flex;
+  flex-direction: column;
+}
+
+.demo-end-scroll {
+  height: 100%;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+  padding: 36px 18px 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.demo-end-card {
+  width: 100%;
+  max-width: 360px;
+  padding: 26px 20px 22px;
+  border-radius: 22px;
+  border: 1px solid rgba(251, 113, 133, 0.32);
+  background: linear-gradient(180deg, rgba(20, 14, 20, 0.94), rgba(8, 9, 14, 0.98));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  text-align: center;
+}
+
+.demo-end-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(159, 18, 57, 0.22);
+  border: 1px solid rgba(244, 63, 94, 0.36);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #fda4af;
+}
+
+.demo-end-clock {
+  margin: 18px 0 8px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 54px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: #f8fafc;
+  text-shadow: 0 0 24px rgba(225, 29, 72, 0.55);
+}
+
+.demo-end-title {
+  margin: 0 0 10px;
+  font-size: 21px;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: 0.03em;
+}
+
+.demo-end-hook {
+  margin: 0 0 18px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #cbd5e1;
+}
+
+.demo-feature-list {
+  list-style: none;
+  margin: 0 0 20px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demo-feature-list li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #e2e8f0;
+}
+
+.demo-feature-list li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 7px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fb7185;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.7);
+}
+
+.demo-end-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* 確保多語系長文字在控制台按鈕內優雅顯示 */
+.side-console .console-btn-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 

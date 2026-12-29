@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="03:00 AM">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="46%" r="58%">
+      <stop offset="0%" stop-color="#19080e" />
+      <stop offset="55%" stop-color="#07070c" />
+      <stop offset="100%" stop-color="#030305" />
+    </radialGradient>
+    <radialGradient id="ringGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="76%" stop-color="#9f1239" stop-opacity="0" />
+      <stop offset="94%" stop-color="#e11d48" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#9f1239" stop-opacity="0" />
+    </radialGradient>
+    <pattern id="scanlines" width="4" height="6" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="#ffffff" fill-opacity="0.035" />
+    </pattern>
+    <filter id="softRed" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="7" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="108" fill="url(#bgGlow)" />
+  <rect width="512" height="512" rx="108" fill="url(#scanlines)" />
+
+  <circle cx="256" cy="256" r="196" fill="url(#ringGlow)" />
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#9f1239" stroke-width="5" stroke-opacity="0.72" />
+  <circle cx="256" cy="256" r="160" fill="none" stroke="#f43f5e" stroke-width="1.2" stroke-opacity="0.28" stroke-dasharray="6 10" />
+
+  <circle cx="256" cy="144" r="9" fill="#fb7185" filter="url(#softRed)" />
+
+  <text
+    x="256"
+    y="286"
+    text-anchor="middle"
+    fill="#f8fafc"
+    font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    font-size="112"
+    font-weight="700"
+    letter-spacing="4"
+    filter="url(#softRed)"
+  >03:00</text>
+
+  <text
+    x="256"
+    y="344"
+    text-anchor="middle"
+    fill="#fb7185"
+    fill-opacity="0.82"
+    font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace"
+    font-size="22"
+    font-weight="600"
+    letter-spacing="7"
+  >THE OTHER TIMELINE</text>
+</svg>
