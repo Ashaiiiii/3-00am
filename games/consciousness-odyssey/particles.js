@@ -121,6 +121,7 @@ export class ParticleField {
     this.height = 0;
     this.dpr = 1;
     this.time = 0;
+    this.initialized = false;
     this.currentGlow = [...WEATHER_PRESETS.stardust.glow];
     this.reducedMotion =
       typeof window !== "undefined" &&
@@ -133,10 +134,22 @@ export class ParticleField {
     };
   }
 
+  setReducedMotion(flag) {
+    this.reducedMotion = Boolean(flag);
+    if (!this.initialized || !this.ctx) return;
+    if (this.reducedMotion) {
+      this.stop();
+      if (this.width > 0 && this.height > 0) this._renderFrame();
+    } else if (typeof document === "undefined" || !document.hidden) {
+      this.start();
+    }
+  }
+
   init() {
     if (!this.canvas || !this.ctx) return;
     this.resize();
     this._seedParticles();
+    this.initialized = true;
     window.addEventListener("resize", this._onResize, { passive: true });
     document.addEventListener("visibilitychange", this._onVis);
     if (this.reducedMotion) this._renderFrame();

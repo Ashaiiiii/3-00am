@@ -1,30 +1,123 @@
 /* ==========================================================================
-   《意識之途：無盡命運》 — 暗黑奇幻低頻擬音 Web Audio 合成引擎 (v20261229e)
-   設計原則：
-     - 徹底廢除高頻電子嗶嗶聲與方波提示音
-     - 以低頻、柔和、有材質感的羊皮紙摩擦、古木輕叩、幽霧氣流、大提琴低鳴、心跳與暗銅鐘為核心
-     - 內建動態壓縮防爆音總線與一鍵靜音持久化
+   《意識之途：無盡命運》 — 商業級暗黑音檔支援與低頻擬音引擎 (v20261229f)
+   架構：
+     - 雙軌背景音樂匯流排（bgmMistGain / bgmTensionGain → bgmBusGain → masterGain）
+     - 獨立音效匯流排（sfxBusGain → masterGain → DynamicsCompressor → destination）
+     - 自動支援 assets/audio/manifest.json（可選 .mp3 / .ogg 實錄音檔）
+     - 未放入任何外部音檔時，零報錯靜默降級回內建 Web Audio 暗黑擬音與雙軌氛圍床
+     - 嚴守零方波、低頻柔和材質感與一鍵靜音持久化
    ========================================================================== */
 
-import { GAME_ID } from "./data-meta.js?v=20261229e";
+import { GAME_ID } from "./data-meta.js?v=20261229f";
 
 const LS_MUTE_KEY = `${GAME_ID}_audioMuted`;
+const LS_BGM_VOL_KEY = `${GAME_ID}_bgmVolume`;
+const LS_SFX_VOL_KEY = `${GAME_ID}_sfxVolume`;
+const AUDIO_MANIFEST_URL = "./assets/audio/manifest.json?v=20261229f";
+const DEFAULT_BGM_VOL = 0.45;
+const DEFAULT_SFX_VOL = 0.78;
+const MASTER_LEVEL = 0.85;
+
+export const AUDIO_SLOTS = [
+  "bgm_mist",
+  "bgm_tension",
+  "sfx_hover",
+  "sfx_card_flip",
+  "sfx_entity",
+  "sfx_burn",
+  "sfx_heartbeat",
+  "sfx_bell_end"
+];
+
+function clampVol(val, fallback = 0.5) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(0, Math.min(1, n));
+}
+
+function readStoredNumber(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null || raw === "") return fallback;
+    return clampVol(raw, fallback);
+  } catch (_) {
+    return fallback;
+  }
+}
 
 class FantasyAudioEngine {
   constructor() {
     this.ctx = null;
     this.master = null;
+    this.bgmBusGain = null;
+    this.sfxBusGain = null;
+    this.bgmMistGain = null;
+    this.bgmTensionGain = null;
+    this.bgmMood = "mist";
+    this.bgmStarted = false;
+    this.bgmSources = { mist: null, tension: null };
+    this.bgmFileActive = { mist: false, tension: false };
     this.noiseBuffer = null;
+    this.buffers = {};
+    this.slotStatus = Object.fromEntries(AUDIO_SLOTS.map((s) => [s, "synth"]));
+    this.assetsInitStarted = false;
     this.lastHoverAt = 0;
     this.lastHeartbeatAt = 0;
     this.muted = false;
+    this.bgmVolume = readStoredNumber(LS_BGM_VOL_KEY, DEFAULT_BGM_VOL);
+    this.sfxVolume = readStoredNumber(LS_SFX_VOL_KEY, DEFAULT_SFX_VOL);
     try {
       this.muted = localStorage.getItem(LS_MUTE_KEY) === "1";
     } catch (_) {}
+
+    this._bindVisibility();
+  }
+
+  _bindVisibility() {
+    if (typeof document === "undefined" || typeof document.addEventListener !== "function") return;
+    document.addEventListener("visibilitychange", () => {
+      if (!this.ctx || !this.master) return;
+      const target = document.hidden ? 0.0001 : (this.muted ? 0.0001 : MASTER_LEVEL);
+      try {
+        if (typeof this.master.gain.setTargetAtTime === "function") {
+          this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.12);
+        } else {
+          this.master.gain.value = target;
+        }
+      } catch (_) {}
+    });
   }
 
   isMuted() {
     return this.muted;
+  }
+
+  getBgmVolume() {
+    return this.bgmVolume;
+  }
+
+  getSfxVolume() {
+    return this.sfxVolume;
+  }
+
+  getBgmMood() {
+    return this.bgmMood;
+  }
+
+  getAudioAssetStatus() {
+    return { ...this.slotStatus };
+  }
+
+  _rampParam(param, target, timeConst = 0.08) {
+    if (!param || !this.ctx) return;
+    try {
+      const now = this.ctx.currentTime;
+      if (typeof param.setTargetAtTime === "function") {
+        param.setTargetAtTime(target, now, timeConst);
+      } else {
+        param.value = target;
+      }
+    } catch (_) {}
   }
 
   setMuted(flag) {
@@ -33,9 +126,11 @@ class FantasyAudioEngine {
       localStorage.setItem(LS_MUTE_KEY, this.muted ? "1" : "0");
     } catch (_) {}
     if (this.master && this.ctx) {
-      try {
-        this.master.gain.setTargetAtTime(this.muted ? 0.0001 : 0.82, this.ctx.currentTime, 0.04);
-      } catch (_) {}
+      this._rampParam(this.master.gain, this.muted ? 0.0001 : MASTER_LEVEL, 0.04);
+      if (!this.muted && this.bgmVolume > 0) {
+        this._ensureBgmRunning(this.ctx);
+        this._applyBgmCrossfade(this.bgmMood);
+      }
     }
     return this.muted;
   }
@@ -44,11 +139,64 @@ class FantasyAudioEngine {
     return this.setMuted(!this.muted);
   }
 
+  setBgmVolume(vol) {
+    this.bgmVolume = clampVol(vol, DEFAULT_BGM_VOL);
+    try {
+      localStorage.setItem(LS_BGM_VOL_KEY, String(this.bgmVolume));
+    } catch (_) {}
+    if (this.bgmBusGain && this.ctx) {
+      this._rampParam(this.bgmBusGain.gain, Math.max(0.0001, this.bgmVolume), 0.06);
+      if (this.bgmVolume > 0 && !this.muted) {
+        this._ensureBgmRunning(this.ctx);
+        this._applyBgmCrossfade(this.bgmMood);
+      }
+    }
+    return this.bgmVolume;
+  }
+
+  setSfxVolume(vol) {
+    this.sfxVolume = clampVol(vol, DEFAULT_SFX_VOL);
+    try {
+      localStorage.setItem(LS_SFX_VOL_KEY, String(this.sfxVolume));
+    } catch (_) {}
+    if (this.sfxBusGain && this.ctx) {
+      this._rampParam(this.sfxBusGain.gain, Math.max(0.0001, this.sfxVolume), 0.05);
+    }
+    return this.sfxVolume;
+  }
+
+  setBgmMood(mood = "mist") {
+    const safeMood = mood === "tension" || mood === "silent" ? mood : "mist";
+    this.bgmMood = safeMood;
+    if (this.ctx && this.bgmMistGain && this.bgmTensionGain) {
+      if (!this.muted && this.bgmVolume > 0 && safeMood !== "silent") {
+        this._ensureBgmRunning(this.ctx);
+      }
+      this._applyBgmCrossfade(safeMood);
+    }
+    return this.bgmMood;
+  }
+
+  _applyBgmCrossfade(mood = this.bgmMood) {
+    if (!this.ctx || !this.bgmMistGain || !this.bgmTensionGain) return;
+    const targetMist = mood === "mist" ? 1.0 : 0.0001;
+    const targetTension = mood === "tension" ? 1.0 : 0.0001;
+    const now = this.ctx.currentTime;
+    try {
+      if (typeof this.bgmMistGain.gain.cancelScheduledValues === "function") {
+        this.bgmMistGain.gain.cancelScheduledValues(now);
+        this.bgmTensionGain.gain.cancelScheduledValues(now);
+      }
+      this._rampParam(this.bgmMistGain.gain, targetMist, 0.45);
+      this._rampParam(this.bgmTensionGain.gain, targetTension, 0.45);
+    } catch (_) {}
+  }
+
   unlock() {
     if (this.muted) return null;
     try {
       if (!this.ctx) {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const AudioCtx = (typeof window !== "undefined") && (window.AudioContext || window.webkitAudioContext);
         if (!AudioCtx) return null;
         this.ctx = new AudioCtx();
         const comp = this.ctx.createDynamicsCompressor();
@@ -57,14 +205,43 @@ class FantasyAudioEngine {
         comp.ratio.value = 4;
         comp.attack.value = 0.015;
         comp.release.value = 0.18;
+
         const master = this.ctx.createGain();
-        master.gain.value = 0.82;
+        master.gain.value = this.muted ? 0.0001 : MASTER_LEVEL;
+
+        const bgmBus = this.ctx.createGain();
+        bgmBus.gain.value = Math.max(0.0001, this.bgmVolume);
+        const bgmMist = this.ctx.createGain();
+        bgmMist.gain.value = this.bgmMood === "mist" ? 1.0 : 0.0001;
+        const bgmTension = this.ctx.createGain();
+        bgmTension.gain.value = this.bgmMood === "tension" ? 1.0 : 0.0001;
+
+        const sfxBus = this.ctx.createGain();
+        sfxBus.gain.value = Math.max(0.0001, this.sfxVolume);
+
+        bgmMist.connect(bgmBus);
+        bgmTension.connect(bgmBus);
+        bgmBus.connect(master);
+        sfxBus.connect(master);
         master.connect(comp);
         comp.connect(this.ctx.destination);
+
         this.master = master;
+        this.bgmBusGain = bgmBus;
+        this.bgmMistGain = bgmMist;
+        this.bgmTensionGain = bgmTension;
+        this.sfxBusGain = sfxBus;
       }
-      if (this.ctx.state === "suspended") {
+      if (this.ctx.state === "suspended" && typeof this.ctx.resume === "function") {
         this.ctx.resume().catch(() => {});
+      }
+      if (!this.assetsInitStarted) {
+        this.assetsInitStarted = true;
+        this.loadExternalAudio().catch(() => {});
+      }
+      if (this.bgmVolume > 0 && this.bgmMood !== "silent") {
+        this._ensureBgmRunning(this.ctx);
+        this._applyBgmCrossfade(this.bgmMood);
       }
       return this.ctx;
     } catch (_) {
@@ -73,7 +250,253 @@ class FantasyAudioEngine {
   }
 
   _dest(ctx) {
-    return this.master || ctx.destination;
+    return this.sfxBusGain || this.master || ctx.destination;
+  }
+
+  _sfxDest(ctx) {
+    return this.sfxBusGain || this.master || ctx.destination;
+  }
+
+  _stopTrackSource(trackKey) {
+    const rec = this.bgmSources[trackKey];
+    if (!rec) return;
+    if (Array.isArray(rec.nodes)) {
+      rec.nodes.forEach((n) => {
+        try {
+          if (typeof n.stop === "function") n.stop();
+        } catch (_) {}
+        try {
+          if (typeof n.disconnect === "function") n.disconnect();
+        } catch (_) {}
+      });
+    }
+    this.bgmSources[trackKey] = null;
+  }
+
+  _startBgmFileTrack(ctx, trackKey, buffer) {
+    const dest = trackKey === "tension" ? this.bgmTensionGain : this.bgmMistGain;
+    if (!dest || !buffer) return;
+    this._stopTrackSource(trackKey);
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      src.loop = true;
+      const g = ctx.createGain();
+      g.gain.value = 0.72;
+      src.connect(g);
+      g.connect(dest);
+      src.start();
+      this.bgmSources[trackKey] = { nodes: [src, g], isFile: true };
+      this.bgmFileActive[trackKey] = true;
+    } catch (_) {}
+  }
+
+  _startBgmSynthTrack(ctx, trackKey) {
+    const dest = trackKey === "tension" ? this.bgmTensionGain : this.bgmMistGain;
+    if (!dest) return;
+    this._stopTrackSource(trackKey);
+    const nodes = [];
+    try {
+      const subGain = ctx.createGain();
+      subGain.gain.value = trackKey === "tension" ? 0.14 : 0.13;
+      subGain.connect(dest);
+      nodes.push(subGain);
+
+      if (trackKey === "mist") {
+        // 幽暗迷霧氛圍床：D2 低頻正弦 + A2 低通三角波 + 緩慢呼吸 LFO + 極輕低風噪聲（全低於 240Hz）
+        const osc1 = ctx.createOscillator();
+        osc1.type = "sine";
+        osc1.frequency.value = 73.42;
+        const g1 = ctx.createGain();
+        g1.gain.value = 0.24;
+        osc1.connect(g1);
+        g1.connect(subGain);
+        osc1.start();
+
+        const osc2 = ctx.createOscillator();
+        osc2.type = "triangle";
+        osc2.frequency.value = 110.0;
+        const lp2 = ctx.createBiquadFilter();
+        lp2.type = "lowpass";
+        lp2.frequency.value = 210;
+        const g2 = ctx.createGain();
+        g2.gain.value = 0.11;
+        osc2.connect(lp2);
+        lp2.connect(g2);
+        g2.connect(subGain);
+        osc2.start();
+
+        const lfo = ctx.createOscillator();
+        lfo.type = "sine";
+        lfo.frequency.value = 0.11;
+        const lfoGain = ctx.createGain();
+        lfoGain.gain.value = 0.055;
+        lfo.connect(lfoGain);
+        lfoGain.connect(g1.gain);
+        lfo.start();
+
+        const wind = ctx.createBufferSource();
+        wind.buffer = this._getNoiseBuffer(ctx);
+        wind.loop = true;
+        const windLp = ctx.createBiquadFilter();
+        windLp.type = "lowpass";
+        windLp.frequency.value = 190;
+        const windG = ctx.createGain();
+        windG.gain.value = 0.018 * 8;
+        wind.connect(windLp);
+        windLp.connect(windG);
+        windG.connect(subGain);
+        wind.start();
+
+        nodes.push(osc1, g1, osc2, lp2, g2, lfo, lfoGain, wind, windLp, windG);
+      } else {
+        // 低沉緊繃暗黑弦樂與緩慢壓迫脈衝（全低於 200Hz）
+        const osc1 = ctx.createOscillator();
+        osc1.type = "sine";
+        osc1.frequency.value = 65.41;
+        const g1 = ctx.createGain();
+        g1.gain.value = 0.28;
+        osc1.connect(g1);
+        g1.connect(subGain);
+        osc1.start();
+
+        const osc2 = ctx.createOscillator();
+        osc2.type = "triangle";
+        osc2.frequency.value = 69.3;
+        const lp2 = ctx.createBiquadFilter();
+        lp2.type = "lowpass";
+        lp2.frequency.value = 165;
+        const g2 = ctx.createGain();
+        g2.gain.value = 0.1;
+        osc2.connect(lp2);
+        lp2.connect(g2);
+        g2.connect(subGain);
+        osc2.start();
+
+        const osc3 = ctx.createOscillator();
+        osc3.type = "sawtooth";
+        osc3.frequency.value = 98.0;
+        const lp3 = ctx.createBiquadFilter();
+        lp3.type = "lowpass";
+        lp3.frequency.value = 185;
+        const g3 = ctx.createGain();
+        g3.gain.value = 0.095;
+        osc3.connect(lp3);
+        lp3.connect(g3);
+        g3.connect(subGain);
+        osc3.start();
+
+        const pulseLfo = ctx.createOscillator();
+        pulseLfo.type = "sine";
+        pulseLfo.frequency.value = 0.62;
+        const pulseGain = ctx.createGain();
+        pulseGain.gain.value = 0.075;
+        pulseLfo.connect(pulseGain);
+        pulseGain.connect(g1.gain);
+        pulseLfo.start();
+
+        nodes.push(osc1, g1, osc2, lp2, g2, osc3, lp3, g3, pulseLfo, pulseGain);
+      }
+
+      this.bgmSources[trackKey] = { nodes, isFile: false };
+      this.bgmFileActive[trackKey] = false;
+    } catch (_) {}
+  }
+
+  _ensureBgmRunning(ctx) {
+    if (!ctx || !this.bgmMistGain || !this.bgmTensionGain) return;
+    if (this.bgmStarted) return;
+    this.bgmStarted = true;
+    ["mist", "tension"].forEach((key) => {
+      const slot = key === "tension" ? "bgm_tension" : "bgm_mist";
+      if (this.buffers[slot]) {
+        this._startBgmFileTrack(ctx, key, this.buffers[slot]);
+      } else {
+        this._startBgmSynthTrack(ctx, key);
+      }
+    });
+  }
+
+  async loadExternalAudio(manifestUrl = AUDIO_MANIFEST_URL) {
+    if (typeof fetch !== "function") return this.getAudioAssetStatus();
+    let manifest = null;
+    try {
+      const res = await fetch(manifestUrl);
+      if (res && res.ok) {
+        manifest = await res.json();
+      }
+    } catch (_) {
+      return this.getAudioAssetStatus();
+    }
+    if (!manifest || typeof manifest !== "object") {
+      return this.getAudioAssetStatus();
+    }
+
+    const basePath = String(manifest.basePath || "./assets/audio/").replace(/\/?$/, "/");
+    const autoProbe = Boolean(manifest.autoProbe);
+    const slotsCfg = manifest.slots && typeof manifest.slots === "object" ? manifest.slots : {};
+
+    await Promise.all(
+      AUDIO_SLOTS.map(async (slot) => {
+        const entry = slotsCfg[slot];
+        let candidates = [];
+        if (Array.isArray(entry)) {
+          candidates = entry.map((f) => String(f || "").trim()).filter(Boolean).map((f) => (f.includes("/") ? f : `${basePath}${f}`));
+        } else if (typeof entry === "string" && entry.trim()) {
+          const clean = entry.trim();
+          candidates = [clean.includes("/") ? clean : `${basePath}${clean}`];
+        } else if (autoProbe) {
+          candidates = [`${basePath}${slot}.mp3`, `${basePath}${slot}.ogg`];
+        } else {
+          this.slotStatus[slot] = "synth";
+          return;
+        }
+
+        for (const url of candidates) {
+          try {
+            const resp = await fetch(url);
+            if (!resp || !resp.ok) continue;
+            if (!this.ctx || typeof this.ctx.decodeAudioData !== "function") continue;
+            const buf = await resp.arrayBuffer();
+            const decoded = await this.ctx.decodeAudioData(buf);
+            if (decoded) {
+              this.buffers[slot] = decoded;
+              this.slotStatus[slot] = "file";
+              if (slot === "bgm_mist" && this.bgmStarted && !this.bgmFileActive.mist) {
+                this._startBgmFileTrack(this.ctx, "mist", decoded);
+              } else if (slot === "bgm_tension" && this.bgmStarted && !this.bgmFileActive.tension) {
+                this._startBgmFileTrack(this.ctx, "tension", decoded);
+              }
+              return;
+            }
+          } catch (_) {
+            // 靜默降級至下一候選或合成音
+          }
+        }
+        this.slotStatus[slot] = "synth";
+      })
+    );
+    return this.getAudioAssetStatus();
+  }
+
+  _playBufferSfx(slot, gainScale = 1.0, playbackRate = 1.0) {
+    const buf = this.buffers[slot];
+    if (!buf || !this.ctx || this.muted || this.sfxVolume <= 0) return false;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      if (src.playbackRate) {
+        src.playbackRate.value = playbackRate;
+      }
+      const g = this.ctx.createGain();
+      g.gain.value = Math.max(0.0001, gainScale);
+      src.connect(g);
+      g.connect(this._sfxDest(this.ctx));
+      src.start();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   _getNoiseBuffer(ctx) {
@@ -130,7 +553,7 @@ class FantasyAudioEngine {
 
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this._dest(ctx));
+    gain.connect(this._sfxDest(ctx));
     src.start(now, offset, duration + 0.03);
     src.stop(now + duration + 0.04);
   }
@@ -161,7 +584,7 @@ class FantasyAudioEngine {
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this._dest(ctx));
+    gain.connect(this._sfxDest(ctx));
     osc.start(now);
     osc.stop(now + duration + 0.04);
   }
@@ -189,7 +612,6 @@ class FantasyAudioEngine {
       [3.0, 0.25, 0.52],
       [3.96, 0.16, 0.38]
     ];
-    // 木槌擊鐘悶響
     this._woodKnock(ctx, startOffset, peak * 1.1, 96);
     partials.forEach(([ratio, amp, decay]) => {
       const f = Math.min(480, baseFreq * ratio);
@@ -207,7 +629,7 @@ class FantasyAudioEngine {
       gain.gain.exponentialRampToValueAtTime(0.0001, now + duration * decay);
       osc.connect(filter);
       filter.connect(gain);
-      gain.connect(this._dest(ctx));
+      gain.connect(this._sfxDest(ctx));
       osc.start(now);
       osc.stop(now + duration * decay + 0.05);
     });
@@ -220,14 +642,15 @@ class FantasyAudioEngine {
     });
   }
 
-  // 選項懸停／切換：極輕羊皮紙摩擦沙沙聲（>= 75ms 節流）
+  // 選項懸停／切換：優先外部 sfx_hover，否則羊皮紙摩擦沙沙聲（>= 75ms 節流）
   playHover() {
-    if (this.muted) return;
-    const nowMs = performance.now();
+    if (this.muted || this.sfxVolume <= 0) return;
+    const nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     if (nowMs - this.lastHoverAt < 75) return;
     this.lastHoverAt = nowMs;
     const ctx = this.unlock();
     if (!ctx) return;
+    if (this._playBufferSfx("sfx_hover", 0.55)) return;
     this._filteredNoise(ctx, {
       duration: 0.048,
       filterType: "bandpass",
@@ -239,10 +662,11 @@ class FantasyAudioEngine {
     });
   }
 
-  // 確認抉擇：厚實古木枱輕拍悶響 + 短促紙張翻動
+  // 確認抉擇：優先外部 sfx_card_flip，否則厚實古木枱輕拍悶響 + 短促紙張翻動
   playChoice() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
+    if (this._playBufferSfx("sfx_card_flip", 0.85, 0.96)) return;
     this._woodKnock(ctx, 0, 0.115, 118);
     this._filteredNoise(ctx, {
       startOffset: 0.015,
@@ -259,7 +683,7 @@ class FantasyAudioEngine {
   // 嵌套子分支展開：羊皮紙展開 + 低沉木拍
   playBranch() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._woodKnock(ctx, 0, 0.085, 92);
     this._filteredNoise(ctx, {
       startOffset: 0.02,
@@ -273,10 +697,11 @@ class FantasyAudioEngine {
     });
   }
 
-  // 翻牌：橡木輕叩 + 雙段紙牌滑動聲
+  // 翻牌：優先外部 sfx_card_flip，否則橡木輕叩 + 雙段紙牌滑動聲
   playCardFlip() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
+    if (this._playBufferSfx("sfx_card_flip", 0.9, 1.03)) return;
     this._woodKnock(ctx, 0, 0.09, 108);
     this._filteredNoise(ctx, {
       startOffset: 0.01,
@@ -303,7 +728,7 @@ class FantasyAudioEngine {
   // 惡魔／深淵事件：低沉大提琴不協和音 + 暗火低風
   playDemon() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._filteredNoise(ctx, {
       duration: 0.72,
       filterType: "lowpass",
@@ -319,7 +744,7 @@ class FantasyAudioEngine {
   // 永生／史詩覺醒：溫暖深沉大提琴五度長音 + 低沉暗銅餘韻
   playImmortal() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._celloChord(ctx, [110.0, 164.81, 220.0], 0, 1.85, 0.042, 340);
     this._bronzeBell(ctx, 110.0, 0.08, 2.2, 0.048);
   }
@@ -327,7 +752,7 @@ class FantasyAudioEngine {
   // 稱號解鎖：克制沉穩的古銅單鐘與暖低弦
   playTitleUnlock() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._bronzeBell(ctx, 146.83, 0, 1.45, 0.046);
     this._celloChord(ctx, [146.83, 220.0], 0.06, 0.9, 0.028, 320);
   }
@@ -335,20 +760,21 @@ class FantasyAudioEngine {
   // 前世宿命收錄：深沉共鳴鐘音 + 低弦鋪底
   playDestinyUnlock() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._bronzeBell(ctx, 130.81, 0, 1.8, 0.056);
     this._celloChord(ctx, [130.81, 196.0], 0.08, 1.4, 0.034, 300);
   }
 
-  // 遠處低沉心跳（>= 1200ms 節流）
+  // 遠處低沉心跳：優先外部 sfx_heartbeat（>= 1200ms 節流）
   playHeartbeat(intensity = 1) {
-    if (this.muted) return;
-    const nowMs = performance.now();
+    if (this.muted || this.sfxVolume <= 0) return;
+    const nowMs = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
     if (nowMs - this.lastHeartbeatAt < 1200) return;
     this.lastHeartbeatAt = nowMs;
     const ctx = this.unlock();
     if (!ctx) return;
     const scale = Math.min(1.45, 0.85 + Number(intensity || 1) * 0.2);
+    if (this._playBufferSfx("sfx_heartbeat", Math.min(1.1, 0.72 * scale))) return;
     this._tone(ctx, 62, 0, 0.2, "sine", 0.095 * scale, 30, 110, 0.022);
     this._tone(ctx, 54, 0.22, 0.24, "sine", 0.072 * scale, 28, 105, 0.024);
   }
@@ -357,10 +783,11 @@ class FantasyAudioEngine {
     this.playHeartbeat(1.2);
   }
 
-  // 結局／死亡落幕：深沉悠長的古老暗銅鐘
+  // 結局／死亡落幕：優先外部 sfx_bell_end，否則深沉悠長的古老暗銅鐘
   playDeath() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
+    if (this._playBufferSfx("sfx_bell_end", 0.95)) return;
     this._bronzeBell(ctx, 82.41, 0, 2.55, 0.082);
     this._celloChord(ctx, [55.0, 82.41], 0.12, 1.9, 0.034, 190);
   }
@@ -368,7 +795,7 @@ class FantasyAudioEngine {
   // 行進腳步聲：低沉泥石悶步 + 輕碎礫磨擦
   playFootsteps() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     [0.06, 0.5, 0.96].forEach((off, idx) => {
       this._tone(ctx, idx % 2 === 0 ? 74 : 68, off, 0.15, "sine", 0.075, 32, 140, 0.016);
       this._filteredNoise(ctx, {
@@ -384,10 +811,11 @@ class FantasyAudioEngine {
     });
   }
 
-  // 人物／異象登場：廢除提示音，改為極短幽霧氣流呼嘯 + 低頻大提琴共鳴
+  // 人物／異象登場：優先外部 sfx_entity，否則極短幽霧氣流呼嘯 + 低頻大提琴共鳴
   playEntityAppear(aura = "silver") {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
+    if (this._playBufferSfx("sfx_entity", 0.8)) return;
     this._filteredNoise(ctx, {
       duration: 0.48,
       filterType: "lowpass",
@@ -409,7 +837,7 @@ class FantasyAudioEngine {
   // 底牌逆轉：厚重暗銅與大提琴推弦（零電子高音）
   playTrumpCard(type = "crown") {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     if (type === "blade") {
       this._filteredNoise(ctx, { duration: 0.24, filterType: "bandpass", freqStart: 780, freqEnd: 340, q: 2.2, attack: 0.02, peak: 0.048 });
       this._bronzeBell(ctx, 130.81, 0.04, 1.15, 0.055);
@@ -425,7 +853,7 @@ class FantasyAudioEngine {
   // 偷窺底牌：輕微屏息氣流 + 極低微弱琉璃共鳴
   playFatePeek() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._filteredNoise(ctx, {
       duration: 0.28,
       filterType: "bandpass",
@@ -445,7 +873,7 @@ class FantasyAudioEngine {
   // 命運揭曉：低頻大提琴／沉木共鳴（<= 450Hz）
   playFateReveal(tier = "mid") {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     if (tier === "great") {
       this._celloChord(ctx, [130.81, 196.0], 0, 1.05, 0.04, 380);
       this._bronzeBell(ctx, 130.81, 0.05, 1.4, 0.042);
@@ -461,7 +889,7 @@ class FantasyAudioEngine {
   // 半路突襲警戒：急促低沉重鼓與心跳 + 暗影破空風聲（無刺耳警報方波）
   playAmbushAlert() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._filteredNoise(ctx, {
       duration: 0.34,
       filterType: "lowpass",
@@ -477,11 +905,11 @@ class FantasyAudioEngine {
     this._celloChord(ctx, [61.74, 92.5], 0.04, 0.72, 0.044, 240);
   }
 
-  // 逆命燃燒・焚牌改命：羊皮紙撕裂 + 暗火悶燃低噪 + 低頻大提琴共鳴（零高頻電子音）
+  // 逆命燃燒・焚牌改命：優先外部 sfx_burn，否則羊皮紙撕裂 + 暗火悶燃低噪 + 低頻大提琴共鳴
   playFateBurn() {
     const ctx = this.unlock();
-    if (!ctx) return;
-    // 撕裂羊皮紙質感
+    if (!ctx || this.sfxVolume <= 0) return;
+    if (this._playBufferSfx("sfx_burn", 0.92)) return;
     this._filteredNoise(ctx, {
       startOffset: 0,
       duration: 0.18,
@@ -492,7 +920,6 @@ class FantasyAudioEngine {
       attack: 0.008,
       peak: 0.068
     });
-    // 火焰瞬間吞沒與餘燼爆裂低鳴
     this._filteredNoise(ctx, {
       startOffset: 0.09,
       duration: 0.62,
@@ -510,7 +937,7 @@ class FantasyAudioEngine {
   // 逆命燃燒・窺視天機：屏息氣流 + 低溫柔和五度弦音
   playFateInsight() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._filteredNoise(ctx, {
       duration: 0.36,
       filterType: "bandpass",
@@ -527,7 +954,7 @@ class FantasyAudioEngine {
   // 命運遺物觸發：溫潤低頻共鳴 + 極輕羊皮紙氣流聲
   playRelicPulse(tone = "astral") {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     const baseFreq = tone === "danger" || tone === "crimson" ? 82.41 : 130.81;
     this._tone(ctx, baseFreq, 0, 0.42, "sine", 0.036, null, 280, 0.04);
     this._filteredNoise(ctx, {
@@ -544,7 +971,7 @@ class FantasyAudioEngine {
   // 隱藏遺物共鳴覺醒：儀式感低頻大提琴和弦 + 柔悶暗銅鐘
   playSynergyAwaken(tone = "gold") {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     const isCrimson = tone === "crimson" || tone === "danger";
     const chord = isCrimson ? [73.42, 110.0, 146.83] : [98.0, 146.83, 196.0];
     this._celloChord(ctx, chord, 0, 1.55, 0.038, 310);
@@ -554,7 +981,7 @@ class FantasyAudioEngine {
   // 輪迴真相碎片收錄：幽深大提琴五度長弓 + 遠方暗銅單響 + 輕微羊皮紙低風
   playTruthFragment() {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     this._filteredNoise(ctx, {
       duration: 0.75,
       filterType: "bandpass",
@@ -571,9 +998,8 @@ class FantasyAudioEngine {
   // 終極隱藏真結局（E21 焚毀織機 / E22 執掌星軌）：史詩低頻暗黑擬音
   playTrueEnding(variant = "burn_loom") {
     const ctx = this.unlock();
-    if (!ctx) return;
+    if (!ctx || this.sfxVolume <= 0) return;
     if (variant === "claim_loom") {
-      // 執掌星軌：莊嚴低頻星際共鳴 + 王座雙響暗銅鐘
       this._filteredNoise(ctx, {
         duration: 1.05,
         filterType: "lowpass",
@@ -587,7 +1013,6 @@ class FantasyAudioEngine {
       this._bronzeBell(ctx, 98.0, 0.05, 2.8, 0.064);
       this._bronzeBell(ctx, 146.83, 0.72, 2.6, 0.048);
     } else {
-      // 焚毀織機：暗火裂帛低噪 + 破籠解放低弦 + 深沉餘燼鐘鳴
       this._filteredNoise(ctx, {
         startOffset: 0,
         duration: 0.28,
@@ -615,3 +1040,4 @@ class FantasyAudioEngine {
 }
 
 export const audio = new FantasyAudioEngine();
+export { FantasyAudioEngine };

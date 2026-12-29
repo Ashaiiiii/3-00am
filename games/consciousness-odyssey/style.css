@@ -1729,7 +1729,7 @@ body.is-tutorial-open {
   justify-content: center;
   padding: max(16px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom));
   background-color: #080814;
-  background-image: url("./images/scenes/misty_star_crossroads.webp?v=20261229e");
+  background-image: url("./images/scenes/misty_star_crossroads.webp?v=20261229f");
   background-size: cover;
   background-position: center center;
   background-repeat: no-repeat;
@@ -4784,5 +4784,484 @@ body[data-true-ending="claim_loom"] .ending-card {
     margin-left: 4px;
     font-size: 9.5px;
     padding: 1px 6px;
+  }
+}
+
+/* ==========================================================================
+   Phase 4 (v20261229f)：實體卡牌物理滑動、畫面張力演出、獨立音量與減少動態效果
+   ========================================================================== */
+
+.pov-play-view,
+.pov-bottom-dock {
+  overflow-x: clip;
+}
+
+.event-card {
+  position: relative;
+}
+
+.event-card.is-swipeable {
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.event-card.is-dragging {
+  animation: none;
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
+  will-change: transform;
+  transform: translate3d(var(--swipe-x, 0px), var(--swipe-y, 0px), 0) rotate(var(--swipe-rot, 0deg));
+  transition: none;
+  z-index: 12;
+}
+
+.event-card.is-dragging[data-swipe-side="left"] {
+  border-color: rgba(103, 232, 249, 0.58);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62), 0 0 28px rgba(56, 189, 248, 0.24);
+}
+
+.event-card.is-dragging[data-swipe-side="right"] {
+  border-color: rgba(251, 113, 133, 0.58);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.62), 0 0 28px rgba(244, 63, 94, 0.24);
+}
+
+.event-card.is-spring-back {
+  animation: none;
+  transform: translate3d(0, 0, 0) rotate(0deg);
+  transition:
+    transform 0.38s cubic-bezier(0.22, 1.42, 0.36, 1),
+    border-color 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.event-card.is-swipe-commit-left {
+  animation: none;
+  pointer-events: none;
+  transform: perspective(900px) translate3d(-125%, 24px, 0) rotate(-18deg) rotateY(-22deg);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.22s ease;
+}
+
+.event-card.is-swipe-commit-right {
+  animation: none;
+  pointer-events: none;
+  transform: perspective(900px) translate3d(125%, 24px, 0) rotate(18deg) rotateY(22deg);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.32, 0, 0.67, 0), opacity 0.22s ease;
+}
+
+/* 拖曳方向浮水印標籤 */
+.card-swipe-stamp {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  max-width: calc(100% - 20px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(8, 10, 22, 0.94);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56);
+  opacity: var(--swipe-stamp-opacity, 0);
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  white-space: nowrap;
+  overflow: hidden;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.card-swipe-stamp.is-left {
+  border-color: rgba(103, 232, 249, 0.64);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56), 0 0 18px rgba(56, 189, 248, 0.22);
+}
+
+.card-swipe-stamp.is-right {
+  border-color: rgba(251, 113, 133, 0.64);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.56), 0 0 18px rgba(244, 63, 94, 0.22);
+}
+
+.card-swipe-dir {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: #fde68a;
+  flex-shrink: 0;
+}
+
+.card-swipe-stamp.is-left .card-swipe-dir { color: #7dd3fc; }
+.card-swipe-stamp.is-right .card-swipe-dir { color: #fda4af; }
+
+.card-swipe-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f8fafc;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: min(56vw, 320px);
+}
+
+.card-swipe-ready {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(226, 232, 240, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.card-swipe-stamp.is-commit-ready .card-swipe-ready {
+  opacity: 1;
+  background: rgba(212, 175, 55, 0.26);
+  border-color: rgba(250, 204, 21, 0.72);
+  color: #fef08a;
+}
+
+.card-swipe-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: rgba(212, 185, 130, 0.72);
+  margin: -2px 0 -4px;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* 選項卡片流光、按壓微縮與滑動高亮（不破壞無劇透統一配色） */
+.choice-btn {
+  overflow: hidden;
+}
+
+.choice-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 22%, rgba(254, 240, 138, 0.08) 48%, transparent 74%);
+  transform: translateX(-120%);
+  pointer-events: none;
+  transition: transform 0.48s var(--ease-out);
+}
+
+.choice-btn:hover:not(:disabled)::after,
+.choice-btn:focus-visible:not(:disabled)::after {
+  transform: translateX(120%);
+}
+
+.choice-btn:active:not(:disabled) {
+  transform: scale(0.975);
+}
+
+.choice-btn.is-swipe-target {
+  border-color: rgba(243, 214, 148, 0.78);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52), 0 0 18px rgba(212, 185, 130, 0.24);
+  transform: translateY(-2px);
+}
+
+.choice-btn.is-swipe-dim {
+  opacity: 0.48;
+  transition: opacity 0.16s ease;
+}
+
+.choice-btn.is-choice-committing {
+  animation: choiceCommitPulse 0.14s var(--ease-out) forwards;
+  border-color: rgba(250, 204, 21, 0.86);
+  box-shadow: 0 0 24px rgba(212, 175, 55, 0.34);
+}
+
+@keyframes choiceCommitPulse {
+  0% { transform: perspective(700px) scale(1) rotateX(0deg); }
+  55% { transform: perspective(700px) scale(0.965) rotateX(6deg); }
+  100% { transform: perspective(700px) scale(0.98) rotateX(0deg); }
+}
+
+/* 滑動時背景氛圍光影偏移 */
+.swipe-mood-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: var(--swipe-mood-alpha, 0);
+  transition: opacity 0.18s ease;
+}
+
+.swipe-mood-vignette[data-mood="astral"] {
+  background: radial-gradient(circle at 18% 54%, rgba(56, 189, 248, 0.36) 0%, rgba(14, 116, 144, 0.14) 38%, transparent 72%);
+}
+
+.swipe-mood-vignette[data-mood="crimson"] {
+  background: radial-gradient(circle at 82% 54%, rgba(244, 63, 94, 0.36) 0%, rgba(159, 18, 57, 0.14) 38%, transparent 72%);
+}
+
+/* 重擊／反噬克制暗角閃爍與鏡頭微震 */
+.impact-flash-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 215;
+  pointer-events: none;
+  opacity: 0;
+}
+
+.impact-flash-overlay.is-heavy-hit {
+  background: radial-gradient(circle at 50% 50%, transparent 40%, rgba(190, 18, 60, 0.42) 100%);
+  animation: impactFlashAnim 0.38s ease-out forwards;
+}
+
+.impact-flash-overlay.is-danger-pulse {
+  background: radial-gradient(circle at 50% 50%, transparent 36%, rgba(127, 29, 29, 0.38) 76%, rgba(88, 28, 135, 0.32) 100%);
+  animation: impactFlashAnim 0.42s ease-out forwards;
+}
+
+@keyframes impactFlashAnim {
+  0% { opacity: 0; }
+  22% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+body.is-impact-shake .main-stage {
+  animation: restrainedImpactShake 0.3s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes restrainedImpactShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-4px, 1px, 0); }
+  45% { transform: translate3d(4px, -1px, 0); }
+  70% { transform: translate3d(-2px, 1px, 0); }
+  88% { transform: translate3d(2px, 0, 0); }
+}
+
+/* 逆命燃燒：灰燼與火焰碎裂粒子 */
+.fate-burn-embers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fate-burn-embers span {
+  position: absolute;
+  bottom: 18%;
+  width: 6px;
+  height: 10px;
+  border-radius: 50% 10% 50% 50%;
+  background: radial-gradient(circle at 40% 40%, #fef08a 0%, #fb923c 55%, rgba(124, 45, 18, 0.4) 100%);
+  box-shadow: 0 0 12px rgba(251, 146, 60, 0.72);
+  opacity: 0;
+  animation: burnEmberRise 0.68s ease-out forwards;
+}
+
+.fate-burn-embers span:nth-child(1) { left: 16%; animation-delay: 0.02s; --ember-dx: -36px; --ember-dy: -210px; }
+.fate-burn-embers span:nth-child(2) { left: 26%; animation-delay: 0.08s; --ember-dx: 24px; --ember-dy: -250px; width: 4px; height: 7px; }
+.fate-burn-embers span:nth-child(3) { left: 34%; animation-delay: 0.04s; --ember-dx: -18px; --ember-dy: -290px; }
+.fate-burn-embers span:nth-child(4) { left: 42%; animation-delay: 0.1s; --ember-dx: 42px; --ember-dy: -230px; width: 5px; height: 5px; }
+.fate-burn-embers span:nth-child(5) { left: 50%; animation-delay: 0.01s; --ember-dx: -12px; --ember-dy: -310px; }
+.fate-burn-embers span:nth-child(6) { left: 58%; animation-delay: 0.07s; --ember-dx: 28px; --ember-dy: -260px; width: 5px; height: 9px; }
+.fate-burn-embers span:nth-child(7) { left: 66%; animation-delay: 0.03s; --ember-dx: -24px; --ember-dy: -240px; width: 4px; height: 4px; }
+.fate-burn-embers span:nth-child(8) { left: 74%; animation-delay: 0.09s; --ember-dx: 38px; --ember-dy: -280px; }
+.fate-burn-embers span:nth-child(9) { left: 82%; animation-delay: 0.05s; --ember-dx: -30px; --ember-dy: -200px; width: 5px; height: 8px; }
+.fate-burn-embers span:nth-child(10) { left: 46%; animation-delay: 0.12s; --ember-dx: 14px; --ember-dy: -220px; width: 7px; height: 4px; background: linear-gradient(90deg, #57534e, #a8a29e); box-shadow: none; }
+
+@keyframes burnEmberRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.7) rotate(0deg);
+  }
+  18% { opacity: 0.96; }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--ember-dx, 0px), var(--ember-dy, -220px), 0) scale(0.25) rotate(220deg);
+  }
+}
+
+/* 設定視窗：獨立音量滑桿與減少動態效果開關 */
+.settings-audio-box {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: rgba(8, 10, 22, 0.56);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  transition: opacity 0.2s ease;
+}
+
+.settings-audio-box.is-muted .settings-slider-group {
+  opacity: 0.52;
+}
+
+.settings-slider-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: opacity 0.2s ease;
+}
+
+.settings-slider-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: #e2e8f0;
+}
+
+.settings-slider-val {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: #fde68a;
+  font-weight: 700;
+}
+
+.settings-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.26);
+  outline: none;
+  cursor: pointer;
+}
+
+.settings-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fde68a, #d4af37);
+  border: 2px solid #0b0914;
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+  cursor: pointer;
+}
+
+.settings-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fde68a, #d4af37);
+  border: 2px solid #0b0914;
+  box-shadow: 0 0 10px rgba(212, 175, 55, 0.45);
+  cursor: pointer;
+}
+
+.settings-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
+  font-size: 12.5px;
+  color: #f1f5f9;
+}
+
+.settings-toggle-row .dim-text {
+  font-size: 11px;
+  line-height: 1.42;
+  margin-top: 2px;
+}
+
+.settings-switch {
+  -webkit-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  border: 1px solid rgba(148, 163, 184, 0.36);
+  position: relative;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.settings-switch::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #e2e8f0;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.settings-switch:checked {
+  background: rgba(212, 175, 55, 0.38);
+  border-color: rgba(250, 204, 21, 0.72);
+}
+
+.settings-switch:checked::before {
+  transform: translateX(18px);
+  background: #fef08a;
+}
+
+/* 減少動態效果（手動開關 ＋ 系統偏好） */
+body[data-reduced-motion="true"].is-impact-shake .main-stage,
+body[data-reduced-motion="true"].is-ambush-hit .main-stage,
+body[data-reduced-motion="true"] .fate-burn-embers span,
+body[data-reduced-motion="true"] .impact-flash-overlay.is-heavy-hit,
+body[data-reduced-motion="true"] .impact-flash-overlay.is-danger-pulse {
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+body[data-reduced-motion="true"] .event-card.is-swipe-commit-left,
+body[data-reduced-motion="true"] .event-card.is-swipe-commit-right {
+  transform: translate3d(0, 0, 0);
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+body[data-reduced-motion="true"] .entity-portrait,
+body[data-reduced-motion="true"] .choice-btn::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.is-impact-shake .main-stage,
+  body.is-ambush-hit .main-stage,
+  .fate-burn-embers span,
+  .impact-flash-overlay.is-heavy-hit,
+  .impact-flash-overlay.is-danger-pulse {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+  .event-card.is-swipe-commit-left,
+  .event-card.is-swipe-commit-right {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+    transition: opacity 0.14s ease;
+  }
+}
+
+@media (max-width: 600px) {
+  .card-swipe-stamp {
+    top: -12px;
+    padding: 5px 10px;
+    gap: 6px;
+  }
+  .card-swipe-label {
+    max-width: 44vw;
+    font-size: 11.5px;
+  }
+  .card-swipe-hint {
+    font-size: 10.5px;
+  }
+  .settings-audio-box {
+    padding: 10px 11px;
   }
 }

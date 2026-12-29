@@ -1,0 +1,15 @@
+{
+  "version": "20261229f",
+  "basePath": "./assets/audio/",
+  "autoProbe": false,
+  "slots": {
+    "bgm_mist": "",
+    "bgm_tension": "",
+    "sfx_hover": "",
+    "sfx_card_flip": "",
+    "sfx_entity": "",
+    "sfx_burn": "",
+    "sfx_heartbeat": "",
+    "sfx_bell_end": ""
+  }
+}

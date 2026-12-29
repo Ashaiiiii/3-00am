@@ -4,7 +4,7 @@
 
 export const GAME_ID = "consciousness-odyssey";
 export const GAME_VERSION = "1.0";
-export const ASSET_VERSION = "20261229e";
+export const ASSET_VERSION = "20261229f";
 
 export const DESTINY_TAG_IDS = [
   "#王權血脈",

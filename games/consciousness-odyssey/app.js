@@ -1,6 +1,7 @@
 /* ==========================================================================
    《意識之途：無盡命運》 — 第一人稱沉浸視角主控制器
-   v20261229e：
+   v20261229f：
+     - 大作化第四階段升級：實體卡牌物理滑動手感（Reigns 級左右拖曳、傾斜阻尼、浮水印標籤、預告圓點連動、回彈與觸覺微震）× 商業級雙軌音檔與實錄 SFX 支援系統（附靜默降級與獨立音量滑桿）× 畫面張力微震／暗角閃爍與減少動態效果開關
      - 大作化第三階段升級：四大核心靈魂角色跨世記憶 × 輪迴真相碎片與「真相星盤」 × 終極隱藏真結局 E21–E22
      - 大作化第二階段升級：雙刃劍命運遺物構築系統 × 5 組隱藏雙遺物共鳴 × 第三幕破局抉擇與生存籌碼
      - 大作化第一階段升級：前世殘影宿敵《鏡中殘影：前世的審判》× 逆命燃燒（焚牌改命／窺視天機）
@@ -27,8 +28,8 @@ import {
   SOUL_CHARACTERS,
   TRUTH_FRAGMENTS,
   TRUTH_FRAGMENTS_BY_ID
-} from "./data-meta.js?v=20261229e";
-import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229e";
+} from "./data-meta.js?v=20261229f";
+import { CARDS_ALL, CARDS_BY_ID } from "./cards/index.js?v=20261229f";
 import {
   allocateUniqueSaveCode,
   copyTextCompat,
@@ -42,17 +43,17 @@ import {
   saveLocal,
   syncLeaderboard,
   uploadCloudSave
-} from "./cloud.js?v=20261229e";
-import { audio } from "./audio.js?v=20261229e";
-import { ParticleField } from "./particles.js?v=20261229e";
-import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229e";
+} from "./cloud.js?v=20261229f";
+import { audio } from "./audio.js?v=20261229f";
+import { ParticleField } from "./particles.js?v=20261229f";
+import { SCENES, resolveCardVisual } from "./visuals.js?v=20261229f";
 import {
   svgIcon,
   getOriginIcon,
   getTitleIcon,
   getEndingIcon,
   getImprintIcon
-} from "./icons.js?v=20261229e";
+} from "./icons.js?v=20261229f";
 import {
   advanceAfterOutcome,
   chooseOption,
@@ -82,7 +83,7 @@ import {
   resolveCardView,
   startNewRun,
   syncTravelerIdentity
-} from "./engine.js?v=20261229e";
+} from "./engine.js?v=20261229f";
 
 const $ = (id) => document.getElementById(id);
 const ROMAN = ["I", "II", "III", "IV", "V", "VI"];
@@ -99,6 +100,7 @@ const FATE_TIER_LABELS = {
   peril: "驚險代價"
 };
 const TUTORIAL_LOCAL_KEY = "consciousness-odyssey_tutorialDone";
+const REDUCED_MOTION_LOCAL_KEY = "consciousness-odyssey_reducedMotion";
 
 const ICON_SOUND_ON = svgIcon("soundOn", 16);
 const ICON_SOUND_OFF = svgIcon("soundOff", 16);
@@ -126,6 +128,13 @@ const state = {
   activeEntityKey: "",
   traveling: false,
   burningFate: false,
+  swipeChoices: [],
+  swipeCommitting: false,
+  choiceCommitting: false,
+  impactTimer: null,
+  swipeCommitTimer: null,
+  swipeSpringTimer: null,
+  reducedMotion: false,
   travelTimer: null,
   travelFadeTimer: null,
   ambushTimer: null,
@@ -717,6 +726,7 @@ function playAwakeningCutscene(destinyId) {
   const titleEl = $("awakening-title");
   const textEl = $("awakening-text");
   if (!overlay) return Promise.resolve();
+  syncBgmMood("mist");
 
   const isBlank = !destinyId || destinyId === "mortal_blank";
   const dObj = !isBlank ? DESTINIES_BY_ID[destinyId] : null;
@@ -856,6 +866,7 @@ let activeTutorialCleanup = null;
 function playInteractiveTutorial({ previewOnly = false } = {}) {
   const overlay = $("tutorial-overlay");
   if (!overlay) return Promise.resolve();
+  syncBgmMood("mist");
   if (typeof activeTutorialCleanup === "function") {
     activeTutorialCleanup(false);
   }
@@ -1057,6 +1068,399 @@ function syncAudioButtons() {
   if (modBtn) {
     modBtn.innerHTML = `${muted ? ICON_SOUND_OFF : ICON_SOUND_ON}<span>${muted ? "音效：靜音" : "音效：開啟"}</span>`;
   }
+  const bgmPct = Math.round((audio.getBgmVolume ? audio.getBgmVolume() : 0.45) * 100);
+  const sfxPct = Math.round((audio.getSfxVolume ? audio.getSfxVolume() : 0.78) * 100);
+  const bgmSlider = $("slider-bgm-vol");
+  const bgmVal = $("bgm-vol-val");
+  const sfxSlider = $("slider-sfx-vol");
+  const sfxVal = $("sfx-vol-val");
+  const audioBox = $("settings-audio-box");
+  if (bgmSlider && document.activeElement !== bgmSlider) bgmSlider.value = String(bgmPct);
+  if (bgmVal) bgmVal.textContent = `${bgmPct}%`;
+  if (sfxSlider && document.activeElement !== sfxSlider) sfxSlider.value = String(sfxPct);
+  if (sfxVal) sfxVal.textContent = `${sfxPct}%`;
+  if (audioBox) audioBox.classList.toggle("is-muted", muted);
+
+  const reducedToggle = $("toggle-reduced-motion");
+  if (reducedToggle) reducedToggle.checked = isReducedMotion();
+}
+
+function loadReducedMotionPref() {
+  const stored = safeGetLocal(REDUCED_MOTION_LOCAL_KEY);
+  if (stored === "1") return true;
+  if (stored === "0") return false;
+  try {
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch {
+    return false;
+  }
+}
+
+function isReducedMotion() {
+  return Boolean(state.reducedMotion);
+}
+
+function setReducedMotion(flag, { persist = true } = {}) {
+  const enabled = Boolean(flag);
+  state.reducedMotion = enabled;
+  document.body.dataset.reducedMotion = enabled ? "true" : "false";
+  if (particles && typeof particles.setReducedMotion === "function") {
+    particles.setReducedMotion(enabled);
+  }
+  const toggle = $("toggle-reduced-motion");
+  if (toggle) toggle.checked = enabled;
+  if (persist) {
+    try {
+      window.localStorage.setItem(REDUCED_MOTION_LOCAL_KEY, enabled ? "1" : "0");
+    } catch {
+      /* 忽略儲存例外 */
+    }
+  }
+}
+
+function triggerHaptic(pattern = 12) {
+  if (isReducedMotion()) return;
+  try {
+    if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+      navigator.vibrate(pattern);
+    }
+  } catch {
+    /* 部分瀏覽器不支援震動 API */
+  }
+}
+
+function syncBgmMood(overrideMood = "") {
+  if (!audio || typeof audio.setBgmMood !== "function") return;
+  if (overrideMood === "mist" || overrideMood === "tension") {
+    audio.setBgmMood(overrideMood);
+    return;
+  }
+  const mode = document.body.getAttribute("data-mode");
+  if (mode === "play" && state.run && state.run.active) {
+    const act = getCurrentAct(state.run);
+    const danger = evaluateDangerState(state.run);
+    const tension = Boolean(state.run.isImmortal || act >= 2 || danger.anyDanger);
+    audio.setBgmMood(tension ? "tension" : "mist");
+  } else {
+    audio.setBgmMood("mist");
+  }
+}
+
+function triggerImpactJuice(kind = "heavy_hit", { skipShake = false } = {}) {
+  const flash = $("impact-flash-overlay");
+  const reduced = isReducedMotion();
+  if (state.impactTimer) {
+    clearTimeout(state.impactTimer);
+    state.impactTimer = null;
+  }
+  document.body.classList.remove("is-impact-shake");
+  if (flash) {
+    flash.classList.remove("is-heavy-hit", "is-danger-pulse");
+    void flash.offsetWidth;
+  }
+  if (reduced) return;
+
+  if (!skipShake && kind === "heavy_hit") {
+    void document.body.offsetWidth;
+    document.body.classList.add("is-impact-shake");
+    triggerHaptic([14, 24, 18]);
+  } else if (kind === "danger_pulse") {
+    triggerHaptic(10);
+  }
+  if (flash) {
+    flash.classList.add(kind === "danger_pulse" ? "is-danger-pulse" : "is-heavy-hit");
+  }
+  state.impactTimer = setTimeout(() => {
+    document.body.classList.remove("is-impact-shake");
+    if (flash) flash.classList.remove("is-heavy-hit", "is-danger-pulse");
+    state.impactTimer = null;
+  }, 440);
+}
+
+function setSwipeMoodVignette(mood = "none", alpha = 0) {
+  const el = $("swipe-mood-vignette");
+  if (!el) return;
+  el.setAttribute("data-mood", mood || "none");
+  el.style.setProperty("--swipe-mood-alpha", String(Math.max(0, Math.min(1, Number(alpha) || 0))));
+}
+
+function clearSwipeChoiceHighlights() {
+  document.querySelectorAll("#choices-list .choice-btn").forEach((b) => {
+    b.classList.remove("is-swipe-target", "is-swipe-dim");
+  });
+}
+
+function resetCardSwipeVisuals({ immediate = false } = {}) {
+  if (state.swipeCommitTimer) {
+    clearTimeout(state.swipeCommitTimer);
+    state.swipeCommitTimer = null;
+  }
+  if (state.swipeSpringTimer) {
+    clearTimeout(state.swipeSpringTimer);
+    state.swipeSpringTimer = null;
+  }
+  state.swipeCommitting = false;
+
+  const cardEl = $("event-card");
+  const stampEl = $("card-swipe-stamp");
+  if (cardEl) {
+    cardEl.classList.remove(
+      "is-dragging",
+      "is-spring-back",
+      "is-swipe-commit-left",
+      "is-swipe-commit-right"
+    );
+    cardEl.removeAttribute("data-swipe-side");
+    cardEl.style.removeProperty("--swipe-x");
+    cardEl.style.removeProperty("--swipe-y");
+    cardEl.style.removeProperty("--swipe-rot");
+    if (immediate) {
+      void cardEl.offsetWidth;
+    }
+  }
+  if (stampEl) {
+    stampEl.classList.add("hidden");
+    stampEl.classList.remove("is-left", "is-right", "is-commit-ready");
+    stampEl.style.removeProperty("--swipe-stamp-opacity");
+  }
+  clearSwipeChoiceHighlights();
+  setSwipeMoodVignette("none", 0);
+}
+
+function bindCardSwipePhysics() {
+  const cardEl = $("event-card");
+  const stampEl = $("card-swipe-stamp");
+  const dirEl = $("card-swipe-dir");
+  const labelEl = $("card-swipe-label");
+  if (!cardEl || cardEl.dataset.swipeBound === "1") return;
+  cardEl.dataset.swipeBound = "1";
+
+  let pointerId = null;
+  let startX = 0;
+  let startY = 0;
+  let lastDx = 0;
+  let axis = ""; // "" | "x" | "y"
+  let dragging = false;
+  let activeSide = ""; // "" | "left" | "right"
+
+  const getCommitThreshold = () => {
+    const w = cardEl.offsetWidth || 320;
+    return Math.min(104, Math.max(72, Math.round(w * 0.24)));
+  };
+
+  const canStartSwipe = (ev) => {
+    if (ev.pointerType === "mouse" && ev.button !== 0) return false;
+    if (state.traveling || state.burningFate || state.swipeCommitting || state.choiceCommitting) return false;
+    if (!state.run || !state.run.active || state.run.pendingOutcome || state.run.pendingFateFlip) return false;
+    if (!state.swipeChoices || state.swipeChoices.length !== 2) return false;
+    if (!cardEl.classList.contains("is-swipeable")) return false;
+    const target = ev.target;
+    if (target && typeof target.closest === "function") {
+      if (target.closest("button, a, input, label, select, textarea, summary, .choice-btn, .tag-chip, .relic-chip, .synergy-chip")) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  const finishDragReset = (withSpring = true) => {
+    pointerId = null;
+    axis = "";
+    dragging = false;
+    activeSide = "";
+    lastDx = 0;
+
+    cardEl.classList.remove("is-dragging");
+    cardEl.removeAttribute("data-swipe-side");
+    cardEl.style.removeProperty("--swipe-x");
+    cardEl.style.removeProperty("--swipe-y");
+    cardEl.style.removeProperty("--swipe-rot");
+
+    if (stampEl) {
+      stampEl.classList.add("hidden");
+      stampEl.classList.remove("is-left", "is-right", "is-commit-ready");
+      stampEl.style.removeProperty("--swipe-stamp-opacity");
+    }
+    clearSwipeChoiceHighlights();
+    clearChoicePreviewDots();
+    setSwipeMoodVignette("none", 0);
+
+    if (withSpring && !isReducedMotion()) {
+      cardEl.classList.add("is-spring-back");
+      if (state.swipeSpringTimer) clearTimeout(state.swipeSpringTimer);
+      state.swipeSpringTimer = setTimeout(() => {
+        cardEl.classList.remove("is-spring-back");
+        state.swipeSpringTimer = null;
+      }, 400);
+    } else {
+      cardEl.classList.remove("is-spring-back");
+    }
+  };
+
+  cardEl.addEventListener("pointerdown", (ev) => {
+    if (!canStartSwipe(ev)) return;
+    if (state.swipeSpringTimer) {
+      clearTimeout(state.swipeSpringTimer);
+      state.swipeSpringTimer = null;
+    }
+    pointerId = ev.pointerId;
+    startX = ev.clientX;
+    startY = ev.clientY;
+    lastDx = 0;
+    axis = "";
+    dragging = false;
+    activeSide = "";
+  });
+
+  cardEl.addEventListener("pointermove", (ev) => {
+    if (pointerId === null || ev.pointerId !== pointerId) return;
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    lastDx = dx;
+
+    if (!axis) {
+      if (Math.hypot(dx, dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx) * 1.15) {
+        axis = "y";
+        pointerId = null;
+        return;
+      }
+      axis = "x";
+      dragging = true;
+      cardEl.classList.remove("is-spring-back");
+      cardEl.classList.add("is-dragging");
+      try {
+        cardEl.setPointerCapture(ev.pointerId);
+      } catch {
+        /* 忽略 pointer capture 不支援情況 */
+      }
+    }
+    if (axis !== "x") return;
+
+    const absDx = Math.abs(dx);
+    const dampedX = Math.sign(dx) * (absDx <= 150 ? absDx * 0.88 : 132 + (absDx - 150) * 0.28);
+    const dampedY = Math.max(-22, Math.min(28, dy * 0.22 + absDx * 0.04));
+    const rotDeg = Math.max(-14, Math.min(14, dx * 0.072));
+    cardEl.style.setProperty("--swipe-x", `${dampedX.toFixed(1)}px`);
+    cardEl.style.setProperty("--swipe-y", `${dampedY.toFixed(1)}px`);
+    cardEl.style.setProperty("--swipe-rot", `${rotDeg.toFixed(2)}deg`);
+
+    const commitThreshold = getCommitThreshold();
+    const previewThreshold = 22;
+
+    if (absDx >= previewThreshold) {
+      const side = dx < 0 ? "left" : "right";
+      const targetIdx = side === "left" ? 0 : 1;
+      const otherIdx = side === "left" ? 1 : 0;
+      const target = state.swipeChoices[targetIdx];
+      const other = state.swipeChoices[otherIdx];
+      const ready = absDx >= commitThreshold;
+      const mood = side === "left" ? "astral" : "crimson";
+      const ratio = Math.min(1, (absDx - 14) / Math.max(40, commitThreshold - 14));
+
+      cardEl.setAttribute("data-swipe-side", side);
+      setSwipeMoodVignette(mood, ratio * 0.88);
+
+      if (stampEl && dirEl && labelEl && target) {
+        stampEl.classList.remove("hidden");
+        stampEl.classList.toggle("is-left", side === "left");
+        stampEl.classList.toggle("is-right", side === "right");
+        stampEl.classList.toggle("is-commit-ready", ready);
+        stampEl.style.setProperty("--swipe-stamp-opacity", String(Math.min(1, (absDx - 14) / 48).toFixed(2)));
+        dirEl.textContent = side === "left" ? "← 選項 I" : "選項 II →";
+        labelEl.textContent = target.choice.label || "";
+      }
+
+      if (side !== activeSide) {
+        activeSide = side;
+        if (target && target.btnEl) {
+          target.btnEl.classList.add("is-swipe-target");
+          target.btnEl.classList.remove("is-swipe-dim");
+        }
+        if (other && other.btnEl) {
+          other.btnEl.classList.add("is-swipe-dim");
+          other.btnEl.classList.remove("is-swipe-target");
+        }
+        if (target) {
+          showChoicePreviewDots(target.impacts, target.directions);
+          audio.playHover();
+        }
+      }
+    } else if (activeSide) {
+      activeSide = "";
+      cardEl.removeAttribute("data-swipe-side");
+      if (stampEl) {
+        stampEl.classList.add("hidden");
+        stampEl.classList.remove("is-left", "is-right", "is-commit-ready");
+        stampEl.style.removeProperty("--swipe-stamp-opacity");
+      }
+      clearSwipeChoiceHighlights();
+      clearChoicePreviewDots();
+      setSwipeMoodVignette("none", 0);
+    }
+  });
+
+  const handleRelease = (ev, cancelled = false) => {
+    if (pointerId === null || ev.pointerId !== pointerId) return;
+    const wasDragging = dragging;
+    const side = activeSide;
+    const dx = lastDx;
+
+    try {
+      if (cardEl.hasPointerCapture && cardEl.hasPointerCapture(ev.pointerId)) {
+        cardEl.releasePointerCapture(ev.pointerId);
+      }
+    } catch {
+      /* 忽略 */
+    }
+
+    if (!wasDragging) {
+      pointerId = null;
+      axis = "";
+      return;
+    }
+
+    const commitThreshold = getCommitThreshold();
+    if (!cancelled && side && Math.abs(dx) >= commitThreshold && state.swipeChoices.length === 2) {
+      const target = state.swipeChoices[side === "left" ? 0 : 1];
+      pointerId = null;
+      axis = "";
+      dragging = false;
+      activeSide = "";
+      lastDx = 0;
+
+      state.swipeCommitting = true;
+      cardEl.classList.remove("is-dragging", "is-spring-back");
+      cardEl.style.removeProperty("--swipe-x");
+      cardEl.style.removeProperty("--swipe-y");
+      cardEl.style.removeProperty("--swipe-rot");
+      cardEl.classList.add(side === "left" ? "is-swipe-commit-left" : "is-swipe-commit-right");
+      clearChoicePreviewDots();
+      triggerHaptic(14);
+
+      const waitMs = isReducedMotion() ? 90 : 220;
+      state.swipeCommitTimer = setTimeout(() => {
+        state.swipeCommitTimer = null;
+        state.swipeCommitting = false;
+        if (stampEl) {
+          stampEl.classList.add("hidden");
+          stampEl.classList.remove("is-left", "is-right", "is-commit-ready");
+          stampEl.style.removeProperty("--swipe-stamp-opacity");
+        }
+        clearSwipeChoiceHighlights();
+        setSwipeMoodVignette("none", 0);
+        if (target && target.choice) {
+          handleChoice(target.choice.id);
+        }
+      }, waitMs);
+      return;
+    }
+
+    finishDragReset(true);
+  };
+
+  cardEl.addEventListener("pointerup", (ev) => handleRelease(ev, false));
+  cardEl.addEventListener("pointercancel", (ev) => handleRelease(ev, true));
 }
 
 function applyTheme() {
@@ -1334,7 +1738,9 @@ function playTravelTransition(targetVisual, onComplete, opts = {}) {
             instant: true
           });
         }
+        audio.setBgmMood("tension");
         audio.playAmbushAlert();
+        triggerImpactJuice("heavy_hit");
 
         state.ambushTimer = setTimeout(() => {
           state.traveling = false;
@@ -1566,6 +1972,7 @@ function showView(viewName) {
   clearChoicePreviewDots();
   if (viewName !== "play") {
     clearRelicFeedback();
+    resetCardSwipeVisuals({ immediate: true });
   }
   if (viewName !== "ending") {
     delete document.body.dataset.trueEnding;
@@ -1588,6 +1995,7 @@ function showView(viewName) {
   } else {
     applyTheme();
   }
+  syncBgmMood();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -1897,12 +2305,15 @@ function renderHudAndLog() {
 function renderPlay({ playEntitySound = false } = {}) {
   const r = state.run;
   if (!r || !r.active) {
+    resetCardSwipeVisuals({ immediate: true });
     renderHome();
     showView("home");
     return;
   }
 
+  resetCardSwipeVisuals({ immediate: true });
   renderHudAndLog();
+  syncBgmMood();
 
   const rawCard = CARDS_BY_ID[r.currentCardId];
   const cardView = resolveCardView(rawCard, r, state.meta);
@@ -1966,8 +2377,12 @@ function renderPlay({ playEntitySound = false } = {}) {
   renderFateBurnBar();
 
   const choicesEl = $("choices-list");
+  const swipeHintEl = $("card-swipe-hint");
   const fateEl = $("fate-flip-panel");
   const outcomeEl = $("outcome-panel");
+  state.swipeChoices = [];
+  if (eventCardEl) eventCardEl.classList.remove("is-swipeable");
+  if (swipeHintEl) swipeHintEl.classList.add("hidden");
 
   if (r.pendingOutcome) {
     clearChoicePreviewDots();
@@ -1991,7 +2406,10 @@ function renderPlay({ playEntitySound = false } = {}) {
     choicesEl.innerHTML = "";
     const visibleChoices = node.choices || [];
     const insightActive = Boolean(r.fateInsightCardId && r.fateInsightCardId === r.currentCardId);
+    const canSwipeDual =
+      visibleChoices.length === 2 && !visibleChoices[0].locked && !visibleChoices[1].locked;
     choicesEl.dataset.choiceCount = String(visibleChoices.length);
+
     visibleChoices.forEach((ch, idx) => {
       const btn = document.createElement("button");
       btn.type = "button";
@@ -2013,6 +2431,9 @@ function renderPlay({ playEntitySound = false } = {}) {
       if (!ch.locked) {
         const impacts = previewChoiceImpacts(ch, cardView);
         const directions = insightActive ? previewChoiceDirections(ch, cardView) : null;
+        if (canSwipeDual) {
+          state.swipeChoices.push({ choice: ch, impacts, directions, btnEl: btn });
+        }
         let touchCancelled = false;
 
         btn.addEventListener("mouseenter", () => {
@@ -2057,12 +2478,30 @@ function renderPlay({ playEntitySound = false } = {}) {
             touchCancelled = false;
             return;
           }
+          if (state.traveling || state.burningFate || state.swipeCommitting || state.choiceCommitting) return;
           clearChoicePreviewDots();
-          handleChoice(ch.id);
+          const delayMs = isReducedMotion() ? 0 : 115;
+          triggerHaptic(10);
+          if (delayMs > 0) {
+            state.choiceCommitting = true;
+            btn.classList.add("is-choice-committing");
+            setTimeout(() => {
+              state.choiceCommitting = false;
+              btn.classList.remove("is-choice-committing");
+              handleChoice(ch.id);
+            }, delayMs);
+          } else {
+            handleChoice(ch.id);
+          }
         });
       }
       choicesEl.appendChild(btn);
     });
+
+    if (canSwipeDual && state.swipeChoices.length === 2) {
+      if (eventCardEl) eventCardEl.classList.add("is-swipeable");
+      if (swipeHintEl) swipeHintEl.classList.remove("hidden");
+    }
   }
 }
 
@@ -2260,8 +2699,16 @@ function applyChoiceResolution(res) {
     return;
   }
 
+  const dangerNow = evaluateDangerState(state.run);
+  const po = res.outcome || {};
+  const sd = po.statDeltas || {};
+  const heavyHit =
+    (Number(sd.consciousness) || 0) <= -14 ||
+    (Number(sd.power) || 0) <= -14 ||
+    (Number(sd.threat) || 0) >= 16 ||
+    (Number(po.ageDelta) || 0) >= 6;
+
   if (!res.trumpTriggered) {
-    const dangerNow = evaluateDangerState(state.run);
     if (res.sound === "true_burn") {
       audio.playTrueEnding("burn_loom");
       triggerEntityReaction("glow");
@@ -2285,6 +2732,12 @@ function applyChoiceResolution(res) {
       audio.playChoice();
       triggerEntityReaction("glow");
     }
+  }
+
+  if (res.awaitingEnding || res.endingId || res.sound === "death" || heavyHit) {
+    triggerImpactJuice("heavy_hit");
+  } else if (dangerNow.anyDanger) {
+    triggerImpactJuice("danger_pulse");
   }
 
   if (Array.isArray(res.addedImprints) && res.addedImprints.length > 0) {
@@ -2330,6 +2783,7 @@ function applyChoiceResolution(res) {
   // 兩段式結局：即使已觸發終局，亦先停留於結果卡展示最後一幕敘事與警訊，待玩家撳「見證最終結局 →」
   persistAll(false, { immediate: unlockedDestinyNow || hasNewSynergy || hasNewFragment || Boolean(res.awaitingEnding || res.endingId) });
   renderPlay();
+  syncBgmMood();
   if (Array.isArray(res.relicEvents) && res.relicEvents.length > 0) {
     triggerRelicFeedback(res.relicEvents, { playSound: !unlockedDestinyNow && !hasNewSynergy && !hasNewFragment && !res.trumpTriggered });
   }
@@ -3342,13 +3796,53 @@ function bindEvents() {
   $("btn-audio").addEventListener("click", () => {
     audio.toggleMute();
     syncAudioButtons();
-    audio.playChoice();
+    syncBgmMood();
+    if (!audio.isMuted()) audio.playChoice();
   });
   $("btn-modal-audio").addEventListener("click", () => {
     audio.toggleMute();
     syncAudioButtons();
-    audio.playChoice();
+    syncBgmMood();
+    if (!audio.isMuted()) audio.playChoice();
   });
+
+  const bgmSlider = $("slider-bgm-vol");
+  if (bgmSlider) {
+    bgmSlider.addEventListener("input", () => {
+      const pct = Math.max(0, Math.min(100, Number(bgmSlider.value) || 0));
+      audio.setBgmVolume(pct / 100);
+      if (!audio.isMuted() && pct > 0) {
+        audio.unlock();
+        syncBgmMood();
+      }
+      syncAudioButtons();
+    });
+  }
+
+  const sfxSlider = $("slider-sfx-vol");
+  if (sfxSlider) {
+    sfxSlider.addEventListener("input", () => {
+      const pct = Math.max(0, Math.min(100, Number(sfxSlider.value) || 0));
+      audio.setSfxVolume(pct / 100);
+      syncAudioButtons();
+    });
+    sfxSlider.addEventListener("change", () => {
+      if (!audio.isMuted() && audio.getSfxVolume() > 0) {
+        audio.unlock();
+        audio.playHover();
+      }
+    });
+  }
+
+  const reducedToggle = $("toggle-reduced-motion");
+  if (reducedToggle) {
+    reducedToggle.addEventListener("change", () => {
+      setReducedMotion(reducedToggle.checked, { persist: true });
+      showToast(reducedToggle.checked ? "已開啟「減少動態效果」" : "已恢復完整動態效果");
+    });
+  }
+
+  bindCardSwipePhysics();
 
   $("btn-start-journey").addEventListener("click", () => {
     launchJourney();
@@ -3448,10 +3942,11 @@ function bindEvents() {
     if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
     state.traveling = false;
     state.burningFate = false;
+    resetCardSwipeVisuals({ immediate: true });
     hideInfoPopover();
     clearRelicFeedback();
     clearSynergyBanners();
-    document.body.classList.remove("is-traveling", "is-ambush-hit");
+    document.body.classList.remove("is-traveling", "is-ambush-hit", "is-impact-shake");
     const ambOv = $("ambush-fx-overlay");
     if (ambOv) ambOv.classList.add("hidden");
     const burnOv = $("fate-burn-fx-overlay");
@@ -3536,11 +4031,12 @@ function bindEvents() {
     if (state.fateRevealTimer) clearTimeout(state.fateRevealTimer);
     state.traveling = false;
     state.burningFate = false;
+    resetCardSwipeVisuals({ immediate: true });
     hideInfoPopover();
     clearRelicFeedback();
     clearSynergyBanners();
     renderEntityStage(null);
-    document.body.classList.remove("is-traveling", "is-ambush-hit");
+    document.body.classList.remove("is-traveling", "is-ambush-hit", "is-impact-shake");
     const ambOv = $("ambush-fx-overlay");
     if (ambOv) ambOv.classList.add("hidden");
     const burnOv = $("fate-burn-fx-overlay");
@@ -3636,8 +4132,10 @@ function bindEvents() {
       audio.unlock();
       closeModal("modal-fate-burn");
       state.burningFate = true;
+      resetCardSwipeVisuals({ immediate: true });
       clearChoicePreviewDots();
       audio.playFateBurn();
+      triggerImpactJuice("heavy_hit", { skipShake: false });
 
       const cardEl = $("event-card");
       const fxOv = $("fate-burn-fx-overlay");
@@ -3647,7 +4145,11 @@ function bindEvents() {
         fxSub.textContent = `燃燒 8 點意識與 5 年壽元，焚毀《${(prevCard && prevCard.title) || "此局"}》……`;
       }
       if (cardEl) cardEl.classList.add("is-burning-tear");
-      if (fxOv) fxOv.classList.remove("hidden");
+      if (fxOv) {
+        fxOv.classList.add("hidden");
+        void fxOv.offsetWidth;
+        fxOv.classList.remove("hidden");
+      }
 
       if (state.fateBurnTimer) clearTimeout(state.fateBurnTimer);
       state.fateBurnTimer = setTimeout(() => {
@@ -3664,7 +4166,7 @@ function bindEvents() {
         persistAll(false);
         renderPlay({ playEntitySound: true });
         showToast(`已焚毀《${res.burnedCardTitle}》（意識 ${res.mindDelta} · 壽元 +5 年 · 剩餘 ${res.chargesLeft} 次）`);
-      }, 620);
+      }, isReducedMotion() ? 220 : 620);
     });
   }
 
@@ -3702,6 +4204,7 @@ function bindEvents() {
 // ---------- 啟動 ----------
 function boot() {
   hydrateStaticIcons();
+  setReducedMotion(loadReducedMotionPref(), { persist: false });
   particles.init();
   syncAudioButtons();
 
@@ -3724,6 +4227,7 @@ function boot() {
   } else {
     showView("home");
   }
+  syncBgmMood();
 
   if (retro.length > 0) {
     retro.forEach((d) => enqueueDestinyUnlockRitual(d));

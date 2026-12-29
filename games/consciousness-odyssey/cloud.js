@@ -7,8 +7,8 @@
      - 必備頂層四欄位：version, updatedAt, run (絕不為 null), meta
    ========================================================================== */
 
-import { getFirebaseClient } from "../../shared/firebase-client.js?v=20261229e";
-import { GAME_ID, GAME_VERSION, TITLES_BY_ID } from "./data-meta.js?v=20261229e";
+import { getFirebaseClient } from "../../shared/firebase-client.js?v=20261229f";
+import { GAME_ID, GAME_VERSION, TITLES_BY_ID } from "./data-meta.js?v=20261229f";
 
 export const SAVE_CODE_PREFIX = "FATE-";
 export const SAVE_CODE_CHARSET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";

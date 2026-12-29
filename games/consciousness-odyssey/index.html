@@ -12,13 +12,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+HK:wght@400;500;700;900&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
   <title>意識之途：無盡命運 — Consciousness Odyssey</title>
-  <link rel="stylesheet" href="./style.css?v=20261229e" />
+  <link rel="stylesheet" href="./style.css?v=20261229f" />
 </head>
 <body data-theme="mortal" data-mode="home">
   <!-- 全屏第一人稱動態場景世界層（雙層交叉淡入 + sceneVariant 色溫取景） -->
   <div id="pov-world" class="pov-world" data-scene-variant="" aria-hidden="true">
-    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229e" alt="" decoding="async" />
-    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229e" alt="" decoding="async" />
+    <img id="scene-img-a" class="scene-plate is-active" src="./images/scenes/misty_star_crossroads.webp?v=20261229f" alt="" decoding="async" />
+    <img id="scene-img-b" class="scene-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229f" alt="" decoding="async" />
     <div class="pov-fog pov-fog-left"></div>
     <div class="pov-fog pov-fog-right"></div>
     <div class="pov-scrim-top"></div>
@@ -31,6 +31,10 @@
 
   <!-- 雙向瀕危邊緣暗紅／幽藍呼吸壓迫微光層 -->
   <div id="danger-edge-overlay" class="danger-edge-overlay" data-danger="none" aria-hidden="true"></div>
+
+  <!-- 滑動卡牌氣氛漸層與重擊暗角閃爍層 -->
+  <div id="swipe-mood-vignette" class="swipe-mood-vignette" data-mood="none" aria-hidden="true"></div>
+  <div id="impact-flash-overlay" class="impact-flash-overlay" aria-hidden="true"></div>
 
   <!-- 第 0 幕：迷霧甦醒第一人稱開場過場 -->
   <div id="awakening-overlay" class="awakening-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="awakening-title">
@@ -48,7 +52,7 @@
   <!-- 第 0 幕：迷霧引路互動式教學（首次遊玩自動啟動，老手右上角一鍵跳過） -->
   <div id="tutorial-overlay" class="tutorial-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="tut-title">
     <div class="tut-backdrop" aria-hidden="true">
-      <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229e" alt="" decoding="async" />
+      <img class="tut-bg-plate" src="./images/scenes/misty_star_crossroads.webp?v=20261229f" alt="" decoding="async" />
       <div class="tut-bg-vignette"></div>
       <div class="awakening-mist"></div>
     </div>
@@ -172,6 +176,10 @@
   <!-- 逆命燃燒・焚牌改命火焰碎裂過場浮層 -->
   <div id="fate-burn-fx-overlay" class="fate-burn-fx-overlay hidden" aria-hidden="true">
     <div class="fate-burn-vignette"></div>
+    <div class="fate-burn-embers" aria-hidden="true">
+      <span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span>
+    </div>
     <div class="fate-burn-banner">
       <span class="fate-burn-fx-ico" data-svg-icon="flame"></span>
       <div class="fate-burn-eyebrow">BURN FATE</div>
@@ -422,6 +430,11 @@
         <!-- 下方半透明電影字幕區與神秘命運卡牌區 -->
         <div class="pov-bottom-dock">
           <article id="event-card" class="event-card glass-panel">
+            <div id="card-swipe-stamp" class="card-swipe-stamp hidden" aria-hidden="true">
+              <span id="card-swipe-dir" class="card-swipe-dir">← 選項 I</span>
+              <span id="card-swipe-label" class="card-swipe-label"></span>
+              <span id="card-swipe-ready" class="card-swipe-ready">鬆手確認</span>
+            </div>
             <div class="card-header">
               <div class="card-meta-left">
                 <span id="card-location-pill" class="card-location-pill">迷霧荒原・隕石岔路</span>
@@ -450,6 +463,10 @@
                 <span data-svg-icon="flame"></span>
                 <span id="fate-burn-label">逆命燃燒（剩餘 2 次）</span>
               </button>
+            </div>
+
+            <div id="card-swipe-hint" class="card-swipe-hint hidden" aria-hidden="true">
+              <span>← 按住牌面左滑選 I · 右滑選 II →</span>
             </div>
 
             <!-- 神秘命運卡牌列表（統一黑曜石羊皮紙金邊，無劇透配色） -->
@@ -589,6 +606,30 @@
         </div>
 
         <div class="settings-divider"></div>
+
+        <div id="settings-audio-box" class="settings-audio-box">
+          <div class="settings-slider-group">
+            <div class="settings-slider-head">
+              <label for="slider-bgm-vol">背景音樂音量</label>
+              <span id="bgm-vol-val" class="settings-slider-val">45%</span>
+            </div>
+            <input id="slider-bgm-vol" class="settings-slider" type="range" min="0" max="100" step="1" value="45" />
+          </div>
+          <div class="settings-slider-group">
+            <div class="settings-slider-head">
+              <label for="slider-sfx-vol">音效音量</label>
+              <span id="sfx-vol-val" class="settings-slider-val">78%</span>
+            </div>
+            <input id="slider-sfx-vol" class="settings-slider" type="range" min="0" max="100" step="1" value="78" />
+          </div>
+          <label class="settings-toggle-row" for="toggle-reduced-motion">
+            <div>
+              <strong>減少動態效果</strong>
+              <div class="dim-text">停用畫面震動、減輕卡牌傾斜與火焰粒子，減輕視覺暈眩</div>
+            </div>
+            <input id="toggle-reduced-motion" type="checkbox" class="settings-switch" />
+          </label>
+        </div>
 
         <div class="btn-grid-2">
           <button type="button" id="btn-modal-audio" class="btn btn-secondary btn-sm"></button>
@@ -816,6 +857,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20261229e"></script>
+  <script type="module" src="./app.js?v=20261229f"></script>
 </body>
 </html>
